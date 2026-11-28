@@ -4,11 +4,11 @@ import {
   G, on, level, hint, charm, seatCount, stoves, cookState, itemById, recipeOf, allRecipes, josa,
   startCook, collect, costOf, enterEdit, exitEdit, storeItem, upgradeCost, expandCfg,
   askWall, askExpand, askUpgrade, askSell, furnSellPrice, pendingInfo, confirmPending, save, reset, startGame, exportSave, importSave,
-  furnOf, levelIn, shopNo, rounds, regulars, setShow, displayed, priceOf,
+  furnOf, levelIn, shopNo, rounds, regulars, setShow, displayed, priceOf, shelved,
 } from './game.js';
 import {
   FURN, FURN_GROUPS, FLOORS, WALLS, SEASONS, EXPAND_DIRS, PETS, BONDS, MAX_CUSTOM, APP_VERSION, PRIVACY_URL,
-  SONG_CHOICES, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, stoveLimit, fmtTime, onSale, shopOf, levelXp,
+  SONG_CHOICES, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, stoveLimit, fmtTime, onSale, shopOf, levelXp, shopWords, keepOf,
 } from './data.js';
 import { $, esc, setText, setHTML, setSrc, copyText } from './dom.js';
 import { share } from './device.js';
@@ -103,11 +103,13 @@ export function initUI({ atlas, renderer }) {
 
   // ── 요리 ──
   function openCook(stoveId = null) {
-    const lv = level(), s = G.state, { make, unit } = SHOP_TYPES[s.type]; // 요리·그릇, 만들기·벌처럼 가게마다 다른 말
+    const lv = level(), s = G.state, { make, unit, self } = SHOP_TYPES[s.type]; // 요리·그릇, 만들기·벌처럼 가게마다 다른 말
+    const words = shopWords(s.type);
     const rows = allRecipes().map(r => {
       const locked = r.lv > lv;
-      // 진열해 둔 것(옷가게의 마네킹)은 값을 더 받는다.
-      const info = locked ? `레벨 ${r.lv}에 열려요` : `${fmtTime(r.time)} · ${r.n}${unit} · ${unit}당 ${priceOf(r)}${displayed(r.id) ? ' · 진열 중' : ''}`;
+      // 진열해 둔 것(옷가게의 마네킹)은 값을 더 받는다. 편의점에서는 어디에 놓이는지(냉장고) 알려 준다.
+      const info = locked ? `레벨 ${r.lv}에 열려요`
+        : `${fmtTime(r.time)} · ${r.n}${unit} · ${unit}당 ${priceOf(r)}${displayed(r.id) ? ' · 진열 중' : ''}${self && keepOf(r) === 'cold' ? ' · 냉장' : ''}`;
       const row = `<button type="button" class="row" data-act="cook" data-r="${r.id}" ${locked ? 'disabled' : ''}>
         <img class="px" src="${icon(r.icon)}" alt="">
         <span class="meta"><b>${esc(r.name)}</b><small>${info}</small></span>
@@ -131,11 +133,11 @@ export function initUI({ atlas, renderer }) {
           const state = cookState(st), name = st.cook && esc(recipeOf(st.cook.r).name);
           setHTML(el, state === 'idle' ? `<span>${maker} ${i + 1} · 비어 있어요</span>`
             : state === 'cooking' ? `<span>${maker} ${i + 1} · ${name} · ${fmtTime((st.cook.end - Date.now()) / 1000)} 남음</span>`
-              : `<span>${maker} ${i + 1} · ${name} 완성</span><button type="button" class="btn primary" data-act="collect" data-id="${st.id}">꺼내기</button>`);
+              : `<span>${maker} ${i + 1} · ${name} ${words.done}</span><button type="button" class="btn primary" data-act="collect" data-id="${st.id}">${words.take}</button>`);
         });
         for (const el of document.querySelectorAll('[data-stock]')) {
           const r = recipeOf(el.dataset.stock);
-          setText(el, `재고 ${s.stock[r.id] || 0}`);
+          setText(el, self ? `창고 ${s.stock[r.id] || 0} · 진열 ${shelved(r.id)}` : `재고 ${s.stock[r.id] || 0}`);
           const cost = costOf(r), row = el.closest('.row');
           setText(row.querySelector('[data-cost]'), cost);
           row.classList.toggle('poor', s.coins < cost);
@@ -233,7 +235,8 @@ export function initUI({ atlas, renderer }) {
         <label class="field">가게 이름<input id="setShop" maxlength="12" value="${esc(s.shopName)}" autocomplete="off"></label>
         <button type="button" class="btn primary" data-act="name">이름 바꾸기</button>
         <p class="muted">분위기 ${charm()} · 손님 자리 ${seatCount()}개 · 만든 횟수 ${s.stats.cooked}번${SHOP_TYPES[s.type].stay
-    ? `<br>손님마다 ${rounds()}번 주문 · 단골 ${regulars()}명 (${REGULAR_EVERY - regulars() % REGULAR_EVERY}명 더 생기면 감사 선물)` : ''}</p>
+    ? `<br>손님마다 ${rounds()}번 주문 · 단골 ${regulars()}명 (${REGULAR_EVERY - regulars() % REGULAR_EVERY}명 더 생기면 감사 선물)` : ''}${SHOP_TYPES[s.type].self
+    ? `<br>손님마다 진열대 ${rounds()}곳에 들러요 (진열대와 냉장고가 3개, 6개가 되면 한 곳씩 더 들러요)` : ''}</p>
         <hr>
         <div class="pair">
           <button type="button" class="btn" data-act="music">${onOff('음악', s.music)}</button>
@@ -366,7 +369,7 @@ export function initUI({ atlas, renderer }) {
     const lockedAt = x => x.lv > levelIn(shopOf(x));
     const lvLabel = x => (shopOf(x) === s.type ? `Lv ${x.lv}` : `${shopNo(shopOf(x))}호점 Lv ${x.lv}`);
     if (e.tab === 'furn') {
-      const list = Object.entries(FURN).filter(([, f]) => f.group === e.group);
+      const list = Object.entries(FURN).filter(([, f]) => f.group === e.group && !f.fixed); // 계산대처럼 처음부터 놓여 있는 것은 팔지 않는다
       if (e.group === 'season') list.sort((a, b) => onSale(b[1]) - onSale(a[1])); // 지금 파는 것을 앞에
       return list.map(([id]) => {
         const f = furnOf(id);
@@ -428,7 +431,7 @@ export function initUI({ atlas, renderer }) {
       const cost = it.type === 'stove' ? upgradeCost(it) : null;
       const buttons = it.type === 'stove'
         ? (cost != null ? `<button type="button" class="btn" data-act="upgrade">강화 ${coin(cost)}</button>` : '')
-        : `<button type="button" class="btn" data-act="store">보관</button>${sellBtn(it.type)}`;
+        : FURN[it.type].fixed ? '' : `<button type="button" class="btn" data-act="store">보관</button>${sellBtn(it.type)}`;
       const title = it.type === 'stove' ? `${f.name} ${it.lv}단계` : f.name;
       return `<span class="grow"><b>${title}</b> · 옮길 칸을 누르세요</span>${buttons}`;
     }
@@ -440,8 +443,10 @@ export function initUI({ atlas, renderer }) {
     if (e.floor) return `<span class="grow"><b>${FLOORS[e.floor].name}</b> · 칠할 칸을 누르거나 문질러요</span>${stop}`;
     if (e.tab === 'expand') return `<span class="grow">넓힐 쪽을 골라 주세요</span><span>가로 ${G.state.cols}칸 · 세로 ${G.state.rows}줄</span>`;
     // 머무는 가게(카페)에서는 분위기가 손님이 시키는 횟수를 정하므로 같이 보여 준다.
-    const stay = SHOP_TYPES[G.state.type].stay ? ` · 주문 ${rounds()}번` : '';
-    return `<span class="grow">가구를 누르면 옮기거나 보관하거나 팔 수 있어요</span><span>분위기 ${charm()} · 자리 ${seatCount()}개${stay}</span>`;
+    const { stay, self } = SHOP_TYPES[G.state.type];
+    const extra = stay ? ` · 주문 ${rounds()}번` : self ? ` · ${rounds()}곳에 들름` : '';
+    const tip = self ? '파란 칸은 손님이 줄 서는 곳' : '가구를 누르면 옮기거나 보관하거나 팔 수 있어요';
+    return `<span class="grow">${tip}</span><span>분위기 ${charm()} · 자리 ${seatCount()}개${extra}</span>`;
   }
 
   function renderEdit() {
@@ -573,7 +578,7 @@ export function initUI({ atlas, renderer }) {
   on('enter', () => sfx('bell'));
   on('miss', () => sfx('miss'));
   on('sell', ({ name, coins }) => { sfx('coin'); toast(`${josa(name, '을', '를')} 팔아서 코인 ${coins}개를 받았어요`); });
-  on('collect', r => { sfx('done'); toast(`${r.name} ${r.n}${josa(SHOP_TYPES[G.state.type].unit, '을', '를')} 진열했어요`); });
+  on('collect', r => { sfx('done'); toast(`${r.name} ${r.n}${josa(SHOP_TYPES[G.state.type].unit, '을', '를')} ${shopWords(G.state.type).stocked}`); });
   on('manager', ({ pet, n, coins }) => { sfx('coin'); news(`점장 ${josa(pet.name, '이', '가')} 그동안 ${n}번 팔아서 코인 ${coins}개를 벌어 놨어요`); });
   // 단골: 열 명마다 받는 감사 선물과 첫 단골만 알린다(한 명마다 알리면 너무 잦다).
   on('regular', ({ n, gift }) => {

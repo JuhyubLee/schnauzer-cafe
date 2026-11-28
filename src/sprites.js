@@ -1995,6 +1995,471 @@ def('t_cake', [
   ...BLANK(5),
 ]);
 
+// ───── 편의점(4호점) ─────
+
+// 만드는 기구: 발주대. 주문을 넣는 화면과 받은 상자가 장 위에 있다. 주문하면 화면이 켜지고 배달 트럭이 뜬다.
+const ORDERDESK = (s1, s2, s3) => [
+  '................',
+  '..kkkkkkkkk.....',
+  `..k${s1}k.....`,
+  `..k${s2}k.....`,
+  `..k${s3}k.tttt`,
+  '..kkkkkkkkk.tBBt',
+  '......k.....tttt',
+  '....kkkkk...tttt',
+  '............TTTT',
+  'kkkkkkkkkkkkkkkk',
+  'kcccccccccccccck',
+  'kccccccccccccCCk',
+  'kkkkkkkkkkkkkkkk',
+  'kooooooooooooook',
+  'kooKKooooooKKook',
+  'kokkkkkkkkkkkkok',
+  'kokbbbbbbbbbbkok',
+  'kokbbbbbbbbbTkok',
+  'kokbbbbbbbbbbkok',
+  ...STOVE_BOTTOM,
+];
+const DESK_BLUE = { o: PAL.u, O: PAL.U };
+def('orderdesk', ORDERDESK('GGGGGGG', 'GlGGGGG', 'GGGGGGG'), { outline: false, pal: DESK_BLUE });
+def('orderdesk_on', ORDERDESK('uuuuuuu', 'uwwwwru', 'uKuuuKu'), { outline: false, pal: DESK_BLUE });
+
+// 진열대·냉장고·냉동고는 놓인 양에 따라 그림이 세 가지다: 이름 뒤에 _0(비었음), _1(조금), _2(가득). 이름만 쓰면 가득 찬 그림이다.
+function defGoods(name, build, fills, opts) {
+  fills.forEach((goods, i) => def(`${name}_${i}`, build(goods), opts));
+  def(name, build(fills[2]), opts);
+}
+
+// 진열대: 세 단에 과자와 라면이 놓인다. 빈 단은 뒤판(c)이 보인다.
+const GSHELF = g => [
+  '................',
+  '.kkkkkkkkkkkkkk.',
+  '.kllllllllllllk.',
+  `.k${g[0]}k.`,
+  `.k${g[1]}k.`,
+  '.kllllllllllllk.',
+  `.k${g[2]}k.`,
+  `.k${g[3]}k.`,
+  '.kllllllllllllk.',
+  `.k${g[4]}k.`,
+  `.k${g[5]}k.`,
+  '.kllllllllllllk.',
+  '.kggggggggggggk.',
+  '.kkkkkkkkkkkkkk.',
+  '................',
+];
+const BARE = 'cccccccccccc';
+const GSHELF_FILLS = [
+  [BARE, BARE, BARE, BARE, BARE, BARE],
+  [BARE, BARE, 'oowwppcccccc', 'oOwlpPcccccc', 'nnuuyyrrwwoo', 'nNuUyYrRwloO'],
+  ['rryywuunnoop', 'rRyYwuUnNoOp', 'oowwppyyuurr', 'oOwlpPyYuUrR', 'nnuuyyrrwwoo', 'nNuUyYrRwloO'],
+];
+defGoods('gshelf', GSHELF, GSHELF_FILLS, { outline: false });
+defGoods('gshelf_wood', GSHELF, GSHELF_FILLS, { outline: false, pal: { l: PAL.t, g: PAL.b } });
+
+// 음료 냉장고: 유리문(z) 안에 병과 캔이 세 단으로 놓인다.
+const GLASS = { z: '#dff1fb' };
+const FRIDGE = g => [
+  '................',
+  '.kkkkkkkkkkkkkk.',
+  '.kUUUUUUUUUUUUk.',
+  '.kUwwUUUUUUUUUk.',
+  '.kkkkkkkkkkkkkk.',
+  `.kl${g[0]}lk.`,
+  `.kl${g[1]}lk.`,
+  '.kllllllllllllk.',
+  `.kl${g[2]}lk.`,
+  `.kl${g[3]}lk.`,
+  '.kllllllllllllk.',
+  `.kl${g[4]}lk.`,
+  `.kl${g[5]}lk.`,
+  '.kllllllllllllk.',
+  '.kGGGGGGGGGGGGk.',
+  '.kkkkkkkkkkkkkk.',
+  '................',
+];
+const CLEAR = 'zzzzzzzzzz';
+defGoods('fridge', FRIDGE, [
+  [CLEAR, CLEAR, CLEAR, CLEAR, CLEAR, CLEAR],
+  [CLEAR, CLEAR, 'zwzwzzzzzz', 'zyzpzzzzzz', 'zrrzuuzyyz', 'zRRzUUzYYz'],
+  ['zwzwzwzwzw', 'zuznzyzrzo', 'zwzwzwzwzw', 'zyzpzuznzr', 'zrrzuuzyyz', 'zRRzUUzYYz'],
+], { outline: false, pal: GLASS });
+
+// 아이스크림 냉동고: 위가 유리로 된 낮은 통. 안에 든 것이 위에서 보인다.
+const FREEZER = g => [
+  '................',
+  '................',
+  '.kkkkkkkkkkkkkk.',
+  '.kwwwwwwwwwwwwk.',
+  `.kw${g[0]}wk.`,
+  `.kw${g[1]}wk.`,
+  '.kwwwwwwwwwwwwk.',
+  '.kuuuuuuuuuuuuk.',
+  '.kuuwwuuuuuuuuk.',
+  '.kuuuuuuuuuuuuk.',
+  '.kUUUUUUUUUUUUk.',
+  '.kkkkkkkkkkkkkk.',
+  '..k..........k..',
+  '................',
+];
+defGoods('freezer', FREEZER, [
+  [CLEAR, CLEAR],
+  ['ppyyzzzzzz', 'pPyYzzzzzz'],
+  ['ppyymmppyy', 'pPyYmMpPyY'],
+], { outline: false, pal: GLASS });
+
+// 계산대: 계산기가 올라가 있는 파란 장. 손님은 이 앞(아래)에 줄을 선다.
+def('counter', [
+  '................',
+  '........kkkkkk..',
+  '........kGGGGk..',
+  '........kGnnGk..',
+  '.......kkkkkkkk.',
+  '.......kllllllk.',
+  '.......klKlKllk.',
+  '.......kllllllk.',
+  'kkkkkkkkkkkkkkkk',
+  'kcccccccccccccck',
+  'kccccccccccccCCk',
+  'kkkkkkkkkkkkkkkk',
+  'kuuuuuuuuuuuuuuk',
+  'kuuwwwwwwwwwwuuk',
+  'kuuuuuuuuuuuuuuk',
+  'kUUUUUUUUUUUUUUk',
+  'kkkkkkkkkkkkkkkk',
+  '.kk..........kk.',
+], { outline: false });
+
+def('standsign', [
+  '................',
+  '....kkkkkkkk....',
+  '....kyyyyyyk....',
+  '....kyrryyyk....',
+  '....kyyyyyyk....',
+  '....kywwwwyk....',
+  '....kyyyyyyk....',
+  '....kywwwyyk....',
+  '....kyyyyyyk....',
+  '....kkkkkkkk....',
+  '....k......k....',
+  '...kk......kk...',
+  '................',
+  '................',
+], { outline: false });
+
+def('parasol', [
+  '................',
+  '.......rr.......',
+  '.....rrwwrr.....',
+  '...rrwwrrwwrr...',
+  '..rwwrrwwrrwwr..',
+  '.rrwwrrwwrrwwrr.',
+  '.RRllRRllRRllRR.',
+  '.......GG.......',
+  '.......GG.......',
+  '.......GG.......',
+  '.......GG.......',
+  '...wwwwwwwwww...',
+  '...llllllllll...',
+  '.......GG.......',
+  '.......GG.......',
+  '.....GGGGGG.....',
+  '................',
+]);
+
+// 24시 간판: 숫자 불빛(p)이 하늘색과 노란색으로 번갈아 켜진다.
+const SIGN24_ROWS = [
+  '................',
+  '..KKKKKKKKKKKK..',
+  '..KKpppKpKpKKK..',
+  '..KKKKpKpKpKKK..',
+  '..KKpppKpppKKK..',
+  '..KKpKKKKKpKKK..',
+  '..KKpppKKKpKKK..',
+  '..KKKKKKKKKKKK..',
+  '.......GG.......',
+  '.......GG.......',
+  '.......GG.......',
+  '.....GGGGGG.....',
+  '................',
+];
+def('sign24', SIGN24_ROWS, { pal: { p: '#8ce0ff' } });
+def('sign24_b', SIGN24_ROWS, { pal: { p: '#ffe36e' } });
+
+// 춤추는 풍선 인형: 바람에 몸과 팔이 이쪽저쪽으로 흔들린다(두 그림을 번갈아 보여 준다).
+const TUBE_BASE = ['.....GGGGGGG....', '.....GKKKKKG....', '.....GGGGGGG....', '................'];
+def('tubeman', [
+  '................',
+  '..y.............',
+  '..yy...yyyy.....',
+  '...yy.yyyyyy....',
+  '....yyyeyyey....',
+  '.....yyyyyyy....',
+  '.....yyrrryy.yy.',
+  '......yyyyyyyy..',
+  '......yyyyy.....',
+  '......yyyyy.....',
+  '.....yyyyy......',
+  '.....yyyyy......',
+  '......yyyyy.....',
+  '......yyyyy.....',
+  '.......yyyyy....',
+  '.......yyyyy....',
+  '......yyyyy.....',
+  '......yyyyy.....',
+  ...TUBE_BASE,
+]);
+def('tubeman_b', [
+  '................',
+  '.............y..',
+  '.....yyyy...yy..',
+  '....yyyyyy.yy...',
+  '....yeyyeyyy....',
+  '....yyyyyyy.....',
+  '.yy.yyrrryy.....',
+  '..yyyyyyyy......',
+  '.....yyyyy......',
+  '.....yyyyy......',
+  '......yyyyy.....',
+  '......yyyyy.....',
+  '.....yyyyy......',
+  '.....yyyyy......',
+  '....yyyyy.......',
+  '....yyyyy.......',
+  '.....yyyyy......',
+  '......yyyyy.....',
+  ...TUBE_BASE,
+]);
+
+// 편의점에서 파는 것
+def('f_water', [
+  '................',
+  '.......ww.......',
+  '.......ll.......',
+  '......uuuu......',
+  '.....uuuuuu.....',
+  '.....uuuuuu.....',
+  '.....wwwwww.....',
+  '.....wUUwww.....',
+  '.....wwwwww.....',
+  '.....uuuuuu.....',
+  '.....uuuuuu.....',
+  '.....uuuuuu.....',
+  '.....UUUUUU.....',
+  '................',
+  '................',
+  '................',
+]);
+def('f_samgak', [
+  '................',
+  '................',
+  '.......ww.......',
+  '......wwww......',
+  '......wwww......',
+  '.....wwwwww.....',
+  '.....wwrrww.....',
+  '....wwrrrrww....',
+  '....KKKKKKKK....',
+  '...KKKKKKKKKK...',
+  '...KKKKKKKKKK...',
+  '..KKKKKKKKKKKK..',
+  '..KKKKKKKKKKKK..',
+  '................',
+  '................',
+  '................',
+]);
+def('f_cupnoodle', [
+  '................',
+  '.....w...w......',
+  '......w...w.....',
+  '................',
+  '...rrrrrrrrrr...',
+  '...wwwwwwwwww...',
+  '...wrrwwwwrrw...',
+  '....wrryyrrw....',
+  '....wwyyyyww....',
+  '....wrryyrrw....',
+  '.....wwwwww.....',
+  '.....wwwwww.....',
+  '.....llllll.....',
+  '................',
+  '................',
+  '................',
+]);
+def('f_bananamilk', [
+  '................',
+  '................',
+  '......nnnn......',
+  '.....nnnnnn.....',
+  '......yyyy......',
+  '.....yyyyyy.....',
+  '....yyyyyyyy....',
+  '....yywwwwyy....',
+  '....yywwwwyy....',
+  '....yyyyyyyy....',
+  '.....yyyyyy.....',
+  '......yyyy......',
+  '......YYYY......',
+  '................',
+  '................',
+  '................',
+]);
+def('f_chips', [
+  '................',
+  '....rrrrrrrr....',
+  '....RrRrRrRr....',
+  '....rrrrrrrr....',
+  '...rrrrrrrrrr...',
+  '...rryyyyyyrr...',
+  '...ryyaayyyyr...',
+  '...ryyyyaayyr...',
+  '...rryyyyyyrr...',
+  '...rrrrrrrrrr...',
+  '....rrrrrrrr....',
+  '....RrRrRrRr....',
+  '....rrrrrrrr....',
+  '................',
+  '................',
+  '................',
+]);
+def('f_icebar', [
+  '................',
+  '.....pppppp.....',
+  '....pppppppp....',
+  '....ppwppppp....',
+  '....ppwppppp....',
+  '....pppppppp....',
+  '....pppppppp....',
+  '....BBBBBBBB....',
+  '....BBBBBBBB....',
+  '.....BBBBBB.....',
+  '.......tt.......',
+  '.......tt.......',
+  '.......tt.......',
+  '................',
+  '................',
+  '................',
+]);
+def('f_sandwich', [
+  '................',
+  '................',
+  '....cccccccc....',
+  '...cccccccccc...',
+  '...wwwwwwwwww...',
+  '...nnnnnnnnnn...',
+  '...rrprrprrpr...',
+  '...yyyyyyyyyy...',
+  '...wwwwwwwwww...',
+  '...cccccccccc...',
+  '....cccccccc....',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+]);
+def('f_chocobar', [
+  '................',
+  '................',
+  '................',
+  '..BBBBBBBBBBBB..',
+  '..BbBBbBBbBBbB..',
+  '..BBBBBBBBBBBB..',
+  '..BbBBbBBbBBbB..',
+  '..BBBBBBBBBBBB..',
+  '..rrrrrrrBBBBB..',
+  '..rryyrrrBbBBB..',
+  '..rrrrrrrBBBBB..',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+]);
+def('f_dosirak', [
+  '................',
+  '................',
+  '................',
+  '.KKKKKKKKKKKKKK.',
+  '.KwwwwwwKnnnnnK.',
+  '.KwwwwwwKnnrnnK.',
+  '.KwwrwwwKnnnnnK.',
+  '.KwwwwwwKKKKKKK.',
+  '.KwwwwwwKyyKooK.',
+  '.KwwwwwwKyyKooK.',
+  '.KKKKKKKKKKKKKK.',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+]);
+def('f_snackbox', [
+  '................',
+  '................',
+  '.....rr..rr.....',
+  '....r..rr..r....',
+  '.....rrrrrr.....',
+  '..yyyyyrryyyyy..',
+  '..yyyyyrryyyyy..',
+  '..YYYYYrrYYYYY..',
+  '..yayayrryayay..',
+  '..yyayarrayayy..',
+  '..yayayrryayay..',
+  '..YYYYYrrYYYYY..',
+  '................',
+  '................',
+  '................',
+  '................',
+]);
+
+// 말풍선에 띄우는 그림: 상자(진열대를 채울 수 있음), 동전(계산을 기다림). 바구니는 손님이 들고 다닌다.
+def('box', [
+  '................',
+  '................',
+  '................',
+  '...tttttttttt...',
+  '..tttttBBttttt..',
+  '..TTTTTBBTTTTT..',
+  '..tttttBBttttt..',
+  '..tttttttttttt..',
+  '..tttttttttttt..',
+  '..ttwwwttttttt..',
+  '..tttttttttttt..',
+  '..TTTTTTTTTTTT..',
+  '................',
+  '................',
+  '................',
+  '................',
+]);
+def('pay', [
+  '................',
+  '................',
+  '.....yyyyyy.....',
+  '....yyyyyyyy....',
+  '...yyyYYYYyyy...',
+  '...yyYyyyyYyy...',
+  '...yyYyyyyyyy...',
+  '...yyYyyyyyyy...',
+  '...yyYyyyyYyy...',
+  '...yyyYYYYyyy...',
+  '....yyyyyyyy....',
+  '.....YYYYYY.....',
+  '................',
+  '................',
+  '................',
+  '................',
+]);
+def('basket', [
+  '..kkkk..',
+  '.k....k.',
+  'rrrrrrrr',
+  'rwrwrwrr',
+  'rrrrrrrr',
+  '.rwrwrr.',
+  '.rrrrrr.',
+]);
+
 // ───── 나만의 메뉴 아이콘 ─────
 
 // 아이콘 그리기에서 고를 수 있는 색

@@ -1,7 +1,7 @@
 // 시작점: 불러오기, 화면 크기 맞추기, 터치 처리, 매 프레임 갱신.
 import {
   G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf,
-  askPlace, moveItem, askPaint,
+  askPlace, moveItem, askPaint, checkout, restock, payer, canRestock, heldOn,
 } from './game.js';
 import { FURN, SHOP_TYPES, fmtTime } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
@@ -58,16 +58,17 @@ function playTap(p) {
     }
   }
 
-  // 기다리는 손님: 말풍선까지 포함해서 가장 가까운 손님
+  // 기다리는 손님(편의점에서는 계산대 앞에서 계산을 기다리는 손님): 말풍선까지 포함해서 가장 가까운 손님
   let best = null, bestD = Infinity;
   for (const c of w.customers) {
-    if (c.state !== 'wait') continue;
-    const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE, up = 30 + bubbleLift(c);
+    if (c.state !== 'wait' && c.state !== 'pay') continue;
+    const lift = c.state === 'pay' ? 0 : bubbleLift(c);
+    const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE, up = 30 + lift;
     if (!inRect(p, x - 3, y - up, TILE + 6, up + TILE)) continue;
-    const d = Math.hypot(p.x - (x + 8), p.y - (y - 6 - bubbleLift(c)));
+    const d = Math.hypot(p.x - (x + 8), p.y - (y - 6 - lift));
     if (d < bestD) { best = c; bestD = d; }
   }
-  if (best) { serve(best, true); return; }
+  if (best) { if (best.state === 'pay') checkout(best, true); else serve(best, true); return; }
 
   // 동물 친구: 겹쳐 있으면 누른 곳에 가까운 쪽을 쓰다듬는다. 선물을 물고 있으면 말풍선까지 눌린다.
   let pet = null, petD = Infinity;
@@ -91,6 +92,18 @@ function playTap(p) {
     const stand = G.state.items.find(i => FURN[i.type].show
       && inRect(p, PAD + i.x * TILE, WALL_H + i.y * TILE - (i.show ? 0 : 18), TILE, TILE + (i.show ? 0 : 18)));
     if (stand) { sfx('tap'); ui.openDisplay(stand.id); return; }
+  }
+  // 편의점: 진열대나 냉장고를 누르면 창고의 물건을 채우고(위에 뜬 상자 말풍선까지 받는다), 계산대를 누르면 맨 앞 손님을 계산한다.
+  if (SHOP_TYPES[G.state.type].self) {
+    const picked = renderer.pickItem(p.x, p.y);
+    const fixture = FURN[picked?.type]?.goods ? picked : G.state.items.find(i => FURN[i.type].goods && !heldOn(i) && canRestock(i)
+      && inRect(p, PAD + i.x * TILE - 1, WALL_H + i.y * TILE - 22, TILE + 2, TILE + 22));
+    if (fixture) { if (restock(fixture.id, true)) sfx('place'); return; }
+    if (FURN[picked?.type]?.till) {
+      const c = payer();
+      if (c) checkout(c, true); else ui.toast('손님이 계산대 앞에 오면 눌러 주세요');
+      return;
+    }
   }
   const it = renderer.pickItem(p.x, p.y);
   if (it?.type !== 'stove') return;

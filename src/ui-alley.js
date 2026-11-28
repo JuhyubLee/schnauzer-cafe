@@ -1,6 +1,6 @@
 // 골목 화면: 내 가게들을 보고 옮겨 다니고, 조건이 되면 새 가게를 연다. 문을 누르거나 가게 설정에서 연다.
 import { G, shopOfType, shopNo, openError, openShop, switchShop, furnOf, josa, managerOf, awaySales } from './game.js';
-import { SHOP_TYPES, SHOP_NAME_MAX, levelOf } from './data.js';
+import { SHOP_TYPES, SHOP_NAME_MAX, levelOf, shopWords } from './data.js';
 import { $, esc } from './dom.js';
 import { sfx } from './sfx.js';
 
@@ -64,7 +64,7 @@ export function createAlleyUI({ icon, coin, toast, news, openSheet, closeSheet, 
           sfx('level');
           closeSheet();
           refresh();
-          toast(`${shopNo(type)}호점을 열었어요! ${josa(furnOf('stove').name, '을', '를')} 눌러 처음 팔 것을 만들어 보세요`);
+          toast(`${shopNo(type)}호점을 열었어요! ${josa(furnOf('stove').name, '을', '를')} 눌러 처음 팔 것을 ${shopWords(type).first} 보세요`);
         },
       },
     });

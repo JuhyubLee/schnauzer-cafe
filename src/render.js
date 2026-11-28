@@ -1,6 +1,6 @@
 // 캔버스 그리기. 논리 해상도(1칸 = 16px)로 그리고, 확대는 CSS가 한다.
-import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf } from './game.js';
-import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES } from './data.js';
+import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf, heldOn, canRestock, queueLine } from './game.js';
+import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES, SHELF_CAP, EMPTY_WAIT } from './data.js';
 import { wornSprite } from './sprites.js';
 import { skyAt, skyCSS, drawView } from './sky.js';
 
@@ -78,6 +78,11 @@ const FLOOR_PAINT = {
     g.fillStyle = '#9c3848'; g.fillRect(0, 0, 16, 16);
     g.fillStyle = '#b44a5c'; for (const [x, y] of [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11], [15, 15]]) g.fillRect(x, y, 1, 1);
     g.fillStyle = '#84303e'; g.fillRect(0, 15, 15, 1);
+  },
+  vinyl(g) {
+    g.fillStyle = '#f2f4f6'; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = '#d9dee4'; g.fillRect(15, 0, 1, 16); g.fillRect(0, 15, 16, 1);
+    g.fillStyle = '#e6eaee'; for (const [x, y] of [[4, 3], [10, 6], [6, 11], [12, 12]]) g.fillRect(x, y, 2, 1);
   },
 };
 
@@ -162,6 +167,10 @@ const WALL_PAINT = {
   lilac(g, w, h) {
     g.fillStyle = '#e4d9f2'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#cfc0e8'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 4, h);
+  },
+  sky(g, w, h) {
+    g.fillStyle = '#d9edfb'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#bcdcf4'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 4, h);
   },
 };
 
@@ -427,7 +436,10 @@ export function createRenderer(canvas, atlas) {
   function drawItem(it, time) {
     const f = furnOf(it.type);
     if (it.type !== 'stove') {
-      sprOnTile(f.blink && Math.floor(time * 1.5) % 2 ? f.blink : f.sprite, it.x, it.y);
+      // 편의점의 진열대와 냉장고는 놓인 양에 따라 그림이 다르다(비었음, 조금, 가득). 다른 가게에 놓으면 장식이라 가득 찬 그림이다.
+      const held = f.goods && SHOP_TYPES[G.state.type].self ? heldOn(it) : null;
+      sprOnTile(held != null ? `${f.sprite}_${held === 0 ? 0 : held * 2 <= SHELF_CAP ? 1 : 2}`
+        : f.blink && Math.floor(time * 1.5) % 2 ? f.blink : f.sprite, it.x, it.y);
       const x = PAD + it.x * TILE, bottom = WALL_H + (it.y + 1) * TILE;
       // 마네킹에 걸어 둔 옷은 몸통 위에 겹쳐 그린다.
       const shown = it.show && recipeOf(it.show);
@@ -471,13 +483,15 @@ export function createRenderer(canvas, atlas) {
       const x = PAD + c.x * TILE + (c.dir > 0 ? 8 : -1), y = WALL_H + c.y * TILE + 4 - bob;
       g.drawImage(miniOf(atlas[recipeOf(c.order).icon]), Math.round(x), Math.round(y));
     }
+    // 편의점: 고른 것을 바구니에 담아 들고 다닌다.
+    if (c.basket?.length) spr('basket', PAD + c.x * TILE + (c.dir > 0 ? 9 : -1), WALL_H + c.y * TILE + 5);
   }
 
   // 동물 그림은 pet_<종>_<다리><꼬리><얼굴>이다(sprites.js). 꼬리는 신나 있거나 손님을 반길 때 흔들고, 얼굴은 기쁠 때 웃는다.
   function drawPet(p, time) {
     const pet = petById(p.id);
     const napping = p.state === 'nap';
-    const walking = p.state === 'serve' || (p.state === 'walk' && !p.eat);
+    const walking = p.state === 'serve' || p.state === 'fill' || (p.state === 'walk' && !p.eat);
     const legs = walking && Math.floor(p.walk * 8) % 2 ? 'b' : 'a';
     // 개는 꼬리를 빠르게, 고양이는 느긋하게 흔든다.
     const tail = p.boost > 0 || p.wag > 0 ? 1 + Math.floor(time * (PETS[pet.species].cat ? 2.5 : 9)) % 2 : '';
@@ -510,8 +524,10 @@ export function createRenderer(canvas, atlas) {
       g.drawImage(atlas[p.eat.icon], flip ? x - 3 : x + 2, Math.round(y - 11 + fall * 12));
     }
     // 서빙하러 갈 때는 손님이 시킨 음식을 작게 줄여 입에 물고 간다.
+    // 편의점에서 계산하러 갈 때는 빈손이고(시킨 것이 없다), 진열대를 채우러 갈 때는 상자를 물고 간다.
     const customer = p.state === 'serve' && G.world.customers.find(c => c.id === p.target);
-    if (customer) g.drawImage(miniOf(atlas[recipeOf(customer.order).icon]), flip ? x - 2 : x + 8, y + 5);
+    if (customer?.order) g.drawImage(miniOf(atlas[recipeOf(customer.order).icon]), flip ? x - 2 : x + 8, y + 5);
+    if (p.state === 'fill') g.drawImage(miniOf(atlas.box), flip ? x - 2 : x + 8, y + 5);
   }
 
   function drawOverlays(s, w, time) {
@@ -530,6 +546,14 @@ export function createRenderer(canvas, atlas) {
         if (FURN[it.type].show && !it.show) bubble(PAD + it.x * TILE + 8, WALL_H + it.y * TILE + 3 + (Math.floor(time * 2) % 2), SHOP_TYPES[s.type].icon, 0.4);
       }
     }
+    // 편의점: 텅 빈 진열대 위에, 창고에 채울 것이 있으면 상자 말풍선을 띄운다. 누르면 채운다. (덜 빈 것은 그림으로만 보인다)
+    if (!G.edit && !G.visit && SHOP_TYPES[s.type].self) {
+      for (const it of s.items) {
+        if (!FURN[it.type].goods || heldOn(it) || !canRestock(it)) continue;
+        const top = WALL_H + (it.y + 1) * TILE - atlas[FURN[it.type].sprite].height;
+        bubble(PAD + it.x * TILE + 8, top + 4 + (Math.floor(time * 2) % 2), 'box');
+      }
+    }
     for (const c of [...w.customers].sort((a, b) => a.y - b.y)) {
       const cx = PAD + c.x * TILE + 8, headTop = WALL_H + (c.y + 1) * TILE - 5 - 17 - bubbleLift(c);
       // 머무는 가게: 몇 번 시켰는지 하트로 보여 준다(다 차면 단골). 쉬는 동안에는 머리 옆으로 음표가 떠오른다.
@@ -542,6 +566,18 @@ export function createRenderer(canvas, atlas) {
       }
       // 끝내 못 받고 나가는 손님: 머리 옆에 시무룩한 표시가 따라간다.
       if (c.state === 'out' && c.sad) spr('sad', cx + 3, headTop + 1 + (Math.floor(time * 3) % 2));
+      // 편의점: 빈 진열대 앞에서 채워지기를 기다리는 손님, 계산대 앞에서 계산을 기다리는 손님
+      if (c.state === 'pick' && !heldOn(s.items.find(i => i.id === c.seat.id))) {
+        const b = bubble(cx, headTop - 1, 'box', 0.4);
+        g.fillStyle = '#f58a1f';
+        g.fillRect(b.x + 2, b.y + 14, Math.max(1, Math.round(14 * (1 - c.t / EMPTY_WAIT))), 1);
+      }
+      if (c.state === 'pay') {
+        const left = patienceLeft(c), top = WALL_H + (c.y + 1) * TILE - 5 - 17;
+        const b = bubble(cx + (left < 0.25 && Math.floor(time * 10) % 2 ? 1 : 0), top - 1, 'pay');
+        g.fillStyle = left < 0.25 ? '#e2432c' : '#f58a1f';
+        g.fillRect(b.x + 2, b.y + 14, Math.max(1, Math.round(14 * left)), 1);
+      }
       if (c.state !== 'wait') continue;
       const have = s.stock[c.order] > 0;
       const left = patienceLeft(c);
@@ -594,6 +630,9 @@ export function createRenderer(canvas, atlas) {
     g.fillStyle = 'rgba(59,43,43,0.28)';
     for (let x = 0; x <= s.cols; x++) g.fillRect(PAD + x * TILE - (x === s.cols ? 1 : 0), WALL_H, 1, roomH);
     for (let y = 0; y <= s.rows; y++) g.fillRect(PAD, WALL_H + y * TILE - (y === s.rows ? 1 : 0), roomW, 1);
+    // 편의점: 손님이 계산하려고 줄 서는 칸을 파랗게 알려 준다(여기를 막으면 손님이 못 온다).
+    g.fillStyle = 'rgba(91,155,216,0.38)';
+    for (const c of queueLine()) g.fillRect(PAD + c.x * TILE + 2, WALL_H + c.y * TILE + 2, TILE - 4, TILE - 4);
     const blink = Math.floor(time * 3) % 2 === 0;
     const sel = s.items.find(i => i.id === e.sel);
     if (sel && blink) tileMark(sel.x, sel.y);

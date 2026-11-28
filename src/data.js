@@ -37,6 +37,17 @@ export const RECIPES = [
   { id: 'dress', name: '원피스', icon: 'f_dress', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70, shop: 'clothes', worn: { top: ['#f7a8a0', '#e07a78'], skirt: '#f7a8a0' } },
   { id: 'coat', name: '코트', icon: 'f_coat', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110, shop: 'clothes', worn: { top: ['#9a6842', '#6b4329'] } },
   { id: 'hanbok', name: '한복', icon: 'f_hanbok', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, shop: 'clothes', worn: { top: ['#ffd34d', '#e0a520'], bottom: '#e2432c' } },
+  // 편의점(4호점). keep: 놓이는 곳. 'cold'는 냉장고·냉동고에, 안 적은 것은 진열대에 놓인다.
+  { id: 'water', name: '생수', icon: 'f_water', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3, shop: 'conv', keep: 'cold' },
+  { id: 'samgak', name: '삼각김밥', icon: 'f_samgak', lv: 1, cost: 20, time: 40, n: 5, price: 9, xp: 5, shop: 'conv' },
+  { id: 'cupnoodle', name: '컵라면', icon: 'f_cupnoodle', lv: 2, cost: 55, time: 120, n: 8, price: 15, xp: 12, shop: 'conv' },
+  { id: 'bananamilk', name: '바나나 우유', icon: 'f_bananamilk', lv: 2, cost: 12, time: 30, n: 6, price: 5, xp: 4, shop: 'conv', keep: 'cold' },
+  { id: 'icebar', name: '막대 아이스크림', icon: 'f_icebar', lv: 3, cost: 90, time: 300, n: 8, price: 24, xp: 22, shop: 'conv', keep: 'cold' },
+  { id: 'chips', name: '감자칩', icon: 'f_chips', lv: 4, cost: 70, time: 480, n: 6, price: 28, xp: 26, shop: 'conv' },
+  { id: 'sandwich', name: '샌드위치', icon: 'f_sandwich', lv: 5, cost: 160, time: 900, n: 10, price: 36, xp: 45, shop: 'conv', keep: 'cold' },
+  { id: 'chocobar', name: '초콜릿', icon: 'f_chocobar', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70, shop: 'conv' },
+  { id: 'dosirak', name: '도시락', icon: 'f_dosirak', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110, shop: 'conv', keep: 'cold' },
+  { id: 'snackbox', name: '과자 선물 상자', icon: 'f_snackbox', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, shop: 'conv' },
 ];
 export const RECIPE = Object.fromEntries(RECIPES.map(r => [r.id, r]));
 
@@ -78,6 +89,8 @@ export const FURN_GROUPS = { seat: '테이블·의자', kitchen: '주방', deco:
 // stamps: 코인으로는 못 사고 도장 가게에서 이만큼의 도장으로 받는 것(price가 없다)
 // shop: 이 가구가 딸린 가게(안 적으면 분식). lv는 그 가게의 레벨이다. 열린 뒤에는 어느 가게에서든 사고 놓는다.
 // stove는 어느 가게에서나 '요리하는 기구'다. 가게마다 이름과 그림이 다르다(SHOP_TYPES의 maker).
+// goods: 편의점에서 손님이 직접 물건을 집는 가구. 'shelf'(진열대)나 'cold'(냉장고·냉동고). 물건이 찬 만큼 그림이 달라진다(이름 뒤에 _0, _1, _2).
+// till: 계산대. fixed: 가게마다 하나씩 처음부터 놓여 있고, 옮기기만 할 수 있다(사거나 보관하거나 팔 수 없다).
 export const FURN = {
   stool: { name: '주황 스툴', sprite: 'stool', group: 'seat', price: 25, lv: 1, block: true },
   table: { name: '원목 테이블', sprite: 'table', group: 'seat', price: 60, lv: 1, block: true, table: true },
@@ -120,6 +133,16 @@ export const FURN = {
   // show: 파는 것 하나를 걸어 둘 수 있는 가구(걸어 둔 것은 저장의 item.show). fit: 손님이 들어가 옷을 입어 보는 가구
   mannequin: { name: '마네킹', sprite: 'mannequin', group: 'deco', price: 300, lv: 1, block: true, charm: 5, show: true, shop: 'clothes' },
   fitting: { name: '탈의실', sprite: 'fitting', group: 'deco', price: 500, lv: 2, block: true, charm: 8, fit: true, shop: 'clothes' },
+  // 편의점(4호점)
+  gshelf: { name: '진열대', sprite: 'gshelf', group: 'seat', price: 60, lv: 1, block: true, goods: 'shelf', shop: 'conv' },
+  fridge: { name: '음료 냉장고', sprite: 'fridge', group: 'seat', price: 80, lv: 1, block: true, goods: 'cold', shop: 'conv' },
+  freezer: { name: '아이스크림 냉동고', sprite: 'freezer', group: 'seat', price: 250, lv: 4, block: true, goods: 'cold', charm: 2, shop: 'conv' },
+  gshelf_wood: { name: '원목 진열대', sprite: 'gshelf_wood', group: 'seat', price: 200, lv: 5, block: true, goods: 'shelf', charm: 2, shop: 'conv' },
+  counter: { name: '계산대', sprite: 'counter', group: 'kitchen', lv: 1, block: true, till: true, fixed: true, shop: 'conv' },
+  standsign: { name: '입간판', sprite: 'standsign', group: 'deco', price: 80, lv: 1, block: true, charm: 3, shop: 'conv' },
+  parasol: { name: '파라솔 테이블', sprite: 'parasol', group: 'deco', price: 400, lv: 3, block: true, charm: 6, shop: 'conv' },
+  sign24: { name: '24시 간판', sprite: 'sign24', blink: 'sign24_b', group: 'light', price: 600, lv: 5, block: true, charm: 6, light: '#9fe0ff', shop: 'conv' },
+  tubeman: { name: '춤추는 풍선 인형', sprite: 'tubeman', blink: 'tubeman_b', group: 'deco', price: 3000, lv: 8, block: true, charm: 12, shop: 'conv' },
 };
 
 // 동물 친구. id는 sprites.js의 PET_PAL과 같아야 한다.
@@ -193,7 +216,7 @@ export const VISIT_GIFT = 30;
 export const GIFTS_PER_DAY = 3;
 
 // 앱 정보. 버전은 스토어에 올릴 때마다 올린다(android/app/build.gradle, ios 프로젝트와 같이).
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.6.0';
 // 웹 버전이 있는 주소. 초대장 링크와 개인정보 처리방침이 여기에 있다. 바꾸면 이미 보낸 초대장이 안 열린다.
 export const SITE_URL = 'https://juhyublee.github.io/schnauzer-cafe/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
@@ -241,6 +264,7 @@ export const FLOORS = {
   mint: { name: '민트 타일', price: 5, lv: 4 },
   parquet: { name: '쪽마루 바닥', price: 6, lv: 2, shop: 'cafe' },
   carpet: { name: '와인색 카펫', price: 6, lv: 2, shop: 'clothes' },
+  vinyl: { name: '하얀 장판', price: 6, lv: 2, shop: 'conv' },
 };
 
 export const WALLS = {
@@ -256,6 +280,7 @@ export const WALLS = {
   gold: { name: '금빛 별무늬', price: 1500, lv: 12 },
   sage: { name: '세이지 줄무늬', price: 400, lv: 3, shop: 'cafe' },
   lilac: { name: '연보라 줄무늬', price: 400, lv: 3, shop: 'clothes' },
+  sky: { name: '하늘색 줄무늬', price: 400, lv: 3, shop: 'conv' },
 };
 
 // 벽 액자에 거는 사진의 크기(픽셀). 고른 사진을 이 크기로 줄여서 저장한다.
@@ -269,6 +294,9 @@ export const PHOTO_MAX_CHARS = 12000;
 // make: 만드는 일을 부르는 말, unit: 물건을 세는 말
 // stand: 손님이 앉지 않고 옷걸이(rack) 옆에 서서 고르는 가게. 처음에 테이블 대신 옷걸이가 놓인다.
 // stay: 손님이 한 번 먹고 가지 않고 머물며 여러 번 시키는 가게(아래 STAY_ROUNDS).
+// self: 손님이 진열대와 냉장고(goods인 가구)를 돌며 직접 골라 담고, 계산대(till) 앞에 줄을 서는 가게(아래 '편의점').
+//   만든 것(발주한 것)은 창고(stock)에 들어가고, 진열대에 채워야(가구의 hold) 손님이 집는다.
+// words: 만드는 일을 그 가게에서 부르는 말. 안 적으면 { done: '완성', take: '꺼내기', stocked: '진열했어요', first: '만들어' }
 // trait: 그 가게만의 재미를 골목 화면에서 알려 주는 글. 카드의 좁은 칸에 두 줄로 들어가게 짧게 쓴다.
 // opens: 여는 조건. after 가게가 lv 레벨이 되면 그 가게의 지갑에서 price를 내고 연다.
 // custom: 나만의 메뉴를 그 가게에서 부르는 말. item: 파는 것을 부르는 말, sample: 이름 예시, tiers: 등급(CUSTOM_TIERS) 이름,
@@ -292,7 +320,15 @@ export const SHOP_TYPES = {
     custom: { item: '옷', sample: '멜빵바지', tiers: { quick: '간단한 옷', meal: '멋진 옷', special: '특별한 옷' }, templates: ['shirt', 'dress', 'blank'] },
     opens: { after: 'cafe', lv: 12, price: 20000 },
   },
+  conv: {
+    name: '편의점', icon: 'f_samgak', make: '발주', unit: '개', stand: true, self: true, maker: { name: '발주대', sprite: 'orderdesk' },
+    trait: '손님이 직접 골라 담아요. 진열대를 채우고 계산해 줘요.',
+    words: { done: '도착', take: '받기', stocked: '창고에 넣었어요', first: '주문해' },
+    custom: { item: '상품', sample: '옛날 과자', tiers: { quick: '간단 상품', meal: '인기 상품', special: '특별 상품' }, templates: ['blank', 'cup', 'bowl'] },
+    opens: { after: 'clothes', lv: 12, price: 30000 },
+  },
 };
+export const shopWords = type => ({ done: '완성', take: '꺼내기', stocked: '진열했어요', first: '만들어', ...SHOP_TYPES[type].words });
 export const FIRST_SHOP = 'bunsik';
 // 머무는 가게(stay)의 손님 한 명이 시키는 횟수: [분위기, 횟수]. 분위기가 그 값 이상이면 그 횟수만큼 시킨다.
 export const STAY_ROUNDS = [[0, 2], [15, 3], [40, 4]];
@@ -306,6 +342,18 @@ export const DISPLAY_PULL = 0.5;
 export const DISPLAY_BONUS = 1.15;
 export const FIT_TIME = 3; // 탈의실 안에서 입어 보는 시간(초). 입어 보고 산 손님은 꼭 팁을 준다.
 export const POSE_TIME = 1.5; // 새 옷을 입고 나와 탈의실 앞에서 뽐내는 시간(초)
+// 편의점(self인 가게)
+export const SHELF_CAP = 8; // 진열대나 냉장고 하나에 놓이는 물건 수
+export const PICK_TIME = 1.5; // 손님이 진열대 앞에서 하나를 고르는 시간(초)
+export const EMPTY_WAIT = 8; // 빈 진열대 앞에서 채워지기를 기다려 주는 시간(초)
+export const QUEUE_MAX = 4; // 계산대 앞에 서는 줄의 길이
+// 손님 한 명이 들르는 진열대 수: [진열대·냉장고 수, 들르는 곳]. 들르는 곳마다 하나씩 담는다.
+export const BASKET_STOPS = [[0, 1], [3, 2], [6, 3]];
+export const basketStops = fixtures => BASKET_STOPS.reduce((n, [need, stops]) => (fixtures >= need ? stops : n), 1);
+// 묶음 덤: 바구니에 서로 다른 것이 이만큼 들어 있으면 값에 곱한다(1가지, 2가지, 3가지 이상).
+export const BUNDLE_BONUS = [1, 1, 1.1, 1.2];
+export const bundleBonus = kinds => BUNDLE_BONUS[Math.min(kinds, BUNDLE_BONUS.length - 1)];
+export const keepOf = recipe => recipe.keep || 'shelf';
 // 메뉴·가구·바닥·벽지가 딸린 가게
 export const shopOf = item => item.shop || FIRST_SHOP;
 export const SHOP_NAME_MAX = 12;

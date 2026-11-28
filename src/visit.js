@@ -2,7 +2,7 @@
 // 초대장은 가게 모습만 담은 글(코드)이고, 주소 뒤에 붙여 링크로 보낸다. 서버 없이도 읽힌다.
 // 코인, 재고, 의견, 액자 사진은 담지 않는다. 받은 초대장은 남이 만든 글이므로 하나하나 검사해서 쓴다.
 // '최신 모습 공유'를 켠 가게는 모습을 서버에도 올려 두어서, 놀러 올 때마다 그때의 모습을 보여 줄 수 있다.
-import { G, level, enterVisit, leaveVisit, save, isHere, MAX_ROWS, MAX_COLS } from './game.js';
+import { G, level, enterVisit, leaveVisit, save, isHere, restockAll, MAX_ROWS, MAX_COLS } from './game.js';
 import { putShop, getShop, deleteShop, reportShop } from './cloud.js';
 import {
   CUSTOM_TIERS, MAX_CUSTOM, CUSTOM_NAME_MAX, FURN, FLOORS, WALLS, PETS, PET_SLOTS, PET_NAME_MAX,
@@ -232,6 +232,7 @@ function shopFrom(snap) {
 
 export function startVisit(snap) {
   enterVisit(shopFrom(snap), { name: snap.n, sid: snap.s, mine: isMine(snap.s), snap });
+  restockAll(); // 편의점이면 손님이 집어 갈 수 있게 진열대를 채워 둔다
 }
 
 // 내 가게로 돌아온다. 방문 선물을 받았으면 그 코인 수, 아니면 0.
