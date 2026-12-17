@@ -143,6 +143,16 @@ export const FURN = {
   parasol: { name: '파라솔 테이블', sprite: 'parasol', group: 'deco', price: 400, lv: 3, block: true, charm: 6, shop: 'conv' },
   sign24: { name: '24시 간판', sprite: 'sign24', blink: 'sign24_b', group: 'light', price: 600, lv: 5, block: true, charm: 6, light: '#9fe0ff', shop: 'conv' },
   tubeman: { name: '춤추는 풍선 인형', sprite: 'tubeman', blink: 'tubeman_b', group: 'deco', price: 3000, lv: 8, block: true, charm: 12, shop: 'conv' },
+  pcdesk: { name: '관리 데스크', sprite: 'counter', group: 'kitchen', price: 120, lv: 1, block: true, pcDesk: true, shop: 'pc' },
+  pcseat: { name: '일반 PC석', sprite: 'table', group: 'seat', price: 100, lv: 1, block: true, pcSeat: 'any', shop: 'pc' },
+  pcseat_comfort: { name: '편안한 PC석', sprite: 'table_marble', group: 'seat', price: 180, lv: 2, block: true, pcSeat: 'comfort', charm: 2, shop: 'pc' },
+  pcseat_power: { name: '고성능 PC석', sprite: 'table_check', group: 'seat', price: 300, lv: 4, block: true, pcSeat: 'power', charm: 3, shop: 'pc' },
+  pcseat_quiet: { name: '조용한 작업석', sprite: 'table_white', group: 'seat', price: 260, lv: 5, block: true, pcSeat: 'quiet', charm: 3, shop: 'pc' },
+  pcseat_pair: { name: '커플 PC석', sprite: 'table_orange', group: 'seat', price: 500, lv: 6, block: true, pcSeat: 'pair', charm: 5, shop: 'pc' },
+  pcshelf: { name: '간식 선반', sprite: 'shelf', group: 'deco', price: 100, lv: 1, block: true, pcService: 'snack', shop: 'pc' },
+  pcfridge: { name: '음료 냉장고', sprite: 'fridge', group: 'deco', price: 180, lv: 3, block: true, pcService: 'drink', charm: 2, shop: 'pc' },
+  pcsofa: { name: '폭신 소파', sprite: 'table_marble', group: 'seat', price: 220, lv: 2, block: true, charm: 3, shop: 'pc' },
+  pcpartition: { name: '방음 파티션', sprite: 'shelf', group: 'deco', price: 260, lv: 5, block: true, charm: 3, shop: 'pc' },
 };
 
 // 동물 친구. id는 sprites.js의 PET_PAL과 같아야 한다.
@@ -327,6 +337,13 @@ export const SHOP_TYPES = {
     custom: { item: '상품', sample: '옛날 과자', tiers: { quick: '간단 상품', meal: '인기 상품', special: '특별 상품' }, templates: ['blank', 'cup', 'bowl'] },
     opens: { after: 'clothes', lv: 12, price: 30000 },
   },
+  pc: {
+    name: 'PC방', icon: 'f_latte', make: '운영', unit: '손님', pc: true,
+    trait: '원하는 자리에 앉히고 이용 중 요청을 해결해요.',
+    maker: { name: '관리 데스크', sprite: 'pcdesk' },
+    custom: { item: '메뉴', sample: '게임 이용권', tiers: FOOD_TIERS, templates: ['blank'] },
+    opens: { after: 'conv', lv: 12, price: 40000 },
+  },
 };
 export const shopWords = type => ({ done: '완성', take: '꺼내기', stocked: '진열했어요', first: '만들어', ...SHOP_TYPES[type].words });
 export const FIRST_SHOP = 'bunsik';
@@ -347,6 +364,33 @@ export const SHELF_CAP = 8; // 진열대나 냉장고 하나에 놓이는 물건
 export const PICK_TIME = 1.5; // 손님이 진열대 앞에서 하나를 고르는 시간(초)
 export const EMPTY_WAIT = 8; // 빈 진열대 앞에서 채워지기를 기다려 주는 시간(초)
 export const QUEUE_MAX = 4; // 계산대 앞에 서는 줄의 길이
+// PC방 프로토타입
+export const PC_USE_TIME = 22; // 손님 한 명의 기본 이용 시간(초)
+export const PC_REQUEST_DELAY = 7; // 이용을 시작한 뒤 첫 요청까지(초)
+export const PC_REQUEST_TIME = 10; // 요청을 기다려 주는 시간(초)
+export const PC_REQUEST_BONUS = 8; // 요청을 해결했을 때 추가 수입
+export const PC_BASE_PRICE = 35; // 기본 이용료
+export const PC_REQUESTS = ['slow', 'headset', 'snack', 'drink'];
+export const PC_REQUEST_LABELS = {
+  slow: 'PC가 느려요',
+  headset: '헤드셋이 필요해요',
+  snack: '간식 주세요',
+  drink: '음료 주세요',
+};
+export const PC_REQUEST_STATIONS = {
+  slow: 'desk',
+  headset: 'desk',
+  snack: 'snack',
+  drink: 'drink',
+};
+export const PC_STATION_LABELS = {
+  desk: '관리 데스크',
+  snack: '간식 선반',
+  drink: '음료 냉장고',
+};
+export const PC_STOCK_MAX = 20;
+export const PC_ORDER_N = 5;
+export const PC_ORDER_COST = { snack: 10, drink: 12 };
 // 손님 한 명이 들르는 진열대 수: [진열대·냉장고 수, 들르는 곳]. 들르는 곳마다 하나씩 담는다.
 export const BASKET_STOPS = [[0, 1], [3, 2], [6, 3]];
 export const basketStops = fixtures => BASKET_STOPS.reduce((n, [need, stops]) => (fixtures >= need ? stops : n), 1);

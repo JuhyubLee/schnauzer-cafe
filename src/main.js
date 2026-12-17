@@ -1,9 +1,9 @@
 // 시작점: 불러오기, 화면 크기 맞추기, 터치 처리, 매 프레임 갱신.
 import {
   G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf,
-  askPlace, moveItem, askPaint, checkout, restock, payer, canRestock, heldOn,
+  askPlace, moveItem, askPaint, checkout, restock, payer, canRestock, heldOn, pcSelect, pcAssign, pcServeAt, pcRequestAt, pcCanServe,
 } from './game.js';
-import { FURN, SHOP_TYPES, fmtTime } from './data.js';
+import { FURN, SHOP_TYPES, fmtTime, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
 import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect, bubbleLift } from './render.js';
 import { initUI } from './ui.js';
@@ -55,6 +55,49 @@ function playTap(p) {
     if (cookState(st) === 'done' && inRect(p, PAD + st.x * TILE, WALL_H + st.y * TILE - 28, TILE, 28 + TILE)) {
       collect(st.id);
       return;
+    }
+  }
+
+  // PC방: 손님을 고른 뒤 빈 PC석을 눌러 자리를 배정한다. 이용 중 요청은 손님을 누르면 처리한다.
+  if (SHOP_TYPES[G.state.type].pc) {
+    let bestPc = null, bestPcD = Infinity;
+    for (const c of w.customers) {
+      if (!['pc_wait', 'pc_request'].includes(c.state)) continue;
+      const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE;
+      if (!inRect(p, x - 5, y - 28, TILE + 10, TILE + 30)) continue;
+      const d = Math.hypot(p.x - (x + 8), p.y - (y - 6));
+      if (d < bestPcD) { bestPc = c; bestPcD = d; }
+    }
+    if (bestPc) {
+      if (bestPc.state === 'pc_wait') {
+        pcSelect(bestPc);
+        ui.toast('빈 PC석을 눌러 자리를 정해 주세요');
+      } else {
+        const station = PC_REQUEST_STATIONS[bestPc.request];
+        ui.toast(`${PC_REQUEST_LABELS[bestPc.request] || '요청'} → ${PC_STATION_LABELS[station]}을 눌러 주세요`);
+      }
+      return;
+    }
+    const it = renderer.pickItem(p.x, p.y);
+    if (G.world.pcPending != null && it && FURN[it.type]?.pcSeat) {
+      if (pcAssign(it.id)) { sfx('place'); ui.toast('자리를 정했어요'); }
+      return;
+    }
+    if (it) {
+      const f = FURN[it.type];
+      const station = f?.pcDesk ? 'desk' : f?.pcService;
+      if (station) {
+        const request = pcRequestAt(station);
+        if (!request) {
+          ui.toast('지금 처리할 요청이 없어요');
+        } else if (!pcCanServe(request)) {
+          ui.toast(`${PC_REQUEST_LABELS[request.request] || '요청'} 재고가 없어요. 운영에서 발주해 주세요`);
+        } else {
+          const served = pcServeAt(station);
+          if (served) ui.toast(`${PC_REQUEST_LABELS[served.request] || '요청'} 처리했어요`);
+        }
+        return;
+      }
     }
   }
 

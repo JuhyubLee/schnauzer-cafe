@@ -4,11 +4,11 @@ import {
   G, on, level, hint, charm, seatCount, stoves, cookState, itemById, recipeOf, allRecipes, josa,
   startCook, collect, costOf, enterEdit, exitEdit, storeItem, upgradeCost, expandCfg,
   askWall, askExpand, askUpgrade, askSell, furnSellPrice, pendingInfo, confirmPending, save, reset, startGame, exportSave, importSave,
-  furnOf, levelIn, shopNo, rounds, regulars, setShow, displayed, priceOf, shelved,
+  furnOf, levelIn, shopNo, rounds, regulars, setShow, displayed, priceOf, shelved, pcOrder as orderPcStock,
 } from './game.js';
 import {
   FURN, FURN_GROUPS, FLOORS, WALLS, SEASONS, EXPAND_DIRS, PETS, BONDS, MAX_CUSTOM, APP_VERSION, PRIVACY_URL,
-  SONG_CHOICES, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, stoveLimit, fmtTime, onSale, shopOf, levelXp, shopWords, keepOf,
+  SONG_CHOICES, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, stoveLimit, fmtTime, onSale, shopOf, levelXp, shopWords, keepOf, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
 } from './data.js';
 import { $, esc, setText, setHTML, setSrc, copyText } from './dom.js';
 import { share } from './device.js';
@@ -104,6 +104,45 @@ export function initUI({ atlas, renderer }) {
   // ── 요리 ──
   function openCook(stoveId = null) {
     const lv = level(), s = G.state, { make, unit, self } = SHOP_TYPES[s.type]; // 요리·그릇, 만들기·벌처럼 가게마다 다른 말
+    if (SHOP_TYPES[s.type].pc) {
+      const pcItems = [
+        ['snack', '간식', 'f_chips', 'pcshelf'],
+        ['drink', '음료', 'f_water', 'pcfridge'],
+      ];
+      const rows = pcItems.map(([kind, name, image, fixture]) => {
+        const stock = s.pcStock[kind] || 0;
+        const ready = s.items.some(it => it.type === fixture);
+        return `<div class="row">
+          <img class="px" src="${icon(image)}" alt="">
+          <span class="meta"><b>${name}</b><small>남은 재고 ${stock}/${PC_STOCK_MAX}${ready ? '' : ' · 가구가 필요해요'}</small></span>
+          <button type="button" class="btn" data-act="pcOrder" data-kind="${kind}" ${!ready || stock >= PC_STOCK_MAX ? 'disabled' : ''}>${PC_ORDER_N}개 발주 · ${PC_ORDER_COST[kind]}코인</button>
+        </div>`;
+      }).join('');
+      openSheet('PC방 운영', `<div class="stack">
+        <p>손님을 빈 PC석에 앉히고, 요청에 맞는 곳을 눌러 주세요.</p>
+        <p class="muted">손님을 먼저 누르고 노란 테두리 좌석을 눌러요. 관리 데스크는 문제·헤드셋, 간식 선반은 간식, 음료 냉장고는 음료 요청을 처리해요.</p>
+        <h3>서비스 재고</h3>
+        <div class="stack">${rows}</div>
+      </div>`, {
+        live() {
+          for (const el of document.querySelectorAll('[data-kind]')) {
+            const kind = el.dataset.kind, stock = s.pcStock[kind] || 0;
+            const fixture = kind === 'snack' ? 'pcshelf' : 'pcfridge';
+            const ready = s.items.some(it => it.type === fixture);
+            const row = el.closest('.row');
+            setText(row.querySelector('.meta small'), `남은 재고 ${stock}/${PC_STOCK_MAX}${ready ? '' : ' · 가구가 필요해요'}`);
+            el.disabled = !ready || stock >= PC_STOCK_MAX;
+          }
+        },
+        actions: {
+          pcOrder(el) {
+            const n = orderPcStock(el.dataset.kind);
+            if (n) { sfx('place'); toast(`${el.dataset.kind === 'snack' ? '간식' : '음료'} ${n}개를 발주했어요`); }
+          },
+        },
+      });
+      return;
+    }
     const words = shopWords(s.type);
     const rows = allRecipes().map(r => {
       const locked = r.lv > lv;
@@ -574,7 +613,9 @@ export function initUI({ atlas, renderer }) {
 
   on('toast', msg => { toast(msg); sfx('err'); });
   on('sale', () => sfx('coin'));
-  on('serve', () => sfx('serve'));
+  on('serve', () => { sfx('serve'); refresh(); });
+  on('pcStock', refresh);
+  on('pcRequest', c => toast(`${PC_REQUEST_LABELS[c.request] || '손님이 요청했어요'} → ${PC_STATION_LABELS[PC_REQUEST_STATIONS[c.request]]}을 눌러 주세요`));
   on('enter', () => sfx('bell'));
   on('miss', () => sfx('miss'));
   on('sell', ({ name, coins }) => { sfx('coin'); toast(`${josa(name, '을', '를')} 팔아서 코인 ${coins}개를 받았어요`); });
