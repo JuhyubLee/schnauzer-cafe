@@ -7,11 +7,12 @@ import { putShop, getShop, deleteShop, reportShop } from './cloud.js';
 import {
   CUSTOM_TIERS, MAX_CUSTOM, CUSTOM_NAME_MAX, FURN, FLOORS, WALLS, PETS, PET_SLOTS, PET_NAME_MAX,
   WEAR, START_ROWS, START_COLS, START_DOOR, VISIT_GIFT, GIFTS_PER_DAY, STOVE_SPEED, SITE_URL, FIRST_SHOP,
-  SHOP_TYPES, SHOP_RECIPES, SHOP_NAME_MAX, levelXp,
+  SHOP_TYPES, SHOP_RECIPES, SHOP_NAME_MAX, levelXp, WEEKLY, MAX_PINNED_FRIENDS,
 } from './data.js';
 import { through } from './bytes.js';
 import { validIcon } from './sprites.js';
 import { mirror } from './device.js';
+import { bump } from './daily.js';
 
 const FRIENDS_KEY = 'schnauzer-cafe-friends'; // 내 가게 저장과 따로 둔다(백업 코드에도 안 들어간다)
 const MAX_FRIENDS = 12;
@@ -161,18 +162,36 @@ const today = () => {
 };
 
 let cache = null;
-// { me: 처음 정해진 내 가게 번호, list: [{sid, name, lv, code, got(받은 날), gift(선물 받은 날)}], day, gifts(오늘 받은 선물 수),
-//   blocked: [{sid, name}] 차단한 가게 }
+// { me: 처음 정해진 내 가게 번호, list: [{sid, name, lv, code, got(받은 날), gift(선물 받은 날),
+//   visits(방문 횟수), lastVisit(마지막 방문일), pinned(고정 여부)}], day, gifts(오늘 받은 선물 수),
+//   blocked: [{sid, name}], alley: { week: 월요일 날짜, visited: [sid...] } }
 export function friends() {
   if (cache) return cache;
   let f = null;
   try { f = JSON.parse(localStorage.getItem(FRIENDS_KEY)); } catch { /* 깨졌으면 새로 만든다 */ }
   cache = f && typeof f.me === 'string' && Array.isArray(f.list) ? f : { me: '', list: [], day: '', gifts: 0 };
-  if (!Array.isArray(cache.blocked)) cache.blocked = [];
+  let changed = false;
+  if (!Array.isArray(cache.blocked)) { cache.blocked = []; changed = true; }
+  for (const e of cache.list) {
+    if (!e || typeof e !== 'object') continue;
+    if (!int(e.visits) || e.visits < 0) { e.visits = 0; changed = true; }
+    if (typeof e.lastVisit !== 'string') { e.lastVisit = ''; changed = true; }
+    if (typeof e.pinned !== 'boolean') { e.pinned = false; changed = true; }
+  }
+  const week = mondayKey();
+  const visited = cache.alley?.week === week && Array.isArray(cache.alley.visited)
+    ? [...new Set(cache.alley.visited.filter(sid => typeof sid === 'string'))] : [];
+  if (cache.alley?.week !== week || !Array.isArray(cache.alley?.visited)
+      || cache.alley.visited.length !== visited.length
+      || cache.alley.visited.some((sid, i) => sid !== visited[i])) {
+    cache.alley = { week, visited };
+    changed = true;
+  }
   if (!/^[a-z0-9]{6,24}$/.test(cache.me)) {
     cache.me = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join('');
-    store();
+    changed = true;
   }
+  if (changed) store();
   return cache;
 }
 function store() {
@@ -181,23 +200,78 @@ function store() {
   mirror(FRIENDS_KEY, json);
 }
 
+function mondayKey() {
+  const d = new Date();
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+export function alleyWeek() {
+  const f = friends();
+  const week = mondayKey();
+  const old = f.alley;
+  let visited = old?.week === week && Array.isArray(old.visited) ? old.visited : [];
+  visited = [...new Set(visited.filter(sid => typeof sid === 'string'))];
+  if (!old || old.week !== week || !Array.isArray(old.visited)
+      || old.visited.length !== visited.length
+      || old.visited.some((sid, i) => sid !== visited[i])) {
+    f.alley = { week, visited };
+    store();
+  } else {
+    f.alley = old;
+  }
+  return f.alley;
+}
+
+export const alleyVisitedCount = () => alleyWeek().visited.length;
+export const alleyWeekDone = () => alleyVisitedCount() >= WEEKLY.alleyVisit.need;
+
 // 받은 초대장을 목록 맨 위에 적어 둔다. 같은 가게면 새 모습으로 바꾼다. 내 가게 초대장은 적지 않는다.
 export function rememberFriend(snap, code) {
   const f = friends();
   if (isMine(snap.s)) return;
   const old = f.list.find(e => e.sid === snap.s);
   const d = new Date();
-  f.list = [
-    { sid: snap.s, name: snap.n, lv: snap.l, code, got: `${d.getMonth() + 1}/${d.getDate()}`, gift: old ? old.gift : '' },
-    ...f.list.filter(e => e.sid !== snap.s),
-  ].slice(0, MAX_FRIENDS);
+  const next = {
+    sid: snap.s, name: snap.n, lv: snap.l, code,
+    got: `${d.getMonth() + 1}/${d.getDate()}`,
+    gift: old?.gift || '', visits: old?.visits || 0,
+    lastVisit: old?.lastVisit || '', pinned: old?.pinned === true,
+  };
+  const rest = f.list.filter(e => e.sid !== snap.s);
+  const pinned = [next, ...rest].filter(e => e.pinned);
+  const unpinned = [next, ...rest].filter(e => !e.pinned);
+  f.list = [...pinned, ...unpinned].slice(0, MAX_FRIENDS);
   store();
+}
+
+function cleanAlley(sid) {
+  const f = friends();
+  const alley = alleyWeek();
+  alley.visited = alley.visited.filter(id => id !== sid);
+  f.alley = alley;
 }
 
 export function forgetFriend(sid) {
   const f = friends();
   f.list = f.list.filter(e => e.sid !== sid);
+  cleanAlley(sid);
   store();
+}
+
+export function togglePinned(sid) {
+  const f = friends();
+  const entry = f.list.find(e => e.sid === sid);
+  if (!entry) return null;
+  if (entry.pinned === true) {
+    entry.pinned = false;
+    store();
+    return false;
+  }
+  if (f.list.filter(e => e.pinned === true).length >= MAX_PINNED_FRIENDS) return null;
+  entry.pinned = true;
+  store();
+  return true;
 }
 
 // ───── 구경하기 ─────
@@ -243,6 +317,16 @@ export function endVisit() {
   leaveVisit();
   const f = friends(), day = today();
   const entry = f.list.find(e => e.sid === visit.sid);
+  if (!visit.mine) {
+    bump('alleyVisit', 1);
+    if (entry) {
+      entry.visits = (int(entry.visits) && entry.visits > 0 ? entry.visits : 0) + 1;
+      entry.lastVisit = day;
+    }
+    const alley = alleyWeek();
+    if (!alley.visited.includes(visit.sid)) alley.visited.push(visit.sid);
+    f.alley = alley;
+  }
   if (f.day !== day) { f.day = day; f.gifts = 0; }
   const gift = !visit.mine && G.state.started && entry && entry.gift !== day && f.gifts < GIFTS_PER_DAY;
   if (gift) {
@@ -316,6 +400,7 @@ export function block(sid, name) {
   const f = friends();
   if (!isBlocked(sid)) f.blocked.push({ sid, name });
   f.list = f.list.filter(e => e.sid !== sid);
+  cleanAlley(sid);
   store();
 }
 

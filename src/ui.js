@@ -1,14 +1,15 @@
 // 캔버스 밖의 화면: 위쪽 정보, 아래 버튼, 꾸미기 패널, 올라오는 창.
 // 친구(옷장), 나만의 메뉴, 주문 화면은 ui-pet.js, ui-menu.js, ui-daily.js에 있다.
 import {
-  G, on, level, hint, charm, seatCount, stoves, cookState, itemById, recipeOf, allRecipes, josa,
+  G, on, level, hint, charm, seatCount, stoves, cookState, itemById, recipeOf, allRecipes, josa, shopOfType,
   startCook, collect, costOf, enterEdit, exitEdit, storeItem, upgradeCost, expandCfg,
   askWall, askExpand, askUpgrade, askSell, furnSellPrice, pendingInfo, confirmPending, save, reset, startGame, exportSave, importSave,
-  furnOf, levelIn, shopNo, rounds, regulars, setShow, displayed, priceOf, shelved, pcOrder as orderPcStock,
+  furnOf, levelIn, shopNo, rounds, regulars, guestStage, layoutIssue, setShow, displayed, priceOf, shelved, pcOrder as orderPcStock,
 } from './game.js';
 import {
   FURN, FURN_GROUPS, FLOORS, WALLS, SEASONS, EXPAND_DIRS, PETS, BONDS, MAX_CUSTOM, APP_VERSION, PRIVACY_URL,
-  SONG_CHOICES, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, stoveLimit, fmtTime, onSale, shopOf, levelXp, shopWords, keepOf, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
+  SONG_CHOICES, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, stoveLimit, fmtTime, onSale, shopOf, levelXp, levelOf, shopWords, keepOf, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
+  STAY_ROUNDS, PC_USE_TIME, PC_REQUEST_DELAY, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE,
 } from './data.js';
 import { $, esc, setText, setHTML, setSrc, copyText } from './dom.js';
 import { share } from './device.js';
@@ -20,7 +21,7 @@ import { createVisitUI } from './ui-visit.js';
 import { createPhotoUI } from './ui-photo.js';
 import { createDailyUI } from './ui-daily.js';
 import { createAlleyUI } from './ui-alley.js';
-import { goalText } from './daily.js';
+import { goalText, weeklyText } from './daily.js';
 import { sharing, stopSharing } from './visit.js';
 
 export function initUI({ atlas, renderer }) {
@@ -99,7 +100,7 @@ export function initUI({ atlas, renderer }) {
   const visitUI = createVisitUI(kit);
   const photoUI = createPhotoUI({ ...kit, onChange: () => renderEdit() });
   const dailyUI = createDailyUI(kit);
-  const alleyUI = createAlleyUI(kit);
+  const alleyUI = createAlleyUI({ ...kit, openVisit: () => visitUI.openNeighbors() });
 
   // ── 요리 ──
   function openCook(stoveId = null) {
@@ -266,42 +267,190 @@ export function initUI({ atlas, renderer }) {
   }
 
   // ── 설정 ──
+  function openGuestBook() {
+    const s = G.state;
+    const guests = Array.isArray(s.guestBook) ? [...s.guestBook].sort((a, b) => (b.visits || 0) - (a.visits || 0)) : [];
+    const rows = guests.length ? guests.map(g => {
+      const favorite = g.favorite?.name || g.favorite?.id;
+      const stage = g.visits >= 10 ? '가게 친구' : g.visits >= 6 ? '단골' : g.visits >= 3 ? '다시 온 손님' : '얼굴 익은 손님';
+      return `<div class="row guest-row"><span class="meta"><b>${esc(g.name)}</b><small>${stage} · 만난 횟수 ${g.visits || 0}번</small>${favorite ? `<small>자주 찾는 것: ${esc(favorite)}</small>` : ''}${g.lastDay ? `<small>마지막 방문 ${esc(g.lastDay)}</small>` : ''}</span></div>`;
+    }).join('') : '<p class="muted">아직 만난 손님이 없어요. 가게를 열고 손님을 맞아 보세요.</p>';
+    openSheet('손님 도감', `<div class="stack"><p class="muted">끝까지 챙겨 드린 손님이 가게별로 기록돼요. 다시 찾아오면 단계가 올라가고 도장을 받아요.</p>${rows}<button type="button" class="btn" data-act="clearGuests" ${guests.length ? '' : 'disabled'}>도감 비우기</button></div>`, { actions: { clearGuests() { s.guestBook = []; save(); openGuestBook(); toast('손님 도감을 비웠어요'); } } });
+  }
+
+  function openStats() {
+    const s = G.state;
+    const shops = [s, ...s.others].filter(shop => SHOP_TYPES[shop.type]);
+    const pc = shops.find(shop => shop.type === 'pc');
+    const furniture = new Set([
+      ...Object.keys(s.inv).filter(id => s.inv[id] > 0),
+      ...shops.flatMap(shop => shop.items.map(item => item.type)),
+    ]);
+    const shopRows = shops.map(shop => {
+      const cfg = SHOP_TYPES[shop.type], stats = shop.stats || {};
+      return `<div class="row">
+        <img class="px" src="${icon(cfg.icon)}" alt="">
+        <span class="meta"><b>${shopNo(shop.type)}호점 ${esc(shop.shopName)}</b>
+          <small>손님 ${stats.sold || 0}명 · 번 코인 ${stats.earned || 0}개 · Lv ${levelIn(shop.type)} · 도감 ${shop.guestBook?.length || 0}명</small>
+          ${cfg.pc ? `<small>요청 ${stats.requests || 0}번 · 만족 ${stats.happy || 0}명 · 단골 ${shop.regulars || 0}명</small>` : ''}
+        </span>
+      </div>`;
+    }).join('');
+    const pcStock = pc ? ` · 간식 ${pc.pcStock?.snack || 0}개 · 음료 ${pc.pcStock?.drink || 0}개` : '';
+    openSheet('운영 기록', `<div class="stack">
+      <p><b>가게별 기록</b></p>
+      ${shopRows || '<p class="muted">아직 기록이 없어요</p>'}
+      <hr>
+      <p><b>모아 둔 것</b></p>
+        <p class="muted">친구 ${s.pets.length}마리 · 옷 ${s.closet.length}벌 · 가구 종류 ${furniture.size}가지 · 나만의 ${shops.reduce((n, shop) => n + shop.custom.length, 0)}가지${pc ? `<br>PC방 재고${pcStock}` : ''}</p>
+        <button type="button" class="btn" data-act="guests">손님 도감 보기</button>
+        <p class="muted">도장 ${s.stamps}개 · 오늘 목표와 이번 주 목표는 주문 창에서 볼 수 있어요.</p>
+    </div>`, {
+      actions: { guests() { sfx('tap'); openGuestBook(); } },
+    });
+  }
+
+  function openGameGuide() {
+    const s = G.state, lv = level(), nextXp = levelXp(lv + 1);
+    const number = n => Number(n).toLocaleString('ko-KR');
+    const flow = {
+      bunsik: '요리해서 재고를 만들고, 손님에게 서빙해요.',
+      cafe: '요리해서 재고를 만들고, 머무는 손님에게 여러 번 서빙해요.',
+      clothes: '옷을 만들어 진열하고, 손님이 입어 본 뒤 나가요.',
+      conv: '상품을 발주하고, 창고에서 진열대에 채운 뒤 계산해요.',
+      pc: '손님을 빈 PC석에 앉히고, 이용 중 요청을 처리해요.',
+    }[s.type];
+    const issue = layoutIssue();
+    const roadmap = Object.entries(SHOP_TYPES).map(([type, cfg]) => {
+      const shop = shopOfType(type);
+      if (shop) {
+        return `<div class="guide-shop">
+          <b>${shopNo(type)}호점 ${cfg.name}</b>
+          <span>레벨 ${levelOf(shop.xp)} · ${coin(shop.coins)}</span>
+        </div>`;
+      }
+      const open = cfg.opens;
+      const from = open && shopOfType(open.after);
+      const lvText = from ? `앞 가게 레벨 ${levelOf(from.xp)} / ${open.lv}` : '앞 가게를 먼저 열어요';
+      const coinText = from ? `${number(from.coins)} / ${number(open.price)}코인` : `${number(open.price)}코인`;
+      return `<div class="guide-shop locked">
+        <b>${shopNo(type)}호점 ${cfg.name}</b>
+        <span>${lvText} · 필요한 코인 ${coinText}</span>
+      </div>`;
+    }).join('');
+    const pcRequests = Object.entries(PC_REQUEST_LABELS).map(([kind, label]) =>
+      `<li>${label} → ${PC_STATION_LABELS[PC_REQUEST_STATIONS[kind]]}</li>`).join('');
+    const shopDetails = Object.entries(SHOP_TYPES).map(([type, cfg]) => {
+      const unlocked = !!shopOfType(type);
+      const detail = {
+        bunsik: '기본 가게예요. 손님이 오면 만든 것을 서빙해요.',
+        cafe: `분위기 ${STAY_ROUNDS[STAY_ROUNDS.length - 1][0]}점부터 한 손님이 ${STAY_ROUNDS[STAY_ROUNDS.length - 1][1]}번까지 주문해요. 끝까지 챙긴 손님은 단골이 돼요.`,
+        clothes: '마네킹에 걸어 둔 옷은 더 잘 팔리고, 입어 본 손님은 입은 채로 나가요.',
+        conv: '손님이 상품을 직접 골라 담아요. 진열대와 냉장고를 채우고 계산대에서 계산해요.',
+        pc: `기본 이용료 ${coin(PC_BASE_PRICE)}부터 시작하고, 약 ${fmtTime(PC_USE_TIME)} 이용해요. ${fmtTime(PC_REQUEST_DELAY)} 뒤 요청이 오고, 요청은 ${fmtTime(PC_REQUEST_TIME)} 동안 기다려 줘요.`,
+      }[type];
+      return `<div class="guide-shop ${unlocked ? '' : 'locked'}"><b>${shopNo(type)}호점 ${cfg.name}${unlocked ? '' : ' · 잠김'}</b><span>${detail} ${cfg.trait}</span></div>`;
+    }).join('');
+    openSheet('게임 안내', `<div class="guide">
+      <section class="guide-section">
+        <h3>지금 가게에서 할 일</h3>
+        <p>${flow}</p>
+        <p class="muted">분위기 ${charm()}점 · 손님 자리 ${seatCount()}개 · 현재 레벨 ${lv}</p>
+        ${issue ? `<p class="warn">지금 확인할 것: ${issue}</p>` : '<p class="muted">자리와 손님 동선은 막히지 않았어요.</p>'}
+      </section>
+      <section class="guide-section">
+        <h3>손님을 더 많이 받는 법</h3>
+        <ul class="guide-list">
+          <li>분위기 가구를 놓으면 손님이 오는 간격이 짧아져요.</li>
+          <li>자리나 PC석을 늘리면 손님을 동시에 더 받을 수 있어요.</li>
+          <li>꾸미기에서 손님이 지나갈 길과 자리를 막지 않게 배치해요.</li>
+          <li>친구의 친밀도를 ‘친구’ 이상으로 올리면 손님이 더 오래 기다려 줘요.</li>
+          <li>분식·카페는 재고를 미리 만들고, 옷가게는 옷을 진열하고, 편의점은 진열대를 채우고, PC방은 간식·음료 재고를 준비해요.</li>
+        </ul>
+      </section>
+      <section class="guide-section">
+        <h3>레벨과 다음 가게</h3>
+        <p>경험치는 만들기와 장사를 하면서 올라가요. 현재 ${number(s.xp)} / ${number(nextXp)} 경험치${nextXp > s.xp ? ` · ${number(nextXp - s.xp)} 더 필요해요` : ''}</p>
+        <p class="muted">레벨 12까지 메뉴·가구·확장이 열리고, 13레벨부터는 새 항목 대신 레벨 선물만 받아요. 다음 가게는 앞 가게 레벨 12와 그 가게 지갑의 개업 비용이 필요해요.</p>
+        <div class="guide-progress">${roadmap}</div>
+      </section>
+      <section class="guide-section">
+        <h3>가게마다 다른 운영</h3>
+        <div class="guide-progress">${shopDetails}</div>
+      </section>
+      ${s.type === 'pc' ? `<section class="guide-section">
+        <h3>PC방 요청 처리</h3>
+        <p>손님을 먼저 누르고 빈 PC석을 눌러 앉힌 뒤, 요청과 같은 장소를 찾아가요. 요청을 해결하면 ${coin(PC_REQUEST_BONUS)}이 추가돼요.</p>
+        <ul class="guide-list">${pcRequests}</ul>
+        <p class="muted">간식·음료 요청은 PC방 운영 창에서 각각 5개씩 발주하고, 선반·냉장고에 해당하는 가구가 있어야 해요.</p>
+      </section>` : ''}
+    </div>`);
+  }
+
   function openSettings() {
     const s = G.state;
     const onOff = (label, on) => `${label} ${on ? '켜짐' : '꺼짐'}`;
-    openSheet('가게 설정', `<div class="stack">
-        <button type="button" class="btn big" data-act="alley">골목으로 나가기 (다른 가게)</button>
+    const shop = SHOP_TYPES[s.type];
+    const shopStats = `${shop.trait}<br>분위기 ${charm()} · 손님 자리 ${seatCount()}개 · 만든 횟수 ${s.stats.cooked}번${shop.stay
+      ? `<br>손님마다 ${rounds()}번 주문 · 단골 ${regulars()}명 (${REGULAR_EVERY - regulars() % REGULAR_EVERY}명 더 생기면 감사 선물)` : ''}${shop.self
+      ? `<br>손님마다 진열대 ${rounds()}곳에 들러요 (진열대와 냉장고가 3개, 6개가 되면 한 곳씩 더 들러요)` : ''}${shop.pc
+      ? `<br>PC방 손님 ${s.stats.sold}명 · 요청 ${s.stats.requests}번 · 만족 ${s.stats.happy}명 · 단골 ${regulars()}명` : ''}`;
+    openSheet('가게 정보와 설정', `<div class="settings-stack">
+      <section class="settings-section">
+        <h3 class="settings-title">현재 가게</h3>
+        <div class="settings-summary">${shopStats}</div>
         <label class="field">가게 이름<input id="setShop" maxlength="12" value="${esc(s.shopName)}" autocomplete="off"></label>
-        <button type="button" class="btn primary" data-act="name">이름 바꾸기</button>
-        <p class="muted">분위기 ${charm()} · 손님 자리 ${seatCount()}개 · 만든 횟수 ${s.stats.cooked}번${SHOP_TYPES[s.type].stay
-    ? `<br>손님마다 ${rounds()}번 주문 · 단골 ${regulars()}명 (${REGULAR_EVERY - regulars() % REGULAR_EVERY}명 더 생기면 감사 선물)` : ''}${SHOP_TYPES[s.type].self
-    ? `<br>손님마다 진열대 ${rounds()}곳에 들러요 (진열대와 냉장고가 3개, 6개가 되면 한 곳씩 더 들러요)` : ''}</p>
-        <hr>
-        <div class="pair">
-          <button type="button" class="btn" data-act="music">${onOff('음악', s.music)}</button>
-          <button type="button" class="btn" data-act="sound">${onOff('효과음', s.sound)}</button>
+        <button type="button" class="btn primary settings-btn" data-act="name">이름 바꾸기</button>
+      </section>
+      <section class="settings-section">
+        <h3 class="settings-title">게임</h3>
+        <div class="settings-actions">
+          <button type="button" class="btn primary settings-btn" data-act="guide">게임 안내 보기</button>
+          <button type="button" class="btn settings-btn" data-act="alley">골목으로 이동</button>
         </div>
-        <button type="button" class="btn" data-act="song">노래: ${SONG_CHOICES[s.song] || SONG_CHOICES.auto}</button>
-        <p class="muted">노래 버튼을 누를 때마다 다음 노래로 바뀌어요. "계절에 맞춰"는 지금 계절의 노래와 오르골 왈츠를 번갈아 들려주고, 12월 1일부터 25일까지는 캐럴이 나와요.</p>
-        <button type="button" class="btn" data-act="dim">${onOff('밤에 가게 어둡게', s.dim)}</button>
-        <hr>
-        <p><b>가게 백업</b></p>
-        <p class="muted">백업 코드를 카톡 '나에게 보내기'에 붙여 두면, 폰을 바꾸거나 저장이 지워져도 가게를 되살릴 수 있어요.</p>
-        <button type="button" class="btn" data-act="backup">백업 코드 복사</button>
-        <label class="field">백업 코드로 되살리기<textarea id="restoreCode" rows="2" placeholder="받아 둔 백업 코드(CAFE1: 또는 CAFE2:로 시작)를 붙여 넣어요" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
-        <button type="button" class="btn" data-act="restore">이 코드로 되살리기</button>
-        <hr>
-        <button type="button" class="btn danger" data-act="reset">처음부터 다시 하기</button>
-        <hr>
-        <button type="button" class="btn" data-act="notes">의견 적어 두기</button>
-        <div class="pair">
-          <button type="button" class="btn" data-act="privacy">개인정보 처리방침</button>
-          <button type="button" class="btn" data-act="licenses">글꼴 라이선스</button>
+      </section>
+      <section class="settings-section">
+        <h3 class="settings-title">기록</h3>
+        <div class="settings-actions">
+          <button type="button" class="btn settings-btn" data-act="stats">운영 기록 보기</button>
+          <button type="button" class="btn settings-btn" data-act="guests">손님 도감 보기</button>
+        </div>
+      </section>
+      <section class="settings-section">
+        <h3 class="settings-title">소리와 화면</h3>
+        <div class="settings-actions">
+          <button type="button" class="btn settings-btn" data-act="music">${onOff('음악', s.music)}</button>
+          <button type="button" class="btn settings-btn" data-act="sound">${onOff('효과음', s.sound)}</button>
+          <button type="button" class="btn settings-btn" data-act="song">노래: ${SONG_CHOICES[s.song] || SONG_CHOICES.auto}</button>
+          <p class="settings-note">노래 버튼을 누를 때마다 다음 노래로 바뀌어요. "계절에 맞춰"는 지금 계절의 노래와 오르골 왈츠를 번갈아 들려주고, 12월 1일부터 25일까지는 캐럴이 나와요.</p>
+          <button type="button" class="btn settings-btn" data-act="dim">${onOff('밤에 가게 어둡게', s.dim)}</button>
+        </div>
+      </section>
+      <section class="settings-section">
+        <h3 class="settings-title">가게 백업</h3>
+        <p class="settings-note">백업 코드를 카톡 '나에게 보내기'에 붙여 두면, 폰을 바꾸거나 저장이 지워져도 가게를 되살릴 수 있어요.</p>
+        <div class="settings-actions">
+          <button type="button" class="btn settings-btn" data-act="backup">백업 코드 복사</button>
+          <label class="field">백업 코드로 되살리기<textarea id="restoreCode" rows="2" placeholder="받아 둔 백업 코드(CAFE1: 또는 CAFE2:로 시작)를 붙여 넣어요" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
+          <button type="button" class="btn settings-btn" data-act="restore">이 코드로 되살리기</button>
+        </div>
+      </section>
+      <section class="settings-section">
+        <h3 class="settings-title">기타</h3>
+        <div class="settings-actions">
+          <button type="button" class="btn settings-btn" data-act="notes">의견 적어 두기</button>
+          <button type="button" class="btn settings-btn" data-act="privacy">개인정보 처리방침</button>
+          <button type="button" class="btn settings-btn" data-act="licenses">글꼴 라이선스</button>
+          <button type="button" class="btn danger settings-btn" data-act="reset">처음부터 다시 하기</button>
         </div>
         <p class="muted center">버전 ${APP_VERSION}</p>
-      </div>`, {
+      </section>
+    </div>`, {
       actions: {
+        guide() { sfx('tap'); openGameGuide(); },
         alley() { sfx('tap'); alleyUI.open(); },
+        stats() { sfx('tap'); openStats(); },
+        guests() { sfx('tap'); openGuestBook(); },
         name() {
           s.shopName = $('setShop').value.trim() || s.shopName;
           save();
@@ -482,10 +631,11 @@ export function initUI({ atlas, renderer }) {
     if (e.floor) return `<span class="grow"><b>${FLOORS[e.floor].name}</b> · 칠할 칸을 누르거나 문질러요</span>${stop}`;
     if (e.tab === 'expand') return `<span class="grow">넓힐 쪽을 골라 주세요</span><span>가로 ${G.state.cols}칸 · 세로 ${G.state.rows}줄</span>`;
     // 머무는 가게(카페)에서는 분위기가 손님이 시키는 횟수를 정하므로 같이 보여 준다.
-    const { stay, self } = SHOP_TYPES[G.state.type];
-    const extra = stay ? ` · 주문 ${rounds()}번` : self ? ` · ${rounds()}곳에 들름` : '';
-    const tip = self ? '파란 칸은 손님이 줄 서는 곳' : '가구를 누르면 옮기거나 보관하거나 팔 수 있어요';
-    return `<span class="grow">${tip}</span><span>분위기 ${charm()} · 자리 ${seatCount()}개${extra}</span>`;
+    const { stay, self, pc } = SHOP_TYPES[G.state.type];
+    const extra = stay ? ` · 주문 ${rounds()}번` : self ? ` · ${rounds()}곳에 들름` : pc ? ` · 요청 재고 ${G.state.pcStock.snack + G.state.pcStock.drink}개` : '';
+    const tip = pc ? '자리와 서비스 가구를 놓아 손님 길을 열어 주세요' : self ? '파란 칸은 손님이 줄 서는 곳' : '가구를 누르면 옮기거나 보관하거나 팔 수 있어요';
+    const issue = layoutIssue();
+    return `<span class="grow">${tip}${issue ? `<br><span class="warn">주의: ${esc(issue)}</span>` : ''}</span><span>분위기 ${charm()} · 자리 ${seatCount()}개${extra}</span>`;
   }
 
   function renderEdit() {
@@ -617,6 +767,14 @@ export function initUI({ atlas, renderer }) {
   on('pcStock', refresh);
   on('pcRequest', c => toast(`${PC_REQUEST_LABELS[c.request] || '손님이 요청했어요'} → ${PC_STATION_LABELS[PC_REQUEST_STATIONS[c.request]]}을 눌러 주세요`));
   on('enter', () => sfx('bell'));
+  on('specialRequest', info => {
+    if (info.incoming) {
+      toast(`${info.guest || '다시 온 손님'}이 부탁했어요${info.request?.label ? `: ${info.request.label}` : ''}`);
+      return;
+    }
+    sfx('coin');
+    toast(`다시 온 손님의 부탁을 챙겨 코인 ${info.bonus}개를 받았어요`);
+  });
   on('miss', () => sfx('miss'));
   on('sell', ({ name, coins }) => { sfx('coin'); toast(`${josa(name, '을', '를')} 팔아서 코인 ${coins}개를 받았어요`); });
   on('collect', r => { sfx('done'); toast(`${r.name} ${r.n}${josa(SHOP_TYPES[G.state.type].unit, '을', '를')} ${shopWords(G.state.type).stocked}`); });
@@ -625,6 +783,19 @@ export function initUI({ atlas, renderer }) {
   on('regular', ({ n, gift }) => {
     if (gift) { sfx('level'); news(`단골이 ${n}명이 됐어요! 감사 선물로 코인 ${gift}개를 받았어요`); }
     else if (n === 1) news('첫 단골이 생겼어요! 시킨 것을 끝까지 챙겨 주면 단골이 돼요');
+  });
+  on('guest', info => {
+    const g = info?.entry || info?.guest || info || {};
+    const reward = info?.reward || 0;
+    const stage = info?.stage || guestStage(g);
+    if (reward) {
+      sfx('level');
+      news(`${g.name || '손님'}이 ${stage || '새 단계'}가 됐어요! 도장 ${reward}개를 받았어요`);
+    } else if (info?.returning) {
+      news(`${g.name || '손님'}이 다시 찾아왔어요`);
+    } else if ((g.visits || 0) <= 1) {
+      toast(`${g.name || '새 손님'}이 손님 도감에 등록됐어요`);
+    }
   });
   on('pet', pet => voice(pet.species));
   // 간식: 먼저 먹는 소리가 나고, 다 먹으면(cheer) 그 종의 목소리로 운다.
@@ -641,6 +812,10 @@ export function initUI({ atlas, renderer }) {
   on('daily', ({ goal, all }) => {
     sfx('done');
     news(all ? `오늘의 주문을 다 끝냈어요! 도장 2개를 받았어요` : `주문 완료: ${goalText(goal)}. 도장 1개를 받았어요`);
+  });
+  on('weekly', ({ goal }) => {
+    sfx('done');
+    news(`이번 주 목표 완료: ${weeklyText(goal)}. 도장 1개를 받았어요`);
   });
   on('place', () => sfx('place'));
   on('levelup', showLevelUp);

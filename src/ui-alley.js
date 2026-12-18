@@ -3,10 +3,17 @@ import { G, shopOfType, shopNo, openError, openShop, switchShop, furnOf, josa, m
 import { SHOP_TYPES, SHOP_NAME_MAX, levelOf, shopWords } from './data.js';
 import { $, esc } from './dom.js';
 import { sfx } from './sfx.js';
+import { weekly, weeklyText, weeklyDone } from './daily.js';
+import { friends } from './visit.js';
 
-export function createAlleyUI({ icon, coin, toast, news, openSheet, closeSheet, refresh }) {
+export function createAlleyUI({ icon, coin, toast, news, openSheet, closeSheet, refresh, openVisit }) {
   function open() {
     const now = Date.now();
+    const w = weekly(), goal = w.goals.find(g => g.kind === 'alleyVisit');
+    const friendList = [...friends().list]
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || String(b.lastVisit || b.got).localeCompare(String(a.lastVisit || a.got)))
+      .slice(0, 3);
+    const friendNews = friendList.map(e => `<li><b>${e.pinned ? '★ ' : ''}${esc(e.name)}</b><small class="muted">${e.visits ? `방문 ${e.visits}번` : '아직 방문하지 않았어요'}</small></li>`).join('');
     const rows = Object.entries(SHOP_TYPES).map(([type, cfg]) => {
       const shop = shopOfType(type), no = shopNo(type);
       const img = `<img class="px" src="${icon(cfg.icon)}" alt="">`;
@@ -18,7 +25,7 @@ export function createAlleyUI({ icon, coin, toast, news, openSheet, closeSheet, 
           <span class="meta"><b>${no}호점 ${esc(shop.shopName)}</b>
             <small>${cfg.name} · Lv ${levelOf(shop.xp)} · ${coin(shop.coins)}</small>
             <small>${cfg.trait}</small>
-            ${cfg.stay ? `<small>단골 ${shop.regulars || 0}명</small>` : ''}
+            ${cfg.stay || cfg.pc ? `<small>단골 ${shop.regulars || 0}명</small>` : ''}
             ${ready ? `<small>다 된 것 ${ready}개</small>` : ''}
             ${manager ? `<small>점장 ${esc(manager.name)}</small>` : ''}
             ${sold ? `<small>그동안 ${sold.n}번 팔았어요</small>` : ''}</span>
@@ -39,8 +46,13 @@ export function createAlleyUI({ icon, coin, toast, news, openSheet, closeSheet, 
     }).join('');
     openSheet('꼬순내 골목', `<div class="stack">
         <p class="muted">가게마다 지갑과 레벨이 따로예요. 손님은 들어가 있는 가게에만 오고, 다른 가게에서는 올려 둔 것이 익기만 해요. 친구 창에서 점장을 맡기면 그 가게에 진열된 것을 천천히 팔아 줘요.</p>
+        <hr><p><b>골목 소식</b></p>
+        ${goal ? `<p class="muted">${weeklyText(goal)} · ${goal.n}/${goal.need}${weeklyDone(goal) ? ' · 끝!' : ''}</p>` : ''}
+        ${friendNews ? `<ul class="list">${friendNews}</ul>` : '<p class="muted">고정한 친구 가게가 없어요</p>'}
+        ${openVisit ? '<button type="button" class="btn primary" data-act="visit">놀러 가기</button>' : ''}
         ${rows}</div>`, {
       actions: {
+        visit() { openVisit?.(); },
         go(el) {
           if (!switchShop(el.dataset.id)) return;
           sfx('tap');

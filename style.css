@@ -174,6 +174,7 @@ small { font-size: 14px; }
 .coin { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .coin img { width: 18px; height: 18px; }
 .muted { color: var(--muted); font-size: 14px; word-break: keep-all; }
+.warn { color: var(--red); font-weight: 700; }
 
 /* ── 꾸미기 패널 ── */
 #editPanel {
@@ -274,6 +275,10 @@ small { font-size: 14px; }
   border: var(--edge);
   box-shadow: inset 0 -3px 0 var(--cream-d);
 }
+.row.guest-row {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
 .row > img { width: 44px; height: 44px; }
 .row .meta { min-width: 0; }
 .row .meta b, .row .meta small { display: block; }
@@ -293,7 +298,53 @@ small { font-size: 14px; }
 .center { text-align: center; }
 .center img.hero { width: 96px; height: 96px; object-fit: contain; }
 .center img.photo { width: 176px; height: 144px; }
+.guide { display: grid; gap: 0; }
+.guide-section {
+  padding: 2px 0 12px;
+  border-bottom: 2px solid var(--cream-d);
+}
+.guide-section + .guide-section { padding-top: 12px; }
+.guide-section:last-child { border-bottom: 0; padding-bottom: 0; }
+.guide-section h3 { margin: 0 0 6px; font-size: 17px; }
+.guide-section p { margin: 0 0 6px; line-height: 1.45; word-break: keep-all; }
+.guide-list { margin: 0; padding-left: 20px; }
+.guide-list li { margin: 4px 0; line-height: 1.4; word-break: keep-all; }
+.guide-progress { display: grid; gap: 6px; }
+.guide-shop {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  background: var(--cream);
+  border: 2px solid var(--cream-d);
+  line-height: 1.35;
+}
+.guide-shop.locked { opacity: 0.72; }
+.guide-shop span { font-size: 14px; color: var(--muted); word-break: keep-all; }
 .stack > * + * { margin-top: 8px; }
+.settings-stack { display: grid; gap: 0; }
+.settings-section {
+  padding: 2px 0 12px;
+  border-bottom: 2px solid var(--cream-d);
+}
+.settings-section + .settings-section { padding-top: 12px; }
+.settings-section:last-child { border-bottom: 0; padding-bottom: 0; }
+.settings-title { margin: 0 0 7px; font-size: 17px; }
+.settings-summary {
+  display: grid;
+  gap: 3px;
+  padding: 8px;
+  background: var(--cream);
+  border: 2px solid var(--cream-d);
+  line-height: 1.4;
+}
+.settings-actions { display: grid; gap: 8px; }
+.settings-btn {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.settings-note { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; word-break: keep-all; }
+.settings-actions .field { margin-top: 2px; }
 .pair { display: flex; gap: 8px; }
 .pair > * { flex: 1; }
 .field { display: block; font-size: 14px; }

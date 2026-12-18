@@ -1,9 +1,9 @@
 // 시작점: 불러오기, 화면 크기 맞추기, 터치 처리, 매 프레임 갱신.
 import {
-  G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf,
+  G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf, switchShop,
   askPlace, moveItem, askPaint, checkout, restock, payer, canRestock, heldOn, pcSelect, pcAssign, pcServeAt, pcRequestAt, pcCanServe,
 } from './game.js';
-import { FURN, SHOP_TYPES, fmtTime, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS } from './data.js';
+import { FURN, SHOP_TYPES, fmtTime, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_PURPOSE_LABELS } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
 import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect, bubbleLift } from './render.js';
 import { initUI } from './ui.js';
@@ -71,7 +71,7 @@ function playTap(p) {
     if (bestPc) {
       if (bestPc.state === 'pc_wait') {
         pcSelect(bestPc);
-        ui.toast('빈 PC석을 눌러 자리를 정해 주세요');
+        ui.toast(`${PC_PURPOSE_LABELS[bestPc.purpose] || '손님'} · 빈 PC석을 눌러 자리를 정해 주세요`);
       } else {
         const station = PC_REQUEST_STATIONS[bestPc.request];
         ui.toast(`${PC_REQUEST_LABELS[bestPc.request] || '요청'} → ${PC_STATION_LABELS[station]}을 눌러 주세요`);
@@ -174,18 +174,33 @@ function paintAt(e) {
 let press = null;
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
-  press = { x: e.clientX, y: e.clientY, moved: false };
+  const p = toView(e);
+  // 가구를 누른 채 끌거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.
+  press = { x: e.clientX, y: e.clientY, moved: false, swipe: !G.edit && !renderer.pickItem(p.x, p.y) };
   if (G.edit?.floor) paintAt(e);
 });
 canvas.addEventListener('pointermove', e => {
   if (!press) return;
-  if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) press.moved = true;
+  const dx = e.clientX - press.x, dy = e.clientY - press.y;
+  if (Math.hypot(dx, dy) > 10) press.moved = true;
   if (G.edit?.floor) paintAt(e);
 });
 canvas.addEventListener('pointerup', e => {
   if (!press) return;
-  const moved = press.moved;
+  const { x, y, moved, swipe } = press;
   press = null;
+  const dx = e.clientX - x, dy = e.clientY - y;
+  // 세로 움직임보다 충분히 큰 가로 움직임만 한 칸 넘김으로 본다.
+  if (swipe && G.state.started && !G.edit && !G.visit
+    && Math.abs(dx) >= 52 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+    const types = Object.keys(SHOP_TYPES).filter(type => type === G.state.type || G.state.others.some(o => o.type === type));
+    const here = types.indexOf(G.state.type);
+    const next = types[here + (dx < 0 ? 1 : -1)];
+    if (next) {
+      if (switchShop(next)) sfx('tap');
+    } else ui.toast(dx < 0 ? '다음 가게가 없어요' : '이전 가게가 없어요');
+    return;
+  }
   if (moved || G.edit?.floor) return;
   if (G.edit) editTap(toView(e)); else playTap(toView(e));
 });

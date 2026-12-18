@@ -1,6 +1,6 @@
 // 캔버스 그리기. 논리 해상도(1칸 = 16px)로 그리고, 확대는 CSS가 한다.
 import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf, heldOn, canRestock, queueLine, pcSeats, pcRequestStation } from './game.js';
-import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES, SHELF_CAP, EMPTY_WAIT, PC_REQUEST_TIME } from './data.js';
+import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES, SHELF_CAP, EMPTY_WAIT, PC_REQUEST_TIME, PC_PURPOSE_ICONS } from './data.js';
 import { wornSprite } from './sprites.js';
 import { skyAt, skyCSS, drawView } from './sky.js';
 
@@ -322,6 +322,15 @@ export function createRenderer(canvas, atlas) {
     g.globalAlpha = 1;
     return { x, y };
   }
+  // 단골 부탁 표식은 일반 주문 말풍선 옆의 작은 배지로 그려 둘 공간을 남긴다.
+  function specialMarker(cx, top, icon) {
+    const x = cx > canvas.width - 22 ? Math.round(cx - 21) : Math.round(cx + 11);
+    const y = Math.max(1, Math.round(top - 10));
+    g.fillStyle = INK;
+    g.fillRect(x + 1, y, 8, 1); g.fillRect(x, y + 1, 10, 8); g.fillRect(x + 1, y + 9, 8, 1);
+    g.fillStyle = '#fff7ea'; g.fillRect(x + 1, y + 1, 8, 8);
+    if (atlas[icon]) g.drawImage(atlas[icon], 0, 0, 16, 16, x + 1, y + 1, 8, 8);
+  }
 
   function bar(x, y, w, ratio, color) {
     g.fillStyle = INK; g.fillRect(x, y, w, 4);
@@ -618,7 +627,7 @@ export function createRenderer(canvas, atlas) {
       if (c.state === 'out' && c.sad) spr('sad', cx + 3, headTop + 1 + (Math.floor(time * 3) % 2));
       // PC방: 자리를 기다리는 손님과 이용 요청을 표시한다.
       if (c.state === 'pc_wait') {
-        bubble(cx, headTop - 1, 'star', G.world.pcPending === c.id ? 1 : 0.7);
+        bubble(cx, headTop - 1, PC_PURPOSE_ICONS[c.purpose] || 'star', G.world.pcPending === c.id ? 1 : 0.7);
       }
       // 편의점: 빈 진열대 앞에서 채워지기를 기다리는 손님, 계산대 앞에서 계산을 기다리는 손님
       if (c.state === 'pick' && !heldOn(s.items.find(i => i.id === c.seat.id))) {
@@ -632,13 +641,18 @@ export function createRenderer(canvas, atlas) {
         g.fillStyle = left < 0.25 ? '#e2432c' : '#f58a1f';
         g.fillRect(b.x + 2, b.y + 14, Math.max(1, Math.round(14 * left)), 1);
       }
-      if (c.state !== 'wait') continue;
-      const have = s.stock[c.order] > 0;
-      const left = patienceLeft(c);
-      const shake = left < 0.25 && Math.floor(time * 10) % 2 ? 1 : 0;
-      const b = bubble(cx + shake, headTop - 1, recipeOf(c.order).icon, have ? 1 : 0.4);
-      g.fillStyle = left < 0.25 ? '#e2432c' : '#f58a1f';
-      g.fillRect(b.x + 2, b.y + 14, Math.max(1, Math.round(14 * left)), 1);
+      if (c.state === 'wait') {
+        const have = s.stock[c.order] > 0;
+        const left = patienceLeft(c);
+        const shake = left < 0.25 && Math.floor(time * 10) % 2 ? 1 : 0;
+        const b = bubble(cx + shake, headTop - 1, recipeOf(c.order).icon, have ? 1 : 0.4);
+        g.fillStyle = left < 0.25 ? '#e2432c' : '#f58a1f';
+        g.fillRect(b.x + 2, b.y + 14, Math.max(1, Math.round(14 * left)), 1);
+      }
+      // 재방문 손님은 부탁을 끝낸 뒤에도 작은 별 배지를 남겨, 가게 주인이 알아볼 수 있게 한다.
+      if (!G.visit && c.returning) {
+        specialMarker(cx, headTop, c.specialRequest && !c.specialDone ? c.specialRequest.icon : 'star');
+      }
     }
     // 친구가 물어 온 선물: 머리 위 말풍선. 친구를 누르면 받는다.
     for (const p of w.pets) {
@@ -725,26 +739,26 @@ export function createRenderer(canvas, atlas) {
       if (FURN[it.type].block) list.push({ key: it.y + 0.5, draw: () => drawItem(it, time) });
       else sprOnTile(furnOf(it.type).sprite, it.x, it.y);
     }
-    if (!G.edit) {
-      for (const c of w.customers) {
-        const seated = (c.state === 'wait' || c.state === 'eat' || c.state === 'rest') && !c.seat.stand;
-        list.push({ key: c.y + (seated ? 0.6 : 0.55), draw: () => drawCustomer(c, time) });
-        // 먹는 동안, 그리고 머무는 가게에서 먹고 쉬는 동안에는 시킨 것이 테이블에 놓여 있다.
-        if ((c.state === 'eat' || c.state === 'rest') && !c.seat.stand) {
-          const dx = (c.seat.x - c.seat.tx) * 4, dy = (c.seat.y - c.seat.ty) * 2;
-          list.push({
-            key: c.seat.ty + 0.7,
-            draw: () => g.drawImage(atlas[recipeOf(c.order).icon], PAD + c.seat.tx * TILE + dx, WALL_H + c.seat.ty * TILE - 6 + dy),
-          });
-        }
+    for (const c of w.customers) {
+      const seated = (c.state === 'wait' || c.state === 'eat' || c.state === 'rest') && c.seat && !c.seat.stand;
+      list.push({ key: c.y + (seated ? 0.6 : 0.55), draw: () => drawCustomer(c, time) });
+      // 먹는 동안, 그리고 머무는 가게에서 먹고 쉬는 동안에는 시킨 것이 테이블에 놓여 있다.
+      if ((c.state === 'eat' || c.state === 'rest') && c.seat && !c.seat.stand) {
+        const dx = (c.seat.x - c.seat.tx) * 4, dy = (c.seat.y - c.seat.ty) * 2;
+        list.push({
+          key: c.seat.ty + 0.7,
+          draw: () => g.drawImage(atlas[recipeOf(c.order).icon], PAD + c.seat.tx * TILE + dx, WALL_H + c.seat.ty * TILE - 6 + dy),
+        });
       }
     }
     for (const p of w.pets) list.push({ key: p.y + 0.56, draw: () => drawPet(p, time) });
     list.sort((a, b) => a.key - b.key);
     for (const d of list) d.draw();
 
-    if (G.edit) drawEdit(s, G.edit, time);
-    else {
+    if (G.edit) {
+      drawOverlays(s, w, time);
+      drawEdit(s, G.edit, time);
+    } else {
       // 밝기 설정은 구경 중에도 내 가게의 것을 따른다.
       if ((G.home || s).dim !== false) drawLight(s);
       drawOverlays(s, w, time);

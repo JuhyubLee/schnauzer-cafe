@@ -4,7 +4,8 @@ import {
   PETS, PET_SLOTS, PET_NAME_MAX, WEAR, START_ROWS, START_COLS, START_DOOR, EXPANSIONS, WIDENINGS, EXPAND_DIRS,
   STOVE_SPEED, STOVE_UPGRADE_COST, PHOTO_MAX_CHARS, TREATS, TREATS_PER_DAY, SHOP_TYPES, FIRST_SHOP, SHOP_RECIPES, SHOP_NAME_MAX,
   MANAGER_RATE, STAY_REST, REGULAR_EVERY, DISPLAY_PULL, DISPLAY_BONUS, FIT_TIME, POSE_TIME,
-  SHELF_CAP, PICK_TIME, EMPTY_WAIT, QUEUE_MAX, PC_USE_TIME, PC_REQUEST_DELAY, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_REQUEST_STATIONS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
+  SHELF_CAP, PICK_TIME, EMPTY_WAIT, QUEUE_MAX, PC_USE_TIME, PC_REQUEST_DELAY, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_REQUESTS, PC_PURPOSES, PC_PURPOSE_TIME, pcSeatPrice, pcSeatMatch, PC_REQUEST_STATIONS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
+  GUEST_BOOK_MAX, GUEST_NAMES, GUEST_MILESTONES,
   levelOf, stoveLimit, onSale, bondOf, dayKey, shopOf, furnIn, stayRounds, regularGift, sellPrice, basketStops, bundleBonus, keepOf,
 } from './data.js';
 import { CUSTOMER_LOOKS, validIcon, mainColor } from './sprites.js';
@@ -61,9 +62,10 @@ function freshShop(type, shopName) {
     floor: Array(START_ROWS * START_COLS).fill('wood'),
     wall: 'cream', stock: {}, ...(SHOP_TYPES[type].pc ? { pcStock: { snack: 3, drink: 0 } } : {}),
     custom: [], nextCustom: 1,
+    guestBook: [],
     photo: null,
     share: false, // 가게 모습을 서버에 올려 최신 모습을 보여 줄지. 가게 번호(sid)와 열쇠(skey)는 visit.js가 처음 쓸 때 채운다
-    stats: { sold: 0, cooked: 0 },
+    stats: { sold: 0, cooked: 0, earned: 0, requests: 0, happy: 0 },
     tut: SHOP_TYPES[type].pc ? 20 : SHOP_TYPES[type].self ? 10 : 4, // 가게마다 첫 안내 흐름이 다르다.
   };
 }
@@ -76,8 +78,24 @@ function freshState() {
     notes: [],
     sound: true, music: true, dim: true,
     song: 'auto', // 배경 노래(data.js의 SONG_CHOICES)
-    stamps: 0, daily: null, // 도장 수와 오늘의 주문(daily.js)
+    stamps: 0, daily: null, weekly: null, // 도장 수와 오늘·이번 주의 주문(daily.js)
     others: [], // 다른 가게들(아래 '가게 여러 개')
+  };
+}
+function normalizeGuest(g, fallbackId = 1) {
+  if (!g || typeof g !== 'object') return null;
+  const id = Number.isInteger(g.id) && g.id > 0 ? g.id : fallbackId;
+  const visits = Number.isInteger(g.visits) && g.visits > 0 ? g.visits : 1;
+  const care = Number.isInteger(g.care) && g.care >= 0 ? Math.min(visits, g.care) : 0;
+  return {
+    id,
+    name: typeof g.name === 'string' && g.name ? g.name : GUEST_NAMES[(id - 1) % GUEST_NAMES.length],
+    look: Number.isInteger(g.look) && g.look >= 0 && g.look < CUSTOMER_LOOKS ? g.look : 0,
+    visits,
+    care,
+    lastDay: typeof g.lastDay === 'string' ? g.lastDay : '',
+    favorite: g.favorite && typeof g.favorite === 'object' ? { ...g.favorite } : null,
+    rewards: Number.isInteger(g.rewards) && g.rewards >= 0 ? g.rewards : 0,
   };
 }
 
@@ -95,6 +113,9 @@ function upgrade(s) {
   s.closet ??= [];
   s.custom ??= [];
   s.nextCustom ??= 1;
+  s.guestBook = Array.isArray(s.guestBook)
+    ? s.guestBook.map((g, i) => normalizeGuest(g, i + 1)).filter(Boolean).slice(0, GUEST_BOOK_MAX)
+    : [];
   s.music ??= true;
   s.dim ??= true;
   s.photo ??= null;
@@ -103,10 +124,21 @@ function upgrade(s) {
   s.share ??= false;
   s.stamps ??= 0;
   s.daily ??= null;
+  s.weekly ??= null;
   s.song ??= 'auto';
   s.type ??= FIRST_SHOP;
   s.others = Array.isArray(s.others) ? s.others.filter(o => o && typeof o === 'object') : [];
   for (const shop of [s, ...s.others]) {
+    if (!SHOP_TYPES[shop.type]) continue;
+    shop.stats ??= {};
+    shop.stats.sold = Number.isInteger(shop.stats.sold) && shop.stats.sold >= 0 ? shop.stats.sold : 0;
+    shop.stats.cooked = Number.isInteger(shop.stats.cooked) && shop.stats.cooked >= 0 ? shop.stats.cooked : 0;
+    shop.stats.earned = Number.isInteger(shop.stats.earned) && shop.stats.earned >= 0 ? shop.stats.earned : 0;
+    shop.stats.requests = Number.isInteger(shop.stats.requests) && shop.stats.requests >= 0 ? shop.stats.requests : 0;
+    shop.stats.happy = Number.isInteger(shop.stats.happy) && shop.stats.happy >= 0 ? shop.stats.happy : 0;
+    shop.guestBook = Array.isArray(shop.guestBook)
+      ? shop.guestBook.map((g, i) => normalizeGuest(g, i + 1)).filter(Boolean).slice(0, GUEST_BOOK_MAX)
+      : [];
     if (!SHOP_TYPES[shop.type]?.pc) continue;
     shop.pcStock ??= {};
     for (const kind of ['snack', 'drink']) shop.pcStock[kind] = Number.isInteger(shop.pcStock[kind]) && shop.pcStock[kind] >= 0 ? Math.min(shop.pcStock[kind], PC_STOCK_MAX) : 0;
@@ -148,7 +180,7 @@ function syncPets() {
 // 아래가 가게마다 따로 있는 값이다. 나머지(친구, 옷장, 도장, 보관함, 설정)는 모든 가게가 같이 쓴다.
 const SHOP_FIELDS = [
   'type', 'shopName', 'coins', 'xp', 'rows', 'cols', 'door', 'items', 'nextId', 'floor', 'wall', 'stock',
-    'custom', 'nextCustom', 'photo', 'stats', 'tut', 'share', 'sid', 'skey', 'regulars', 'pcStock',
+    'custom', 'nextCustom', 'guestBook', 'photo', 'stats', 'tut', 'share', 'sid', 'skey', 'regulars', 'pcStock',
 ];
 const has = Object.hasOwn;
 
@@ -268,6 +300,7 @@ function usableShop(s) {
     && (s.sid === undefined || /^[a-z0-9]{6,24}$/.test(s.sid)) && (s.skey === undefined || /^[a-f0-9]{32}$/.test(s.skey))
     && obj(s.stock) && (!SHOP_TYPES[s.type].pc || (obj(s.pcStock) && ['snack', 'drink'].every(kind => int(s.pcStock[kind] ?? 0) && s.pcStock[kind] >= 0 && s.pcStock[kind] <= PC_STOCK_MAX)))
     && obj(s.stats) && (s.regulars === undefined || (int(s.regulars) && s.regulars >= 0))
+    && (s.guestBook === undefined || (Array.isArray(s.guestBook) && s.guestBook.length <= GUEST_BOOK_MAX && s.guestBook.every(g => obj(g) && int(g.id) && typeof g.name === 'string' && int(g.look) && g.look >= 0 && g.look < CUSTOMER_LOOKS && int(g.visits) && g.visits > 0 && int(g.care) && g.care >= 0 && typeof g.lastDay === 'string' && (g.favorite === null || obj(g.favorite)) && int(g.rewards) && g.rewards >= 0)))
     && Array.isArray(s.custom) && s.custom.length <= MAX_CUSTOM && s.custom.every(c => obj(c)
       && /^c\d+$/.test(c.id) && typeof c.name === 'string' && has(CUSTOM_TIERS, c.tier) && validIcon(c.px))
     && Array.isArray(s.items) && s.items.every(i => obj(i) && has(FURN, i.type)
@@ -288,7 +321,7 @@ function usable(s) {
     && (s.open === undefined || s.others.some(o => o.type === s.open))
     && int(s.nextPet) && Array.isArray(s.walls) && Array.isArray(s.notes) && typeof s.song === 'string' && obj(s.inv)
     && Array.isArray(s.closet) && s.closet.every(id => has(WEAR, id))
-    && int(s.stamps) && s.stamps >= 0 && (s.daily === null || obj(s.daily))
+    && int(s.stamps) && s.stamps >= 0 && (s.daily === null || obj(s.daily)) && (s.weekly === null || obj(s.weekly))
     && Array.isArray(s.pets) && s.pets.length >= 1 && s.pets.length <= PET_SLOTS.length && s.pets.every(p => obj(p)
       && int(p.id) && has(PETS, p.species) && typeof p.name === 'string' && int(p.love) && obj(p.wear)
       && (p.post === undefined || typeof p.post === 'string')
@@ -422,7 +455,8 @@ export function hint() {
   const s = G.state;
   if (G.visit) return `${G.visit.name}에 놀러 왔어요. 동물 친구를 눌러 쓰다듬어 보세요`;
   if (G.edit) return '';
-  if (isSelf() && !queueCells(s).length) return '계산대 앞이 막혀서 손님이 못 와요. 꾸미기에서 계산대 앞 칸을 비워 주세요';
+  const issue = layoutIssue();
+  if (issue) return `${issue}. 꾸미기에서 동선을 확인해 주세요`;
   switch (s.tut) {
     case 0: return '화구를 눌러 첫 메뉴를 만들어 보세요';
     case 1: return '요리가 끝나면 화구를 눌러 꺼내요';
@@ -557,6 +591,19 @@ const seats = () => seatsOf(G.state);
 export const pcSeats = () => SHOP_TYPES[G.state.type].pc ? seatsOf(G.state) : [];
 export const seatCount = () => seats().length;
 
+export function layoutIssue(s = G.state) {
+  const cfg = SHOP_TYPES[s.type];
+  if (cfg.self && !queueCells(s).length) return '계산대 앞 줄이 막혀서 손님이 못 와요';
+  if (cfg.pc && !s.items.some(it => FURN[it.type]?.pcDesk)) return '관리 데스크가 없어서 요청을 처리할 수 없어요';
+  const seats = seatsOf(s);
+  if (!seats.length) return `${cfg.name} 손님 자리가 하나도 없어요`;
+  if (s === G.state) {
+    const reachable = seats.some(seat => findPath(s.door, 0, (x, y) => x === seat.x && y === seat.y));
+    if (!reachable) return '손님이 자리까지 갈 길이 막혀 있어요';
+  }
+  return '';
+}
+
 // ───── 편의점(직접 고르는 가게, SHOP_TYPES의 self) ─────
 // 발주한 물건은 창고(state.stock)에 들어간다. 진열대·냉장고(goods인 가구)에 채워야(item.hold = { 물건 id: 개수 }) 손님이 집는다.
 // 손님은 진열대를 돌며 하나씩 바구니(c.basket)에 담고, 계산대(till) 앞에 줄을 서서(queue) 맨 앞에서 계산을 기다린다(pay).
@@ -682,12 +729,15 @@ function settle(c) {
   const tip = Math.random() < Math.min(0.6, charm() * 0.03) ? Math.max(1, Math.round(price * 0.25)) : 0;
   s.coins += price + tip;
   s.stats.sold += n;
+  s.stats.earned += price + tip;
   bump('sell', n);
   bump('earn', price + tip);
   G.world.floats.push({ kind: 'coin', n: price + tip, x: c.x, y: c.y, t: 0 });
   emit('sale');
   addXp(n);
+  if (c.specialRequest?.kind === 'favorite') c.specialMatched = c.basket.includes(c.specialRequest.target);
   Object.assign(c, { order: c.basket[0], bought: true, basket: [] }); // 산 것을 들고 나간다
+  completeGuest(c);
 }
 
 // 계산대 맨 앞에서 계산을 기다리는 손님. 없으면 null.
@@ -780,19 +830,71 @@ function pickOrder() {
   const pool = have.length && Math.random() < 0.8 ? have : open;
   return pool[rand(pool.length)].id;
 }
+// 단골 손님이 다시 왔을 때만 생기는 부탁. 화면에만 있는 값이라 저장하지 않는다.
+// 부탁을 못 들어도 손님은 평소처럼 끝까지 이용하고, 성공했을 때만 작은 보너스를 한 번 준다.
+const SPECIAL_REQUEST_BONUS = 5;
+function returningRequest(entry) {
+  const favorite = entry?.favorite?.id && allRecipes().find(r => r.id === entry.favorite.id);
+  if (favorite) return { kind: 'favorite', target: favorite.id, icon: favorite.icon, label: `${favorite.name}을 찾고 있어요` };
+  if (SHOP_TYPES[G.state.type].pc) return { kind: 'seat', icon: 'heart', label: '좋은 자리에 앉고 싶어요' };
+  if (SHOP_TYPES[G.state.type].self) return { kind: 'checkout', icon: 'coin', label: '계산을 부탁했어요' };
+  if (SHOP_TYPES[G.state.type].stand) return { kind: 'fit', icon: 'star', label: '입어 볼 옷을 찾고 있어요' };
+  return { kind: 'care', icon: 'heart', label: '잘 챙겨 달라고 했어요' };
+}
+function attachReturning(c, entry) {
+  if (!entry || G.visit) return;
+  const request = returningRequest(entry);
+  Object.assign(c, { guestId: entry.id, guestName: entry.name, returning: true, specialRequest: request });
+  emit('specialRequest', { request, incoming: true, guest: entry.name });
+  // 음식·카페·옷가게는 부탁한 단골 메뉴를 바로 주문한다. 재고가 없으면 기존처럼 다른 메뉴로 바뀐다.
+  if (request.kind === 'favorite' && !isSelf()) c.order = request.target;
+}
+
+function specialRequestFulfilled(c) {
+  const request = c.specialRequest;
+  if (!request) return false;
+  if (request.kind === 'favorite') return c.specialMatched || c.order === request.target;
+  if (request.kind === 'seat') return c.seatMatch === 2;
+  if (request.kind === 'fit') return !!c.worn;
+  return true;
+}
+function resolveSpecialRequest(c) {
+  if (!c.specialRequest || c.specialDone || !specialRequestFulfilled(c)) return;
+  c.specialDone = true;
+  const s = G.state;
+  s.coins += SPECIAL_REQUEST_BONUS;
+  s.stats.earned += SPECIAL_REQUEST_BONUS;
+  bump('earn', SPECIAL_REQUEST_BONUS);
+  G.world.floats.push({ kind: 'coin', n: SPECIAL_REQUEST_BONUS, x: c.x, y: c.y, t: 0 });
+  emit('specialRequest', { bonus: SPECIAL_REQUEST_BONUS, request: c.specialRequest });
+}
 
 function trySpawn() {
   const w = G.world, door = G.state.door, self = isSelf(), pc = SHOP_TYPES[G.state.type].pc;
   if (self && !queueCells(G.state).length) return; // 계산할 곳이 없으면 손님이 오지 않는다
   if (pc) {
-    if (w.customers.some(c => c.pc && c.state === 'pc_wait')) return;
+    if (!G.edit && w.customers.some(c => c.pc && c.state === 'pc_wait')) return;
     const taken = new Set(w.customers.filter(c => c.seat && c.state !== 'out' && c.state !== 'gone').map(c => c.seat.id));
-    if (!seats().some(seat => !taken.has(seat.id))) return;
-    w.customers.push({
+    const free = seats().filter(seat => !taken.has(seat.id));
+    if (!free.length) return;
+    const c = {
       id: w.nextCid++, look: rand(CUSTOMER_LOOKS), x: door, y: 0, path: [],
       state: 'pc_wait', pc: true, t: 0, dir: 1, up: false, walk: 0, claim: null,
-      goal: PC_REQUESTS[rand(PC_REQUESTS.length)], seat: null, satisfaction: 0, requests: 0,
-    });
+      purpose: PC_PURPOSES[rand(PC_PURPOSES.length)], goal: null, seat: null,
+      satisfaction: 0, requests: 0, maxRequests: 2,
+    };
+    const returning = G.state.guestBook?.length && Math.random() < 0.2
+      ? G.state.guestBook[rand(G.state.guestBook.length)] : null;
+    if (returning) {
+      c.look = returning.look;
+      attachReturning(c, returning);
+    }
+    w.customers.push(c);
+    // 꾸미는 동안에는 손님을 기다리게 할 수 없으므로 빈 자리로 자동 안내한다.
+    if (G.edit && !assignPcCustomer(c, free[rand(free.length)])) {
+      w.customers.pop();
+      return;
+    }
     greet();
     emit('enter');
     return;
@@ -807,14 +909,18 @@ function trySpawn() {
     const seat = free.splice(rand(free.length), 1)[0];
     const path = findPath(door, 0, (x, y) => x === seat.x && y === seat.y, grid);
     if (!path) continue;
-    w.customers.push({
-      id: w.nextCid++, look: rand(CUSTOMER_LOOKS), seat, order: self ? null : pickOrder(),
+    const returning = G.state.guestBook?.length && Math.random() < 0.2
+      ? G.state.guestBook[rand(G.state.guestBook.length)] : null;
+    const c = {
+      id: w.nextCid++, look: returning?.look ?? rand(CUSTOMER_LOOKS), seat, order: self ? null : pickOrder(),
       x: door, y: -1, path: [{ x: door, y: 0 }, ...path],
       state: 'in', t: 0, dir: 1, up: false, walk: 0, claim: null,
       round: 1, rounds: self ? 1 : rounds(), // 몇 번째 주문인지, 모두 몇 번 시킬지
       // 직접 고르는 가게: 담은 것, 들른 진열대, 들를 곳 수
       ...(self && { basket: [], seen: [seat.id], stops: rounds() }),
-    });
+    };
+    if (returning) attachReturning(c, returning);
+    w.customers.push(c);
     greet();
     emit('enter');
     return;
@@ -850,11 +956,13 @@ function pay(c) {
   const tip = c.worn || Math.random() < Math.min(0.6, charm() * 0.03) ? Math.max(1, Math.round(price * 0.25)) : 0;
   s.coins += price + tip;
   s.stats.sold++;
+  s.stats.earned += price + tip;
   bump('sell', 1);
   bump('earn', price + tip);
   // 서빙 안내는 세 그릇 팔 때까지 보여 준다. (친구가 먼저 서빙해도 읽을 시간이 있게)
   if (s.tut === 2 && s.stats.sold >= 3) s.tut = 3;
   G.world.floats.push({ kind: 'coin', n: price + tip, x: c.x, y: c.y, t: 0 });
+  if (c.specialRequest?.kind === 'favorite' && c.order === c.specialRequest.target) c.specialMatched = true;
   emit('sale');
   addXp(1);
 }
@@ -874,6 +982,53 @@ function goTry(c) {
   return false;
 }
 
+function guestStageOf(entry) {
+  if (!entry) return null;
+  let stage = null;
+  for (const milestone of GUEST_MILESTONES) if (entry.visits >= milestone.visits) stage = milestone;
+  return stage?.name || null;
+}
+
+function completeGuest(c, care = true) {
+  if (G.visit || c.guestDone) return;
+  c.guestDone = true;
+  const s = G.state;
+  let entry = c.guestId && s.guestBook.find(g => g.id === c.guestId);
+  if (!entry) {
+    if (s.guestBook.length >= GUEST_BOOK_MAX) return;
+    const id = Math.max(0, ...s.guestBook.map(g => g.id)) + 1;
+    entry = {
+      id,
+      name: GUEST_NAMES[(id - 1) % GUEST_NAMES.length],
+      look: Number.isInteger(c.look) ? c.look : 0,
+      visits: 0,
+      care: 0,
+      lastDay: '',
+      favorite: c.order && recipeOf(c.order) ? { id: c.order, name: recipeOf(c.order).name } : null,
+      rewards: 0,
+    };
+    s.guestBook.push(entry);
+  }
+  const before = entry.visits;
+  entry.visits++;
+  if (care) entry.care = Math.min(entry.visits, entry.care + 1);
+  entry.lastDay = dayKey();
+  if (!entry.favorite && c.order && recipeOf(c.order)) {
+    entry.favorite = { id: c.order, name: recipeOf(c.order).name };
+  }
+  const milestone = GUEST_MILESTONES.find(m => m.visits > before && m.visits <= entry.visits);
+  resolveSpecialRequest(c);
+  const reward = milestone?.stamps || 0;
+  if (reward) s.stamps += reward;
+  entry.rewards += reward;
+  emit('guest', { entry, returning: !!c.returning, stage: guestStageOf(entry), reward });
+}
+
+export const guestStage = entry => {
+  const g = typeof entry === 'number' ? G.state.guestBook?.find(x => x.id === entry) : entry;
+  return guestStageOf(g);
+};
+export const guestBook = () => G.state.guestBook || [];
 // 단골이 된다: 머무는 가게에서 시킨 것을 끝까지 다 받고 나가는 손님. 열 명마다 감사 선물을 받는다. 구경 중인 가게에서는 세지 않는다.
 function becomeRegular(c) {
   const w = G.world, s = G.state;
@@ -909,17 +1064,26 @@ export function pcSelect(c) {
   return true;
 }
 
+function assignPcCustomer(c, seat) {
+  const path = findPath(Math.round(c.x), Math.round(c.y), (x, y) => x === seat.x && y === seat.y, blockGrid());
+  if (!path) return fail('그 자리로 갈 수 없어요');
+  const match = pcSeatMatch(c.purpose, seat.kind);
+  Object.assign(c, {
+    seat, path, state: 'in', t: 0, seatMatch: match,
+    basePrice: PC_BASE_PRICE + pcSeatPrice(seat.kind),
+    useT: Math.max(12, PC_USE_TIME + (PC_PURPOSE_TIME[c.purpose] || 0) + rand(8)),
+    requestT: PC_REQUEST_DELAY, requests: 0, maxRequests: c.purpose === 'quick' ? 1 : 2,
+    satisfaction: match === 2 ? 1 : 0,
+  });
+  return true;
+}
+
 export function pcAssign(seatId) {
   if (!SHOP_TYPES[G.state.type].pc) return false;
   const c = G.world.customers.find(c => c.id === G.world.pcPending && c.state === 'pc_wait');
   const seat = seats().find(seat => seat.id === seatId && !G.world.customers.some(o => o.seat?.id === seatId && o.state !== 'pc_out'));
   if (!c || !seat) return false;
-  const path = findPath(Math.round(c.x), Math.round(c.y), (x, y) => x === seat.x && y === seat.y, blockGrid());
-  if (!path) return fail('그 자리로 갈 수 없어요');
-  Object.assign(c, {
-    seat, path, state: 'in', t: 0, goal: seat.kind === 'power' ? 'slow' : c.goal,
-    useT: PC_USE_TIME + rand(8), requestT: PC_REQUEST_DELAY, requests: 0, satisfaction: 0,
-  });
+  if (!assignPcCustomer(c, seat)) return false;
   G.world.pcPending = null;
   if (G.state.tut === 20) G.state.tut = 21;
   emit('pc');
@@ -932,7 +1096,10 @@ export function pcServe(c, byHand = false) {
   if (stockKind) G.state.pcStock[stockKind]--;
   c.satisfaction++;
   c.requests++;
+  G.state.stats.requests++;
+  G.state.stats.earned += PC_REQUEST_BONUS;
   G.state.coins += PC_REQUEST_BONUS;
+  bump('pcRequest', 1);
   bump('earn', PC_REQUEST_BONUS);
   G.world.floats.push({ kind: 'coin', n: PC_REQUEST_BONUS, x: c.x, y: c.y, t: 0 });
   c.state = 'pc_use';
@@ -980,27 +1147,57 @@ export function pcOrder(kind) {
   return n;
 }
 
-function pcRequestOptions() {
-  const options = ['slow', 'headset'];
+function pcStationItem(station) {
+  return G.state.items.find(it => station === 'desk' ? FURN[it.type]?.pcDesk : FURN[it.type]?.pcService === station);
+}
+
+function pcStationPath(p, c, grid) {
+  const it = pcStationItem(pcRequestStation(c));
+  if (!it) return null;
+  return findPath(Math.round(p.x), Math.round(p.y), (x, y) =>
+    Math.abs(x - it.x) + Math.abs(y - it.y) === 1 && !grid[y * cols() + x], grid);
+}
+
+function pcRequestOptions(c) {
+  const available = new Set();
+  if (G.state.items.some(it => FURN[it.type]?.pcDesk)) {
+    available.add('slow');
+    available.add('headset');
+  }
   for (const it of G.state.items) {
     const station = FURN[it.type]?.pcService;
-    if (station && !options.includes(station) && (G.state.pcStock?.[station] || 0) > 0) options.push(station);
+    if (station && (G.state.pcStock?.[station] || 0) > 0) available.add(station);
   }
-  return options;
+  const preferred = {
+    game: ['slow', 'headset', 'snack'],
+    video: ['drink', 'snack', 'headset'],
+    work: ['headset', 'slow', 'drink'],
+    pair: ['snack', 'drink', 'headset'],
+    quick: ['slow', 'drink'],
+  }[c.purpose] || PC_REQUESTS;
+  return preferred.filter(request => available.has(request));
 }
 
 function finishPcCustomer(c) {
-  const s = G.state;
-  const tip = c.satisfaction >= 2 ? Math.max(1, Math.round(PC_BASE_PRICE * 0.25)) : 0;
-  const price = PC_BASE_PRICE + tip;
+  const s = G.state, base = c.basePrice || PC_BASE_PRICE;
+  const happy = c.satisfaction >= 2;
+  const tip = happy ? Math.max(1, Math.round(base * 0.25)) : 0;
+  const price = base + tip;
   s.coins += price;
   s.stats.sold++;
+  s.stats.earned += price;
+  bump('pcSell', 1);
   bump('sell', 1);
   bump('earn', price);
+  if (happy) {
+    s.stats.happy++;
+    bump('pcHappy', 1);
+  }
   G.world.floats.push({ kind: 'coin', n: price, x: c.x, y: c.y, t: 0 });
   emit('sale');
   addXp(1);
-  if (c.satisfaction >= 2) {
+  completeGuest(c);
+  if (happy) {
     c.rounds = 2;
     becomeRegular(c);
   }
@@ -1026,12 +1223,16 @@ function updatePcCustomer(c, dt) {
   } else if (c.state === 'pc_use') {
     c.t -= dt;
     c.requestT -= dt;
-    if (c.requestT <= 0 && c.requests < 2) {
-      c.state = 'pc_request';
-      c.t = 0;
-      const options = pcRequestOptions();
-      c.request = options[(c.id + c.requests) % options.length];
-      emit('pcRequest', c);
+    if (c.requestT <= 0 && c.requests < c.maxRequests) {
+      const options = pcRequestOptions(c);
+      if (options.length) {
+        c.state = 'pc_request';
+        c.t = 0;
+        c.request = options[(c.id + c.requests) % options.length];
+        emit('pcRequest', c);
+      } else {
+        c.requestT = PC_REQUEST_DELAY + rand(5);
+      }
     } else if (c.t <= 0) {
       finishPcCustomer(c);
     }
@@ -1077,6 +1278,7 @@ function updateCustomers(dt) {
       pay(c);
       // 머무는 가게에서는 쉬었다가 한 번 더 시킨다. 다 시켰으면 단골이 되어 나간다.
       if (c.round < c.rounds) { c.state = 'rest'; c.t = STAY_REST; continue; }
+      completeGuest(c);
       if (c.rounds > 1) becomeRegular(c);
       c.bought = !!c.seat.stand; // 서서 고르는 가게에서는 산 물건을 들고 나간다
       leave(c);
@@ -1090,6 +1292,7 @@ function updateCustomers(dt) {
       Object.assign(c, { worn: recipeOf(c.order).worn, state: 'pose', t: POSE_TIME, up: false });
       w.floats.push({ kind: 'spark', x: c.x, y: c.y - 0.5, t: 0 });
       pay(c);
+      completeGuest(c);
     } else if (c.state === 'pose') {
       if ((c.t -= dt) > 0) continue;
       c.room = null;
@@ -1104,7 +1307,8 @@ function updateCustomers(dt) {
 const patience = () => PATIENCE * (1 + 0.15 * G.state.pets.filter(p => isHere(p) && bondOf(p.love) >= 1).length);
 export const patienceLeft = c => 1 - c.t / patience();
 // 친구가 챙길 손님: 시킨 것의 재고가 있는 손님, 편의점에서는 계산을 기다리는 손님
-const wantsHelp = c => c.state === 'pay' || (c.state === 'wait' && G.state.stock[c.order] > 0);
+const wantsHelp = c => c.state === 'pc_request' ? pcCanServe(c)
+  : c.state === 'pay' || (c.state === 'wait' && G.state.stock[c.order] > 0);
 
 // ───── 동물 친구 ─────
 // 친밀도 단계(data.js의 BONDS)마다 생기는 일: 1 손님을 반기고 손님이 더 기다려 줌, 2 선물을 물어 옴, 3 신나는 시간 두 배, 4 서빙이 빨라짐
@@ -1131,11 +1335,24 @@ function updatePet(p, dt) {
   }
   if (p.eat && p.state !== 'serve') return;
 
+  if (p.state === 'pcService') {
+    const c = w.customers.find(c => c.id === p.target);
+    if (!c || c.state !== 'pc_request' || !pcCanServe(c)) {
+      if (c) c.claim = null;
+      Object.assign(p, { state: 'idle', t: 0.5, path: [], target: null });
+      return;
+    }
+    if (!stepAlong(p, speed, dt)) return;
+    pcServe(c);
+    c.claim = null;
+    Object.assign(p, { state: 'idle', t: 1, path: [], target: null });
+    return;
+  }
   if (p.state === 'serve') {
     const c = w.customers.find(c => c.id === p.target);
     const stillWanted = c && wantsHelp(c);
     if (stillWanted && !stepAlong(p, speed, dt)) return;
-    if (stillWanted) (c.state === 'pay' ? checkout : serve)(c);
+    if (stillWanted) (c.state === 'pc_request' ? pcServe : c.state === 'pay' ? checkout : serve)(c);
     if (c) c.claim = null;
     Object.assign(p, { state: 'idle', t: stillWanted ? 1 : 0.5, path: [], target: null });
     return;
@@ -1157,6 +1374,15 @@ function updatePet(p, dt) {
     const beside = (tx, ty) => (x, y) => !grid[y * cols() + x] && Math.abs(x - tx) + Math.abs(y - ty) === 1;
     for (const c of w.customers) {
       if (!wantsHelp(c) || (c.state === 'pay' ? c.payT : c.t) < 1.2 || c.claim != null) continue;
+      if (c.state === 'pc_request') {
+        const path = pcStationPath(p, c, grid);
+        if (path) {
+          c.claim = p.id;
+          Object.assign(p, { state: 'pcService', target: c.id, path, act: null, meet: null });
+          return;
+        }
+        continue;
+      }
       const spot = c.state === 'pay' ? { x: Math.round(c.x), y: Math.round(c.y) } : c.seat;
       const path = findPath(Math.round(p.x), Math.round(p.y), beside(spot.x, spot.y), grid);
       if (path) {
@@ -1405,7 +1631,7 @@ export function deleteCustom(id) {
   // 이 메뉴를 받은 손님은 계산하고 나가고, 먹고 쉬던 손님도 나간다. 기다리던 손님은 다른 메뉴를 고른다.
   for (const c of w.customers) {
     if (c.order !== id || !(served(c) || c.state === 'rest')) continue;
-    if (served(c)) pay(c);
+    if (served(c)) { pay(c); if (c.round >= c.rounds) completeGuest(c); }
     c.room = null;
     leave(c);
   }
@@ -1425,15 +1651,28 @@ export function deleteCustom(id) {
 // ───── 꾸미기 ─────
 
 // group: 가구 목록에서 보고 있는 분류, pending: 구매 확정을 기다리는 것(아래 '구매 확정' 참고)
+function autoAssignPcWaiting() {
+  const occupied = new Set(G.world.customers.filter(c => c.seat && c.state !== 'out' && c.state !== 'gone').map(c => c.seat.id));
+  for (const c of G.world.customers.filter(c => c.state === 'pc_wait')) {
+    const seat = seats().find(seat => !occupied.has(seat.id));
+    if (!seat || !assignPcCustomer(c, seat)) continue;
+    occupied.add(seat.id);
+  }
+}
+
 export function enterEdit() {
   G.edit = { tab: 'furn', group: Object.keys(FURN_GROUPS)[0], place: null, floor: null, sel: null, pending: null, dirty: false };
+  if (SHOP_TYPES[G.state.type].pc) autoAssignPcWaiting();
   if (G.state.tut === 3) G.state.tut = 4;
 }
 
 // 손님을 모두 내보낸다. 받은 손님은 계산하고 나간다.
 function sendOff() {
   const w = G.world;
-  for (const c of w.customers) { if (served(c)) pay(c); else if (c.basket) settle(c); } // 편의점 손님은 담은 것을 계산하고 나간다
+  for (const c of w.customers) {
+    if (served(c)) { pay(c); if (c.round >= c.rounds) completeGuest(c); }
+    else if (c.basket) settle(c); // 편의점 손님은 담은 것을 계산하고 나간다
+  }
   w.customers = [];
   w.pcPending = null;
 }
@@ -1446,11 +1685,57 @@ function settlePets() {
   }
 }
 
+function repathCustomers() {
+  const grid = blockGrid();
+  for (const c of G.world.customers) {
+    c.claim = null;
+    if (c.state === 'pc_wait') { c.path = []; continue; }
+    if (c.state === 'gone') continue;
+    if (c.state === 'out' || c.state === 'pc_out') {
+      const path = findPath(Math.round(c.x), Math.round(c.y), (x, y) => x === G.state.door && y === 0, grid);
+      if (path) c.path = [...path, { x: G.state.door, y: -1 }];
+      else c.state = 'gone';
+      continue;
+    }
+    if (!c.seat) continue;
+    if (c.pc && ['pc_use', 'pc_request'].includes(c.state)) {
+      c.x = c.seat.x;
+      c.y = c.seat.y;
+      c.path = [];
+      continue;
+    }
+    if (!c.pc && ['wait', 'eat', 'rest'].includes(c.state)) {
+      c.x = c.seat.x;
+      c.y = c.seat.y;
+      c.path = [];
+      continue;
+    }
+    if (c.state === 'pick') {
+      const path = findPath(Math.round(c.x), Math.round(c.y), (x, y) => x === c.seat.x && y === c.seat.y, grid);
+      if (path) c.path = path;
+      else giveUp(c);
+      continue;
+    }
+    if (c.state === 'queue' || c.state === 'pay') {
+      if (c.qx == null || c.qy == null) continue;
+      const path = findPath(Math.round(c.x), Math.round(c.y), (x, y) => x === c.qx && y === c.qy, grid);
+      if (path) c.path = path;
+      else giveUp(c);
+      continue;
+    }
+    if (c.state === 'in') {
+      const path = findPath(Math.round(c.x), Math.round(c.y), (x, y) => x === c.seat.x && y === c.seat.y, grid);
+      if (path) c.path = path;
+      else { c.sad = true; leave(c); }
+    }
+  }
+  if (SHOP_TYPES[G.state.type].pc) autoAssignPcWaiting();
+}
+
 export function exitEdit() {
   const dirty = G.edit.dirty;
   G.edit = null;
-  // 배치가 바뀌면 길이 달라지므로 손님을 내보낸다.
-  if (dirty) { sendOff(); settlePets(); }
+  if (dirty) { repathCustomers(); settlePets(); }
   save();
 }
 
@@ -1497,7 +1782,13 @@ export function openShop(type, shopName) {
   return switchShop(type);
 }
 
+const itemInUse = id => G.world.customers.some(c => c.seat?.id === id || c.room === id
+  || (c.state === 'pc_request' && ((pcRequestStation(c) === 'desk' && FURN[itemById(id)?.type]?.pcDesk)
+    || FURN[itemById(id)?.type]?.pcService === pcRequestStation(c))))
+  || G.world.pets.some(p => p.fill === id);
+
 function placeError(type, x, y) {
+  if (!FURN[type]) return '모르는 가구예요';
   if (!inBounds(x, y)) return '가게 밖에는 놓을 수 없어요';
   if (itemAt(x, y)) return '이미 가구가 있는 칸이에요';
   if (FURN[type].block && x === G.state.door && y === 0) return '문 앞은 비워 둬야 해요';
@@ -1516,28 +1807,35 @@ function place(type, x, y) {
   else return fail('코인이 모자라요');
   s.items.push({ id: s.nextId++, type, x, y, ...(type === 'stove' ? { lv: 1, cook: null } : {}) });
   G.edit.dirty = true;
+  repathCustomers();
   emit('place');
   return true;
 }
 
 export function moveItem(id, x, y) {
   const it = itemById(id);
+  if (!it) return false;
+  if (itemInUse(id)) return fail('손님이나 친구가 이용 중인 가구는 옮길 수 없어요');
   const err = placeError(it.type, x, y);
   if (err) return fail(err);
   it.x = x; it.y = y;
   G.edit.dirty = true;
+  repathCustomers();
   emit('place');
   return true;
 }
 
 export function storeItem(id) {
   const s = G.state, it = itemById(id);
+  if (!it) return false;
+  if (itemInUse(id)) return fail('손님이나 친구가 이용 중인 가구는 옮길 수 없어요');
   if (it.type === 'stove' || FURN[it.type].fixed) return fail(`${josa(furnOf(it.type).name, '은', '는')} 옮기기만 할 수 있어요`);
   unload(it);
   s.items = s.items.filter(i => i !== it);
   s.inv[it.type] = (s.inv[it.type] || 0) + 1;
   G.edit.sel = null;
   G.edit.dirty = true;
+  repathCustomers();
   return true;
 }
 
@@ -1656,8 +1954,15 @@ function expand(dir) {
     s.door += dx;
   }
   for (const it of s.items) { it.x += dx; it.y += dy; }
+  for (const c of G.world.customers) {
+    c.x += dx; c.y += dy; c.path = [];
+    if (c.seat) {
+      c.seat.x += dx; c.seat.y += dy; c.seat.tx += dx; c.seat.ty += dy;
+    }
+  }
   for (const p of G.world.pets) Object.assign(p, { x: Math.round(p.x) + dx, y: Math.round(p.y) + dy, path: [], state: 'idle', target: null });
-  G.edit.dirty = true; // 나갈 때 손님을 내보내고 길을 다시 잡는다
+  G.edit.dirty = true; // 손님이 있는 동안에도 자리와 길을 다시 잡는다
+  repathCustomers();
   emit('place');
   emit('resize');
   return true;
@@ -1770,6 +2075,26 @@ function runManagers(dt) {
     const a = (away[shop.type] ||= { t: managerPace(shop, pet), n: 0, coins: 0 });
     if ((a.t -= dt) > 0) continue;
     a.t = managerPace(shop, pet);
+    if (SHOP_TYPES[shop.type].pc) {
+      const desk = shop.items.find(it => FURN[it.type]?.pcDesk);
+      const seat = seatsOf(shop)[0];
+      if (!seat || !desk) continue;
+      const requestKind = ['snack', 'drink'].find(kind => shop.pcStock?.[kind] > 0 && shop.items.some(it => FURN[it.type]?.pcService === kind));
+      if (requestKind) shop.pcStock[requestKind]--;
+      const base = PC_BASE_PRICE + pcSeatPrice(seat.kind);
+      const tip = requestKind ? Math.max(1, Math.round(base * 0.25)) : 0;
+      const price = base + (requestKind ? PC_REQUEST_BONUS : 0) + tip;
+      shop.coins += price;
+      shop.stats.sold++;
+      shop.stats.earned += price;
+      if (requestKind) {
+        shop.stats.requests++;
+        shop.stats.happy++;
+      }
+      a.n++;
+      a.coins += price;
+      continue;
+    }
     // 창고(stock)에 있는 것을 판다. 편의점은 창고가 비었으면 진열대에 놓인 것(hold)을 판다.
     const sellable = pile => Object.keys(pile).filter(id => pile[id] > 0 && priceIn(shop, id) > 0);
     let pile = shop.stock, have = sellable(pile);
@@ -1817,7 +2142,7 @@ export function tick(dt) {
   for (const f of w.floats) f.t += dt;
   w.floats = w.floats.filter(f => f.t < 1.2);
   if (G.state.started && !G.visit) runManagers(dt);
-  if (G.edit || !G.state.started) return;
+  if (!G.state.started) return;
   w.spawnT -= dt;
   if (w.spawnT <= 0) {
     w.spawnT = spawnInterval() * (0.7 + Math.random() * 0.6);

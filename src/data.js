@@ -215,8 +215,33 @@ export const DAILY = {
   pet: { text: n => `친구 ${n}번 쓰다듬기`, base: 5, perLv: 0 },
   treat: { text: n => `친구에게 간식 ${n}번 주기`, base: 1, perLv: 0 },
   earn: { text: n => `코인 ${n}개 벌기`, base: 150, perLv: 50 },
+  pcSell: { text: n => `PC방 손님 ${n}명 받기`, base: 8, perLv: 1, shop: 'pc' },
+  pcRequest: { text: n => `PC방 요청 ${n}번 해결하기`, base: 4, perLv: 0.5, shop: 'pc' },
+  pcHappy: { text: n => `만족한 PC방 손님 ${n}명 만들기`, base: 3, perLv: 0.25, shop: 'pc' },
 };
 export const DAILY_COUNT = 3;
+
+// 이번 주의 목표. 일일 주문과 달리 한 주 동안 누적하고, 목표 하나마다 도장을 줘요.
+export const WEEKLY = {
+  sell: { text: n => `이번 주 손님 ${n}명 받기`, need: 60 },
+  earn: { text: n => `이번 주 코인 ${n}개 벌기`, need: 800 },
+  alleyVisit: { text: n => `이번 주 친구 가게 ${n}곳 구경하기`, need: 2 },
+};
+export const WEEKLY_COUNT = 3;
+
+// 손님 도감. 이름과 보상은 개인정보가 아니라 게임 안에서만 쓰는 고정 목록이다.
+export const GUEST_BOOK_MAX = 12;
+export const GUEST_NAMES = [
+  '모카', '두부', '구름', '보리', '코코', '호두', '라떼', '밤이',
+  '구슬', '토리', '콩이', '소금', '초코', '단추', '하루', '몽실',
+  '별이', '누리', '자두', '유자',
+];
+export const GUEST_MILESTONES = [
+  { visits: 1, name: '얼굴 익은 손님', stamps: 0 },
+  { visits: 3, name: '다시 온 손님', stamps: 1 },
+  { visits: 6, name: '단골', stamps: 2 },
+  { visits: 10, name: '가게 친구', stamps: 5 },
+];
 
 // 오늘 날짜를 저장에 적는 글. 날짜가 바뀌었는지 볼 때 쓴다(기기 시계 기준).
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
@@ -224,9 +249,10 @@ export const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1
 // 놀러 가기: 친구 가게를 구경하고 오면 받는 코인. 가게마다 하루 한 번, 하루에 GIFTS_PER_DAY번까지.
 export const VISIT_GIFT = 30;
 export const GIFTS_PER_DAY = 3;
+export const MAX_PINNED_FRIENDS = 3;
 
 // 앱 정보. 버전은 스토어에 올릴 때마다 올린다(android/app/build.gradle, ios 프로젝트와 같이).
-export const APP_VERSION = '1.7.0';
+export const APP_VERSION = '1.8.0';
 // 웹 버전이 있는 주소. 초대장 링크와 개인정보 처리방침이 여기에 있다. 바꾸면 이미 보낸 초대장이 안 열린다.
 export const SITE_URL = 'https://juhyublee.github.io/schnauzer-cafe/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
@@ -364,13 +390,35 @@ export const SHELF_CAP = 8; // 진열대나 냉장고 하나에 놓이는 물건
 export const PICK_TIME = 1.5; // 손님이 진열대 앞에서 하나를 고르는 시간(초)
 export const EMPTY_WAIT = 8; // 빈 진열대 앞에서 채워지기를 기다려 주는 시간(초)
 export const QUEUE_MAX = 4; // 계산대 앞에 서는 줄의 길이
-// PC방 프로토타입
+// PC방 운영
 export const PC_USE_TIME = 22; // 손님 한 명의 기본 이용 시간(초)
 export const PC_REQUEST_DELAY = 7; // 이용을 시작한 뒤 첫 요청까지(초)
 export const PC_REQUEST_TIME = 10; // 요청을 기다려 주는 시간(초)
 export const PC_REQUEST_BONUS = 8; // 요청을 해결했을 때 추가 수입
-export const PC_BASE_PRICE = 35; // 기본 이용료
+export const PC_BASE_PRICE = 35; // 일반 PC석의 기본 이용료
 export const PC_REQUESTS = ['slow', 'headset', 'snack', 'drink'];
+export const PC_PURPOSES = ['game', 'video', 'work', 'pair', 'quick'];
+export const PC_PURPOSE_LABELS = {
+  game: '게임 손님',
+  video: '영상 손님',
+  work: '작업 손님',
+  pair: '함께 온 손님',
+  quick: '잠깐 이용 손님',
+};
+export const PC_PURPOSE_ICONS = {
+  game: 'star',
+  video: 'f_latte',
+  work: 'musicbox',
+  pair: 'heart',
+  quick: 'coin',
+};
+export const PC_PURPOSE_TIME = { game: 0, video: 8, work: 5, pair: 6, quick: -5 };
+export const PC_SEAT_PRICE = { any: 0, comfort: 5, power: 12, quiet: 8, pair: 25 };
+export const pcSeatPrice = kind => PC_SEAT_PRICE[kind] || 0;
+export const pcSeatMatch = (purpose, kind) => {
+  const preferred = { game: 'power', video: 'comfort', work: 'quiet', pair: 'pair', quick: 'any' }[purpose];
+  return kind === preferred ? 2 : kind === 'any' || purpose === 'quick' ? 1 : 0;
+};
 export const PC_REQUEST_LABELS = {
   slow: 'PC가 느려요',
   headset: '헤드셋이 필요해요',
