@@ -68,7 +68,7 @@ small { font-size: 14px; }
   background: var(--orange);
   border-bottom: var(--edge);
 }
-#shopBtn, #lvBox, #coinBox {
+#shopBtn, #levelBtn, #coinBox {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -80,8 +80,27 @@ small { font-size: 14px; }
 #shopBtn { flex: 1 1 0; min-width: 0; box-shadow: inset 0 -3px 0 var(--cream-d); }
 #shopBtn img { width: 28px; height: 28px; flex: none; }
 #shopName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-#lvBox { flex-direction: column; align-items: stretch; gap: 2px; width: 76px; justify-content: center; }
-#lvNum { font-size: 14px; line-height: 1.1; }
+#levelBtn { flex-direction: column; align-items: stretch; gap: 2px; width: 96px; justify-content: center; }
+#lvNum { font-size: 14px; line-height: 1.1; text-align: left; }
+.level-detail {
+  padding: 10px;
+  background: var(--cream);
+  border: 2px solid var(--cream-d);
+}
+.level-detail-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.level-detail-head strong { font-size: 17px; }
+.level-detail-bar {
+  height: 12px;
+  margin: 8px 0 4px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+.level-detail-bar i { display: block; height: 100%; background: var(--orange); }
 .xpbar { height: 8px; border: 2px solid var(--ink); background: var(--cream); }
 .xpbar i { display: block; height: 100%; background: var(--orange); }
 #coinBox img { width: 22px; height: 22px; }

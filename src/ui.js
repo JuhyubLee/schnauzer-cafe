@@ -27,7 +27,9 @@ import { sharing, stopSharing } from './visit.js';
 export function initUI({ atlas, renderer }) {
   const icons = {};
   const icon = name => (icons[name] ||= atlas[name].toDataURL());
-  const coin = n => `<span class="coin"><img class="px" src="${icon('coin')}" alt="코인">${n}</span>`;
+  const subject = name => josa(name || '손님', '이', '가');
+  const number = n => Number(n).toLocaleString('ko-KR');
+  const coin = n => `<span class="coin"><img class="px" src="${icon('coin')}" alt="코인">${number(n)}</span>`;
   const petFace = pet => renderer.petURL(pet.species, pet.wear, true);
 
   $('coinIcon').src = icon('coin');
@@ -320,9 +322,28 @@ export function initUI({ atlas, renderer }) {
     });
   }
 
+  function openLevelInfo() {
+    const s = G.state;
+    const lv = level();
+    const current = Number.isFinite(s.xp) ? s.xp : 0;
+    const start = levelXp(lv);
+    const next = levelXp(lv + 1);
+    const remaining = Math.max(0, next - current);
+    const percent = Math.max(0, Math.min(100, Math.round(((current - start) / (next - start)) * 100)));
+    const number = n => Number(n).toLocaleString('ko-KR');
+    openSheet(`레벨 ${lv}`, `<div class="stack">
+      <div class="level-detail">
+        <div class="level-detail-head"><b>현재 경험치</b><strong>${number(current)} / ${number(next)}</strong></div>
+        <div class="level-detail-bar" role="progressbar" aria-label="다음 레벨까지 경험치" aria-valuemin="0" aria-valuemax="${next - start}" aria-valuenow="${Math.max(0, current - start)}"><i style="width:${percent}%"></i></div>
+        <p class="muted">${remaining ? `다음 레벨까지 ${number(remaining)} 경험치가 더 필요해요` : '다음 레벨에 도달했어요'}</p>
+      </div>
+      <p>경험치는 만들기, 손님에게 직접 가져다주기, 판매와 PC방 운영으로 올라가요.</p>
+      <p class="muted">레벨 12까지 새 메뉴·가구·확장이 열리고, 13레벨부터는 새 항목 대신 레벨 선물을 받아요.</p>
+    </div>`);
+  }
+
   function openGameGuide() {
     const s = G.state, lv = level(), nextXp = levelXp(lv + 1);
-    const number = n => Number(n).toLocaleString('ko-KR');
     const flow = {
       bunsik: '요리해서 재고를 만들고, 손님에게 서빙해요.',
       cafe: '요리해서 재고를 만들고, 머무는 손님에게 여러 번 서빙해요.',
@@ -708,13 +729,13 @@ export function initUI({ atlas, renderer }) {
   function refresh() {
     const s = G.state, lv = level();
     setText($('shopName'), s.shopName);
-    setText($('coinNum'), s.coins);
+    setText($('coinNum'), number(s.coins));
     // 구경 중에는 남의 가게라서 코인과 설정을 가린다.
     $('coinBox').hidden = !!G.visit;
     $('shopBtn').disabled = !!G.visit;
     setText($('lvNum'), `Lv ${lv}`);
     const lo = levelXp(lv), hi = levelXp(lv + 1);
-    $('xpFill').style.width = `${Math.round(((s.xp - lo) / (hi - lo)) * 100)}%`;
+    $('xpFill').style.width = `${Math.max(0, Math.min(100, Math.round(((s.xp - lo) / (hi - lo)) * 100)))}%`;
     const first = s.pets[0];
     if (first) {
       setText($('petLabel'), s.pets.length > 1 ? '친구들' : first.name);
@@ -739,6 +760,7 @@ export function initUI({ atlas, renderer }) {
     ({ cook: openCook, edit: openEdit, pet: () => petUI.openPets(), visit: visitUI.openNeighbors, daily: () => dailyUI.openDaily() })[btn.dataset.nav]();
   });
   $('shopBtn').addEventListener('click', () => { sfx('tap'); openSettings(); });
+  $('levelBtn').addEventListener('click', () => { sfx('tap'); openLevelInfo(); });
 
   // ── 첫 화면: 가게 이름, 함께할 친구 ──
   const intro = $('intro');
@@ -779,7 +801,7 @@ export function initUI({ atlas, renderer }) {
   on('enter', () => sfx('bell'));
   on('specialRequest', info => {
     if (info.incoming) {
-      toast(`${info.guest || '다시 온 손님'}이 부탁했어요${info.request?.label ? `: ${info.request.label}` : ''}`);
+      toast(`${subject(info.guest || '다시 온 손님')} 부탁했어요${info.request?.label ? `: ${info.request.label}` : ''}`);
       return;
     }
     sfx('coin');
@@ -800,11 +822,11 @@ export function initUI({ atlas, renderer }) {
     const stage = info?.stage || guestStage(g);
     if (reward) {
       sfx('level');
-      news(`${g.name || '손님'}이 ${stage || '새 단계'}가 됐어요! 도장 ${reward}개를 받았어요`);
+      news(`${subject(g.name)} ${stage || '새 단계'}가 됐어요! 도장 ${reward}개를 받았어요`);
     } else if (info?.returning) {
-      news(`${g.name || '손님'}이 다시 찾아왔어요`);
+      news(`${subject(g.name)} 다시 찾아왔어요`);
     } else if ((g.visits || 0) <= 1) {
-      toast(`${g.name || '새 손님'}이 손님 도감에 등록됐어요`);
+      toast(`${subject(g.name || '새 손님')} 손님 도감에 등록됐어요`);
     }
   });
   on('pet', pet => voice(pet.species));
