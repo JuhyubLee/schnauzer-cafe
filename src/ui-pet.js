@@ -51,7 +51,7 @@ export function createPetUI({ icon, coin, toast, openSheet, closeSheet, renderer
     const shops = Object.keys(SHOP_TYPES).filter(shopOfType);
     const postShop = pet.post && shopOfType(pet.post);
     const posts = shops.length < 2 ? '' : `<hr>
-      <p><b>점장</b></p>
+      <h3 class="sheet-section-title">점장</h3>
       <p class="muted">점장은 맡은 가게에 남아요. 내가 다른 가게에 있는 동안 그 가게에 진열된 것을 천천히 팔고, 친할수록 빨리 팔아요. 가게마다 한 마리이고, 데리고 다닐 친구가 한 마리는 있어야 해요.</p>
       ${postShop
     ? `<p>지금 <b>${shopNo(pet.post)}호점 ${esc(postShop.shopName)}</b>의 점장이에요</p>
@@ -67,7 +67,7 @@ export function createPetUI({ icon, coin, toast, openSheet, closeSheet, renderer
         return `<button type="button" class="card ${wearing ? 'on' : buying ? 'try' : ''}" data-act="wear" data-id="${wid}" ${off ? 'disabled' : ''}>
           <img class="px" src="${renderer.petURL(pet.species, { ...pet.wear, [slot]: wid })}" alt=""><b>${w.name}</b><small>${sub}</small></button>`;
       }).join('');
-      return `<p><b>${slotName}</b></p><div class="hscroll">${cards}</div>`;
+      return `<h4 class="sheet-subtitle">${slotName}</h4><div class="hscroll">${cards}</div>`;
     }).join('');
 
     // 옷 팔기: 코인으로 산 옷만 나온다(도장으로 받은 옷은 팔 수 없다).
@@ -77,7 +77,7 @@ export function createPetUI({ icon, coin, toast, openSheet, closeSheet, renderer
         <img class="px" src="${renderer.petURL(pet.species, { [w.slot]: wid })}" alt=""><b>${w.name}</b><small>+${coin(sellPrice(w))}${sure ? '<br>판매 확정' : ''}</small></button>`;
     }).join('');
     const sellHTML = !sellCards ? '' : `<hr>
-      <p><b>옷 팔기</b></p>
+      <h3 class="sheet-section-title">옷 팔기</h3>
       <p class="muted">코인으로 산 옷은 산 값의 절반에 팔 수 있어요. 팔면 그 옷을 입고 있던 친구도 벗어요. 한 번 누르고, 한 번 더 눌러 판매 확정해야 팔려요.</p>
       <div class="hscroll">${sellCards}</div>`;
 
@@ -100,17 +100,17 @@ export function createPetUI({ icon, coin, toast, openSheet, closeSheet, renderer
       <div id="petBond" class="stack"></div>
       ${posts}
       <hr>
-      <p><b>간식</b> <small class="muted">오늘 ${fed}/${TREATS_PER_DAY}</small></p>
+      <h3 class="sheet-section-title">간식 <small class="muted">오늘 ${fed}/${TREATS_PER_DAY}</small></h3>
       <p class="muted">간식을 주면 친밀도가 많이 올라요. 친구마다 하루에 ${TREATS_PER_DAY}개까지 먹어요. 한 번 누르고, 한 번 더 눌러 구매 확정해야 사요. 주고 나면 창이 닫히고 가게에서 먹는 모습이 보여요.</p>
       <div class="hscroll">${treats}</div>
       <hr>
-      <p><b>옷장</b></p>
+      <h3 class="sheet-section-title">옷장</h3>
       <p class="muted">없는 옷은 한 번 누르면 입혀 보고, 한 번 더 눌러 구매 확정해야 사요. 산 옷은 모든 친구가 같이 입을 수 있고, 입은 옷을 다시 누르면 벗어요. 도장이 적힌 옷은 주문 창의 도장 가게에서 받아요.</p>
       ${closet}
       <hr>
       <label class="field">이름<input id="petName" maxlength="${PET_NAME_MAX}" value="${esc(pet.name)}" autocomplete="off"></label>
       <button type="button" class="btn" data-act="rename">이름 바꾸기</button>
-      <p><b>모습 바꾸기</b></p>
+      <h3 class="sheet-section-title">모습 바꾸기</h3>
       <div class="hscroll">${speciesCards(pet.species, pet.wear, 'species')}</div>
       ${sellHTML}`, {
       keepScroll: again,

@@ -62,8 +62,14 @@ export function initUI({ atlas, renderer }) {
   // 다른 것을 연달아 누르던 손가락이 창을 읽기도 전에 닫아 버리지 않게 하려는 것이다.
   const HOLD_MS = 800;
   let held = false, armTimer = 0;
+  let sheetReturnFocus = null;
   // opts: live(주기 갱신), actions(data-act → 함수), keepScroll(같은 창을 다시 그릴 때 스크롤 유지), hold(위 설명)
   function openSheet(title, html, opts = {}) {
+    const opening = $('sheetWrap').hidden;
+    if (opening) {
+      const active = document.activeElement;
+      sheetReturnFocus = active instanceof HTMLElement ? active : null;
+    }
     $('sheetTitle').textContent = title;
     const body = $('sheetBody');
     const top = opts.keepScroll ? body.scrollTop : 0;
@@ -76,14 +82,18 @@ export function initUI({ atlas, renderer }) {
     if (held) armTimer = setTimeout(() => $('sheet').classList.remove('arming'), HOLD_MS);
     $('sheetWrap').hidden = false;
     body.scrollTop = top; // 창이 보이는 상태에서만 먹힌다
+    if (opening) $('sheetClose').focus({ preventScroll: true });
     sheetLive?.();
   }
   function closeSheet() {
+    const returnFocus = sheetReturnFocus;
+    sheetReturnFocus = null;
     $('sheetWrap').hidden = true;
     $('sheetBody').innerHTML = '';
     sheetLive = null;
     actions = {};
     held = false;
+    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
   }
   const sheetOpen = () => !$('sheetWrap').hidden;
   $('sheetClose').addEventListener('click', () => { sfx('tap'); closeSheet(); });
@@ -92,7 +102,7 @@ export function initUI({ atlas, renderer }) {
     const el = e.target.closest('[data-act]');
     if (el && !el.disabled) actions[el.dataset.act]?.(el);
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen() && !held) closeSheet(); });
 
   const kit = { icon, coin, toast, news, openSheet, closeSheet, renderer, refresh };
   const petUI = createPetUI(kit);
@@ -298,10 +308,10 @@ export function initUI({ atlas, renderer }) {
     }).join('');
     const pcStock = pc ? ` · 간식 ${pc.pcStock?.snack || 0}개 · 음료 ${pc.pcStock?.drink || 0}개` : '';
     openSheet('운영 기록', `<div class="stack">
-      <p><b>가게별 기록</b></p>
+      <h3 class="sheet-section-title">가게별 기록</h3>
       ${shopRows || '<p class="muted">아직 기록이 없어요</p>'}
       <hr>
-      <p><b>모아 둔 것</b></p>
+      <h3 class="sheet-section-title">모아 둔 것</h3>
         <p class="muted">친구 ${s.pets.length}마리 · 옷 ${s.closet.length}벌 · 가구 종류 ${furniture.size}가지 · 나만의 ${shops.reduce((n, shop) => n + shop.custom.length, 0)}가지${pc ? `<br>PC방 재고${pcStock}` : ''}</p>
         <button type="button" class="btn" data-act="guests">손님 도감 보기</button>
         <p class="muted">도장 ${s.stamps}개 · 오늘 목표와 이번 주 목표는 주문 창에서 볼 수 있어요.</p>

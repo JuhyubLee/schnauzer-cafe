@@ -137,16 +137,18 @@ export function createVisitUI({ toast, openSheet, closeSheet, refresh, coin }) {
   function openNeighbors() {
     const f = friends(), list = [...f.list].sort((a, b) => Number(b.pinned) - Number(a.pinned)), on = sharing();
     const w = weekly(), alleyGoal = w.goals.find(g => g.kind === 'alleyVisit');
-    const weeklyRow = alleyGoal ? `<p><b>이번 주 골목 목표</b> · ${weeklyText(alleyGoal)} <strong>${alleyGoal.n}/${alleyGoal.need}</strong>${weeklyDone(alleyGoal) ? ' · 끝!' : ''}</p>` : '';
+    const weeklyRow = alleyGoal ? `<h3 class="sheet-section-title">이번 주 골목 목표 <small class="muted">· ${weeklyText(alleyGoal)} ${alleyGoal.n}/${alleyGoal.need}${weeklyDone(alleyGoal) ? ' · 끝!' : ''}</small></h3>` : '';
     const rows = list.length
-      ? list.map(e => `<li><span><b>${e.pinned ? '★ ' : ''}${esc(e.name)}</b><br><small class="muted">Lv ${e.lv} · ${esc(e.got)}에 본 모습${e.visits ? ` · ${e.visits}번 방문` : ''}${e.lastVisit ? ` · 마지막 ${esc(e.lastVisit)}` : ''}</small></span>
-          <button type="button" class="btn primary" data-act="revisit" data-sid="${esc(e.sid)}">놀러 가기</button>
-          <button type="button" class="btn" data-act="pin" data-sid="${esc(e.sid)}">${e.pinned ? '고정 풀기' : '고정하기'}</button>
-          <button type="button" class="btn" data-act="forget" data-sid="${esc(e.sid)}">지우기</button></li>`).join('')
+      ? list.map(e => `<li class="friend-row"><span><b>${e.pinned ? '★ ' : ''}${esc(e.name)}</b><br><small class="muted">Lv ${e.lv} · ${esc(e.got)}에 본 모습${e.visits ? ` · ${e.visits}번 방문` : ''}${e.lastVisit ? ` · 마지막 ${esc(e.lastVisit)}` : ''}</small></span>
+          <span class="friend-actions">
+            <button type="button" class="btn primary" data-act="revisit" data-sid="${esc(e.sid)}">놀러 가기</button>
+            <button type="button" class="btn" data-act="pin" data-sid="${esc(e.sid)}">${e.pinned ? '고정 풀기' : '고정하기'}</button>
+            <button type="button" class="btn" data-act="forget" data-sid="${esc(e.sid)}">지우기</button>
+          </span></li>`).join('')
       : '<li><span class="muted">아직 다녀온 가게가 없어요</span></li>';
     const blocked = f.blocked.length
-      ? `<hr><p><b>차단한 가게</b></p><ul class="list">${f.blocked.map(b => `<li><span>${esc(b.name)}</span>
-          <button type="button" class="btn" data-act="unblock" data-sid="${esc(b.sid)}">차단 풀기</button></li>`).join('')}</ul>`
+      ? `<hr><h3 class="sheet-section-title">차단한 가게</h3><ul class="list">${f.blocked.map(b => `<li class="friend-row"><span>${esc(b.name)}</span>
+          <span class="friend-actions"><button type="button" class="btn" data-act="unblock" data-sid="${esc(b.sid)}">차단 풀기</button></span></li>`).join('')}</ul>`
       : '';
     openSheet('놀러 가기', `
       <p class="muted">초대장을 주고받으면 서로의 가게를 구경할 수 있어요. 초대장에는 가게 모습, 동물 친구, 직접 만든 메뉴만 담기고 코인과 의견, 액자 사진은 담기지 않아요.</p>
@@ -155,13 +157,13 @@ export function createVisitUI({ toast, openSheet, closeSheet, refresh, coin }) {
       <label class="field">받은 초대장 붙여 넣기<textarea id="inviteText" rows="2" placeholder="친구가 보낸 초대장 주소를 붙여 넣어요" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
       <button type="button" class="btn" data-act="go">이 초대장으로 놀러 가기</button>
       <hr>
-      <p><b>최신 모습 공유</b> · ${on ? '켜짐' : '꺼짐'}</p>
+      <h3 class="sheet-section-title">최신 모습 공유 <small class="muted">· ${on ? '켜짐' : '꺼짐'}</small></h3>
       <p class="muted">${on
     ? '가게를 고치면 서버에 새로 올라가서, 친구가 올 때마다 지금 모습을 봐요.'
     : '꺼져 있으면 친구는 초대장을 보낸 때의 모습만 봐요.'}</p>
       <button type="button" class="btn" data-act="sharing">${on ? '공유 끄고 서버에서 지우기' : '공유 켜기'}</button>
       <hr>
-      <p><b>다녀온 가게</b></p>
+      <h3 class="sheet-section-title">다녀온 가게</h3>
       <ul class="list">${rows}</ul>
         <p class="muted">구경하고 오면 방문 선물로 ${coin(VISIT_GIFT)}개를 받아요. 가게마다 하루 한 번, 하루에 ${GIFTS_PER_DAY}번까지예요. 이번 주에는 서로 다른 친구 가게 ${alleyGoal?.need || 2}곳을 구경하면 목표를 끝낼 수 있어요.</p>
       ${blocked}`, {

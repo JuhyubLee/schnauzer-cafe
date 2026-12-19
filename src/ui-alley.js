@@ -46,7 +46,7 @@ export function createAlleyUI({ icon, coin, toast, news, openSheet, closeSheet, 
     }).join('');
     openSheet('꼬순내 골목', `<div class="stack">
         <p class="muted">가게마다 지갑과 레벨이 따로예요. 손님은 들어가 있는 가게에만 오고, 다른 가게에서는 올려 둔 것이 익기만 해요. 친구 창에서 점장을 맡기면 그 가게에 진열된 것을 천천히 팔아 줘요.</p>
-        <hr><p><b>골목 소식</b></p>
+        <hr><h3 class="sheet-section-title">골목 소식</h3>
         ${goal ? `<p class="muted">${weeklyText(goal)} · ${goal.n}/${goal.need}${weeklyDone(goal) ? ' · 끝!' : ''}</p>` : ''}
         ${friendNews ? `<ul class="list">${friendNews}</ul>` : '<p class="muted">고정한 친구 가게가 없어요</p>'}
         ${openVisit ? '<button type="button" class="btn primary" data-act="visit">놀러 가기</button>' : ''}

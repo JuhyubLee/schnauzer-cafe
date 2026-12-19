@@ -38,11 +38,11 @@ export function createDailyUI({ icon, toast, openSheet, renderer, refresh }) {
       <p class="muted">날마다 주문이 ${DAILY_COUNT}가지 와요. 하나 끝낼 때마다 도장 1개, 다 끝내면 1개를 더 받아요. 자정이 지나면 새 주문으로 바뀌어요.</p>
       <ul class="list goals">${goals}</ul>
       <hr>
-      <p><b>이번 주 목표</b></p>
+      <h3 class="sheet-section-title">이번 주 목표</h3>
       <ul class="list goals">${weeklyGoals}</ul>
       <p class="muted">월요일에 새로 시작해요. 목표 하나를 끝내면 도장 1개를 받아요.</p>
       <hr>
-      <p><b>도장 가게</b> · 가진 도장 ${stamp(s.stamps)}</p>
+      <h3 class="sheet-section-title">도장 가게 <small class="muted">· 가진 도장 ${stamp(s.stamps)}</small></h3>
       <p class="muted">도장으로만 받을 수 있는 것들이에요. 한 번 누르고, 한 번 더 눌러 받기 확정해야 받아요. 옷은 옷장에, 가구는 꾸미기의 장식 칸에 들어가요.</p>
       <div class="hscroll">${shop}</div>`, {
       keepScroll: again,

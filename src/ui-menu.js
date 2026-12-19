@@ -37,9 +37,9 @@ export function createMenuUI({ toast, openSheet }) {
 
     openSheet(existing ? `${words.item} 고치기` : `나만의 ${words.item} 만들기`, `
       <label class="field">${words.item} 이름<input id="menuName" maxlength="${CUSTOM_NAME_MAX}" value="${esc(existing ? existing.name : '')}" placeholder="예) ${words.sample}" autocomplete="off"></label>
-      <p><b>등급</b></p>
+      <h3 class="sheet-section-title">등급</h3>
       <div class="tiers">${tiers}</div>
-      <p><b>아이콘 그리기</b></p>
+      <h3 class="sheet-section-title">아이콘 그리기</h3>
       <div class="draw">
         <div class="paper"><canvas id="iconCanvas" width="${ICON_SIZE}" height="${ICON_SIZE}" aria-label="아이콘을 그리는 칸"></canvas></div>
         <div class="draw-side">
