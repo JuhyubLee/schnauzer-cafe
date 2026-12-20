@@ -303,7 +303,7 @@ export function initUI({ atlas, renderer }) {
       return `<div class="row">
         <img class="px" src="${icon(cfg.icon)}" alt="">
         <span class="meta"><b>${shopNo(shop.type)}호점 ${esc(shop.shopName)}</b>
-          <small>손님 ${stats.sold || 0}명 · 번 코인 ${stats.earned || 0}개 · Lv ${levelIn(shop.type)} · 도감 ${shop.guestBook?.length || 0}명</small>
+          <small>손님 ${number(stats.sold || 0)}명 · 번 코인 ${number(stats.earned || 0)}개 · Lv ${levelIn(shop.type)} · 도감 ${shop.guestBook?.length || 0}명</small>
           ${cfg.pc ? `<small>요청 ${stats.requests || 0}번 · 만족 ${stats.happy || 0}명 · 단골 ${shop.regulars || 0}명</small>` : ''}
         </span>
       </div>`;
@@ -411,7 +411,7 @@ export function initUI({ atlas, renderer }) {
       </section>
       ${s.type === 'pc' ? `<section class="guide-section">
         <h3>PC방 요청 처리</h3>
-        <p>손님을 먼저 누르고 빈 PC석을 눌러 앉힌 뒤, 요청과 같은 장소를 찾아가요. 요청을 해결하면 ${coin(PC_REQUEST_BONUS)}이 추가돼요.</p>
+        <p>손님을 먼저 누르고 빈 PC석을 눌러 앉힌 뒤, 요청과 같은 장소를 찾아가요. 요청을 해결하면 ${coin(PC_REQUEST_BONUS)}개를 더 받아요.</p>
         <ul class="guide-list">${pcRequests}</ul>
         <p class="muted">간식·음료 요청은 PC방 운영 창에서 각각 5개씩 발주하고, 선반·냉장고에 해당하는 가구가 있어야 해요.</p>
       </section>` : ''}
@@ -554,7 +554,7 @@ export function initUI({ atlas, renderer }) {
   function showLevelUp(info) {
     sfx('level');
     levelUps.push(info);
-    if (sheetOpen() || G.edit) toast(`레벨 ${info.lv}! 코인 ${info.reward}개를 받았어요`);
+    if (sheetOpen() || G.edit) toast(`레벨 ${info.lv}! 코인 ${number(info.reward)}개를 받았어요`);
     else nextLevelUp();
   }
   function nextLevelUp() {
@@ -797,7 +797,7 @@ export function initUI({ atlas, renderer }) {
   on('sale', () => sfx('coin'));
   on('serve', () => { sfx('serve'); refresh(); });
   on('pcStock', refresh);
-  on('pcRequest', c => toast(`${PC_REQUEST_LABELS[c.request] || '손님이 요청했어요'} → ${PC_STATION_LABELS[PC_REQUEST_STATIONS[c.request]]}을 눌러 주세요`));
+  on('pcRequest', c => toast(`${PC_REQUEST_LABELS[c.request] || '손님이 요청했어요'} → ${josa(PC_STATION_LABELS[PC_REQUEST_STATIONS[c.request]], '을', '를')} 눌러 주세요`));
   on('enter', () => sfx('bell'));
   on('specialRequest', info => {
     if (info.incoming) {
@@ -805,15 +805,15 @@ export function initUI({ atlas, renderer }) {
       return;
     }
     sfx('coin');
-    toast(`다시 온 손님의 부탁을 챙겨 코인 ${info.bonus}개를 받았어요`);
+    toast(`다시 온 손님의 부탁을 챙겨 코인 ${number(info.bonus)}개를 받았어요`);
   });
   on('miss', () => sfx('miss'));
-  on('sell', ({ name, coins }) => { sfx('coin'); toast(`${josa(name, '을', '를')} 팔아서 코인 ${coins}개를 받았어요`); });
+  on('sell', ({ name, coins }) => { sfx('coin'); toast(`${josa(name, '을', '를')} 팔아서 코인 ${number(coins)}개를 받았어요`); });
   on('collect', r => { sfx('done'); toast(`${r.name} ${r.n}${josa(SHOP_TYPES[G.state.type].unit, '을', '를')} ${shopWords(G.state.type).stocked}`); });
-  on('manager', ({ pet, n, coins }) => { sfx('coin'); news(`점장 ${josa(pet.name, '이', '가')} 그동안 ${n}번 팔아서 코인 ${coins}개를 벌어 놨어요`); });
+  on('manager', ({ pet, n, coins }) => { sfx('coin'); news(`점장 ${josa(pet.name, '이', '가')} 그동안 ${number(n)}번 팔아서 코인 ${number(coins)}개를 벌어 놨어요`); });
   // 단골: 열 명마다 받는 감사 선물과 첫 단골만 알린다(한 명마다 알리면 너무 잦다).
   on('regular', ({ n, gift }) => {
-    if (gift) { sfx('level'); news(`단골이 ${n}명이 됐어요! 감사 선물로 코인 ${gift}개를 받았어요`); }
+    if (gift) { sfx('level'); news(`단골이 ${n}명이 됐어요! 감사 선물로 코인 ${number(gift)}개를 받았어요`); }
     else if (n === 1) news('첫 단골이 생겼어요! 시킨 것을 끝까지 챙겨 주면 단골이 돼요');
   });
   on('guest', info => {
@@ -822,7 +822,7 @@ export function initUI({ atlas, renderer }) {
     const stage = info?.stage || guestStage(g);
     if (reward) {
       sfx('level');
-      news(`${subject(g.name)} ${stage || '새 단계'}가 됐어요! 도장 ${reward}개를 받았어요`);
+      news(`${subject(g.name)} ${josa(stage || '새 단계', '이', '가')} 됐어요! 도장 ${reward}개를 받았어요`);
     } else if (info?.returning) {
       news(`${subject(g.name)} 다시 찾아왔어요`);
     } else if ((g.visits || 0) <= 1) {

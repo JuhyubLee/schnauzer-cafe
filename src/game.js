@@ -835,7 +835,7 @@ function pickOrder() {
 const SPECIAL_REQUEST_BONUS = 5;
 function returningRequest(entry) {
   const favorite = entry?.favorite?.id && allRecipes().find(r => r.id === entry.favorite.id);
-  if (favorite) return { kind: 'favorite', target: favorite.id, icon: favorite.icon, label: `${favorite.name}을 찾고 있어요` };
+  if (favorite) return { kind: 'favorite', target: favorite.id, icon: favorite.icon, label: `${josa(favorite.name, '을', '를')} 찾고 있어요` };
   if (SHOP_TYPES[G.state.type].pc) return { kind: 'seat', icon: 'heart', label: '좋은 자리에 앉고 싶어요' };
   if (SHOP_TYPES[G.state.type].self) return { kind: 'checkout', icon: 'coin', label: '계산을 부탁했어요' };
   if (SHOP_TYPES[G.state.type].stand) return { kind: 'fit', icon: 'star', label: '입어 볼 옷을 찾고 있어요' };

@@ -1,7 +1,7 @@
 // 시작점: 불러오기, 화면 크기 맞추기, 터치 처리, 매 프레임 갱신.
 import {
   G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf, switchShop,
-  askPlace, moveItem, askPaint, checkout, restock, payer, canRestock, heldOn, pcSelect, pcAssign, pcServeAt, pcRequestAt, pcCanServe,
+  askPlace, moveItem, askPaint, checkout, restock, payer, canRestock, heldOn, pcSelect, pcAssign, pcServeAt, pcRequestAt, pcCanServe, josa,
 } from './game.js';
 import { FURN, SHOP_TYPES, fmtTime, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_PURPOSE_LABELS } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
@@ -74,7 +74,7 @@ function playTap(p) {
         ui.toast(`${PC_PURPOSE_LABELS[bestPc.purpose] || '손님'} · 빈 PC석을 눌러 자리를 정해 주세요`);
       } else {
         const station = PC_REQUEST_STATIONS[bestPc.request];
-        ui.toast(`${PC_REQUEST_LABELS[bestPc.request] || '요청'} → ${PC_STATION_LABELS[station]}을 눌러 주세요`);
+        ui.toast(`${PC_REQUEST_LABELS[bestPc.request] || '요청'} → ${josa(PC_STATION_LABELS[station], '을', '를')} 눌러 주세요`);
       }
       return;
     }
