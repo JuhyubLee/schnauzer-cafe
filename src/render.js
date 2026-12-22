@@ -1,7 +1,8 @@
 // 캔버스 그리기. 논리 해상도(1칸 = 16px)로 그리고, 확대는 CSS가 한다.
 import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf, heldOn, canRestock, queueLine, pcSeats, pcRequestStation, wallSlots, WALL_ROW } from './game.js';
 import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES, SHELF_CAP, EMPTY_WAIT, PC_REQUEST_TIME, PC_PURPOSE_ICONS, PC_REQUEST_ICONS, widthOf } from './data.js';
-import { wornSprite } from './sprites.js';
+import { petSpot, playing, throwRatio, pounceRatio } from './play.js';
+import { wornSprite, petPaw } from './sprites.js';
 import { skyAt, skyCSS, drawView } from './sky.js';
 
 export const TILE = 16;
@@ -624,30 +625,58 @@ export function createRenderer(canvas, atlas) {
 
   // 동물 그림은 pet_<종>_<다리><꼬리><얼굴>이다(sprites.js). 꼬리는 신나 있거나 손님을 반길 때 흔들고, 얼굴은 기쁠 때 웃는다.
   function drawPet(p, time) {
-    const pet = petById(p.id);
+    const pet = petById(p.id), spot = petSpot(p), use = spot.using && FURN[spot.using.type].use;
+    if (use === 'in') { drawInHouse(pet, spot.using, time); return; }
     const napping = p.state === 'nap';
-    const walking = p.state === 'serve' || p.state === 'fill' || (p.state === 'walk' && !p.eat);
+    const walking = p.state === 'serve' || p.state === 'fill' || (p.state === 'walk' && !p.eat) || (p.state === 'play' && p.path.length > 0);
     const legs = walking && Math.floor(p.walk * 8) % 2 ? 'b' : 'a';
     // 개는 꼬리를 빠르게, 고양이는 느긋하게 흔든다.
     const tail = p.boost > 0 || p.wag > 0 ? 1 + Math.floor(time * (PETS[pet.species].cat ? 2.5 : 9)) % 2 : '';
     const frame = napping ? 'sleep' : `${legs}${tail}${p.joy > 0 ? 'h' : ''}`;
     // 간식은 머리 위에서 입으로 내려오고(TREAT_DROP초), 그 뒤로는 고개를 까딱이며 씹는다.
-    const chewing = p.eat && p.eat.t <= TREAT_TIME - TREAT_DROP;
-    let dy = 0;
-    if (chewing) dy = Math.floor(time * 8) % 2;
+    const chewing = (p.eat && p.eat.t <= TREAT_TIME - TREAT_DROP) || use === 'eat';
+    const play = playing(p) && G.world.play, pounce = play?.toy?.state === 'pounce' ? Math.sin(pounceRatio(play.toy) * Math.PI) * 9 : 0;
+    const trick = p.act?.kind === 'trick' && p.act.trick, beat = Math.floor(time * 5) % 2;
+    let dy = -Math.round(pounce);
+    if (pounce) dy = Math.min(dy, 0);
+    else if (chewing || use === 'swim') dy = Math.floor(time * (use === 'swim' ? 3 : 8)) % 2;
+    else if (trick === 'dance') dy = -3 * beat;
     else if (!walking && !napping) dy = p.joy > 0 ? -2 * (Math.floor(time * 7) % 2) : p.boost > 0 ? -(Math.floor(time * 6) % 2) : 0;
     // 좋아하는 간식을 먹으면 제자리에서 빙글 돈다.
-    const flip = (p.dir < 0) !== (Math.floor(p.spin * 6) % 2 === 1);
+    const flip = (p.dir < 0) !== (Math.floor(p.spin * 6) % 2 === 1 || (trick === 'dance' && Math.floor(time * 2.5) % 2 === 1));
     const h = atlas[`pet_${pet.species}_${frame}`].height;
-    const x = Math.round(PAD + p.x * TILE), y = Math.round(WALL_H + (p.y + 1) * TILE - h - 1 + dy);
+    const x = Math.round(PAD + spot.x * TILE), y = Math.round(WALL_H + (spot.y + 1) * TILE - h - 1 + dy - spot.up);
+    if (trick === 'bang') {
+      // 빵야: 배를 보이고 벌렁 눕는다(그림을 위아래로 뒤집는다)
+      g.save();
+      g.translate(x, WALL_H + (spot.y + 1) * TILE - 2);
+      g.scale(1, -1);
+      petAt(g, 0, 0, pet.species, 'sleep', { ...pet.wear, hat: undefined }, flip);
+      g.restore();
+      return;
+    }
     // 가만히 있을 때 하는 짓: 앉기, 기지개(천천히 숙였다가 일어난다), 긁기(앉아서 몸을 떤다)
+    // 노는 동안: 공을 기다릴 때와 노릴 때 앞을 낮추고 엉덩이를 든다. 손: 앉아서 앞발을 내민다.
     const act = !napping && !walking && !p.eat && p.joy <= 0 && p.act;
-    const pose = !act ? null
+    const ready = play && !p.act && p.joy <= 0 && !p.path.length && (play.kind === 'train' ? false : !play.toy || play.toy.state === 'stalk');
+    const stalking = play?.toy?.state === 'stalk';
+    const pose = trick ? (trick === 'sit' || trick === 'paw' ? 'sit' : null)
+      : stalking ? (Math.floor(time * 8) % 2 ? 'bow' : 'bowLow')
+      : ready ? (beat ? 'bow' : null)
+      : use === 'top' || (play?.kind === 'train' && !p.path.length && p.joy <= 0) ? 'sit'
+      : !act ? null
       : act.kind === 'sit' ? 'sit'
       : act.kind === 'scratch' ? (Math.floor(time * 9) % 2 ? 'sit' : 'sitNod')
       : Math.min(act.len - act.t, act.t) < 0.3 ? 'bow' : 'bowLow';
     if (pose) g.drawImage(posedPet(pet.species, frame, pet.wear, flip, pose), x, y - HAT_ROOM);
     else petAt(g, x, y, pet.species, frame, pet.wear, flip);
+    if (trick === 'paw') {
+      const px = flip ? x : x + 12, up = beat;
+      g.fillStyle = INK; g.fillRect(px, y + 6 - up, 4, 4);
+      g.fillStyle = petPaw(pet.species); g.fillRect(px + 1, y + 7 - up, 2, 2);
+    }
+    if (use === 'swim') spr('petpool_front', PAD + spot.using.x * TILE, WALL_H + (spot.using.y + 1) * TILE - atlas.petpool_front.height);
+    if (play?.toy?.state === 'mouth') spr('ball', flip ? x - 3 : x + 12, y + 6);
     if (napping) {
       const t = time % 1.6 / 1.6;
       g.globalAlpha = 1 - t;
@@ -665,7 +694,42 @@ export function createRenderer(canvas, atlas) {
     if (p.state === 'fill') g.drawImage(miniOf(atlas.box), flip ? x - 2 : x + 8, y + 5);
   }
 
+  // 개집 안에서 자는 친구: 문 안에 얼굴만 보인다.
+  function drawInHouse(pet, it, time) {
+    const house = atlas.doghouse, x = PAD + it.x * TILE, top = WALL_H + (it.y + 1) * TILE - house.height;
+    g.save();
+    g.beginPath(); g.rect(x + 4, top + 9, 8, 7); g.clip();
+    petAt(g, x - 2, top + 8, pet.species, 'sleep', { ...pet.wear, hat: undefined });
+    g.restore();
+    const t = time % 1.6 / 1.6;
+    g.globalAlpha = 1 - t;
+    spr('zzz', x + 12, top + 4 - t * 6);
+    g.globalAlpha = 1;
+  }
+
+  // 던진 공과 드리운 낚싯대
+  function drawToy(play, time) {
+    const { toy, home } = play, px = x => PAD + x * TILE + 8, py = y => WALL_H + (y + 1) * TILE;
+    if (play.kind === 'ball') {
+      if (toy.state === 'mouth') return; // 물고 있는 공은 친구와 같이 그린다
+      const k = toy.state === 'air' ? throwRatio(toy) : 1;
+      const x = px(home.x + (toy.x - home.x) * k), y = py(toy.from.y + (toy.y - toy.from.y) * k);
+      g.fillStyle = 'rgba(59,43,43,0.3)'; g.fillRect(Math.round(x) - 2, Math.round(y) - 3, 5, 1);
+      spr('ball', x - 3, y - 9 - Math.sin(k * Math.PI) * 22);
+      return;
+    }
+    const x = px(toy.x) + Math.sin(time * 5) * 2, y = py(toy.y) - 16 + (toy.state === 'pounce' ? 6 : Math.abs(Math.sin(time * 6)) * -4);
+    g.fillStyle = INK;
+    for (let i = 0; i < 26; i++) g.fillRect(Math.round(x + (i * i) / 60), Math.round(y - i), 1, 1); // 줄
+    spr('lure', x - 3, y - 1);
+  }
+
   function drawOverlays(s, w, time) {
+    // 재주를 가르치는 동안: 느낌표가 뜨면 누를 때다. 남은 시간을 줄로 보여 준다.
+    if (w.play?.phase === 'cue') {
+      const p = w.pets.find(q => q.id === w.play.pet);
+      bubble(PAD + p.x * TILE + 8, WALL_H + (p.y + 1) * TILE - 15 - (Math.floor(time * 8) % 2), 'cue');
+    }
     for (const it of s.items) {
       if (it.type !== 'stove' || !it.cook) continue;
       const px = PAD + it.x * TILE, top = WALL_H + (it.y + 1) * TILE - 24;
@@ -760,7 +824,8 @@ export function createRenderer(canvas, atlas) {
     }
     // 친구가 물어 온 선물: 머리 위 말풍선. 친구를 누르면 받는다.
     for (const p of w.pets) {
-      if (p.gift) bubble(PAD + p.x * TILE + 8, WALL_H + (p.y + 1) * TILE - 15 - (Math.floor(time * 3) % 2), 'gift');
+      const at = petSpot(p);
+      if (p.gift) bubble(PAD + at.x * TILE + 8, WALL_H + (at.y + 1) * TILE - 15 - at.up - (Math.floor(time * 3) % 2), 'gift');
     }
     for (const f of w.floats) {
       const px = PAD + f.x * TILE + 8, py = WALL_H + f.y * TILE - 6 - f.t * 12;
@@ -879,7 +944,8 @@ export function createRenderer(canvas, atlas) {
         });
       }
     }
-    for (const p of w.pets) list.push({ key: p.y + 0.56, draw: () => drawPet(p, time) });
+    for (const p of w.pets) list.push({ key: petSpot(p).y + 0.56, draw: () => drawPet(p, time) });
+    if (w.play?.toy) list.push({ key: w.play.toy.y + 0.58, draw: () => drawToy(w.play, time) });
     list.sort((a, b) => a.key - b.key);
     for (const d of list) d.draw();
 

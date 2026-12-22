@@ -77,8 +77,11 @@ export function makeSnapshot() {
     // 점장으로 다른 가게에 가 있는 친구는 이 가게 모습에 담지 않는다
     // 나중에 더한 종(PETS의 like가 있는 종)은 앞에 닮은 예전 종을 적고 진짜 종을 맨 뒤에 덧붙인다(예전 앱도 읽을 수 있게)
     p: s.pets.filter(isHere).map(p => {
-      const like = PETS[p.species].like;
-      return [like || p.species, p.name, p.wear.hat || '', p.wear.neck || '', p.wear.body || '', p.wear.face || '', p.wear.back || '', ...(like ? [p.species] : [])];
+      // 예전 앱이 모르는 옷(WEAR의 late)은 빈 칸으로 두고, 진짜 종 뒤에 { 칸: 옷 }으로 덧붙인다.
+      const like = PETS[p.species].like, late = Object.fromEntries(Object.entries(p.wear).filter(([, id]) => WEAR[id].late));
+      const worn = ['hat', 'neck', 'body', 'face', 'back'].map(slot => (late[slot] ? '' : p.wear[slot] || ''));
+      const more = Object.keys(late).length > 0;
+      return [like || p.species, p.name, ...worn, ...(like || more ? [p.species] : []), ...(more ? [late] : [])];
     }),
     c: s.custom.map(c => [c.name, c.tier, c.px.join('')]),
   };
@@ -166,12 +169,13 @@ function sanitize(raw) {
   for (const p of raw.p) {
     if (!Array.isArray(p)) return null;
     // 맨 뒤(real)에 진짜 종이 덧붙어 있고 내가 아는 종이면 그것을, 아니면 앞에 적힌 종을 쓴다.
-    const [shown, petName, hat, neck, body, face = '', back = '', real] = p;
+    const [shown, petName, hat, neck, body, face = '', back = '', real, late] = p;
     const species = has(PETS, real) ? real : shown;
     const worn = { hat, neck, body, face, back };
+    if (late && typeof late === 'object') for (const slot of Object.keys(worn)) if (has(WEAR, late[slot]) && WEAR[late[slot]].slot === slot) worn[slot] = late[slot];
     if (!has(PETS, species) || !str(petName, PET_NAME_MAX)) return null;
     for (const [slot, id] of Object.entries(worn)) if (id !== '' && !(has(WEAR, id) && WEAR[id].slot === slot)) return null;
-    pets.push([species, str(petName, PET_NAME_MAX), hat, neck, body, face, back]);
+    pets.push([species, str(petName, PET_NAME_MAX), worn.hat, worn.neck, worn.body, worn.face, worn.back]);
   }
 
   if (!Array.isArray(raw.c) || raw.c.length > MAX_CUSTOM) return null;

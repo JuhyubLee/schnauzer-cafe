@@ -1105,4 +1105,78 @@ addIcon('undo', [
   '...ooooooo..',
 ]);
 
+addIcon('cue', ['rrr', 'rrr', 'rrr', 'rrr', 'rrr', '...', 'rrr', 'rrr']);
+
+// ───── 친구가 쓰는 가구와 놀잇감 (2.0.0) ─────
+
+// 개집: 자는 친구의 얼굴은 render.js가 문 안(왼쪽에서 4~11번 칸, 9~15번 줄)에 그린다.
+add('doghouse', [
+  '......rr......',
+  '.....rrrr.....',
+  '....rrrrrr....',
+  '...rrrrrrrr...',
+  '..rrrrrrrrrr..',
+  '.rrrrrrrrrrrr.',
+  'RRRRRRRRRRRRRR',
+  '.cccccccccccc.',
+  '.cccKKKKKKccc.',
+  '.ccKKKKKKKKcc.',
+  '.ccKKKKKKKKcc.',
+  '.ccKKKKKKKKcc.',
+  '.ccKKKKKKKKcc.',
+  '.ccKKKKKKKKcc.',
+  '.cCKKKKKKKKCc.',
+  '.CCCCCCCCCCCC.',
+]);
+add('cattower', [
+  '.tttttttttt...',
+  '.TTTTTTTTTT...',
+  '....cc........',
+  '....CC........',
+  '....cc..tttttt',
+  '....CC..TTTTTT',
+  '....cc....cc..',
+  '....CC....CC..',
+  '....cc....cc..',
+  '.tttttttttttt.',
+  '.ttKKKKtttttt.',
+  '.tKKKKKKttttt.',
+  '.tKKKKKKttwtt.',
+  '.tKKKKKKttttt.',
+  'TTTTTTTTTTTTTT',
+]);
+add('petbowl', [
+  '..bbBbbBbb..',
+  '.uuuuuuuuuu.',
+  '.uuuwwwwuuu.',
+  '.uuuuuuuuuu.',
+  'UUUUUUUUUUUU',
+], {}, { below: 2 });
+add('toybox', [
+  '...rr....yy...',
+  '..rwrr..ywyy..',
+  '..rrrr.nyyyy..',
+  '...rr.nnnuu...',
+  '.tttttttttttt.',
+  '.tTTTTTTTTTTt.',
+  '.tttwwwwwwttt.',
+  '.tttwoowowttt.',
+  '.tttwwwwwwttt.',
+  '.TTTTTTTTTTTT.',
+  '.b..........b.',
+]);
+// 물놀이장: 친구가 들어가면 앞쪽 테두리(_front)를 한 번 더 그려서 몸이 물에 잠겨 보이게 한다.
+const POOL_FRONT = ['uuwwuuwwuuwwuuwwuuwwuuwwuuww', 'wwuuwwuuwwuuwwuuwwuuwwuuwwuu', `.${x('U', 26)}.`];
+addWide('petpool', [
+  '....uuwwuuwwuuwwuuwwuuww....',
+  `..uw${x('q', 20)}wu..`,
+  `.wu${x('q', 22)}uw.`,
+  `uw${x('q', 24)}wu`,
+  `wu${x('q', 24)}uw`,
+  ...POOL_FRONT,
+], { pal: { q: '#a8dcf5' } });
+addWide('petpool_front', [`wu${x('q', 24)}uw`, ...POOL_FRONT], { pal: { q: '#a8dcf5' } });
+add('ball', ['.rrw.', 'rrwww', 'rwwwr', 'wwwrr', '.wrr.'], {}, { w: 7 });
+add('lure', ['..p..', '.ppP.', '.ypP.', '.yyP.', '..y..', '..Y..'], {}, { w: 7 });
+
 export const FURN_ART = ART;

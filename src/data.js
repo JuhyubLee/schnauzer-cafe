@@ -88,7 +88,7 @@ export const FURN_CATS = {
   light: ['조명', 'lamp'], mat: ['깔개', 'rug'], wall: ['벽', 'clock'], season: ['계절', 'blossom'],
 };
 // 어울리는 가구 모음(가구의 theme)
-export const THEMES = { garden: '정원', sea: '바다', night: '별밤', retro: '레트로', hanok: '한옥', cozy: '포근한 집' };
+export const THEMES = { pets: '친구가 써요', garden: '정원', sea: '바다', night: '별밤', retro: '레트로', hanok: '한옥', cozy: '포근한 집' };
 
 // group: 위의 분류, block: 지나갈 수 없음, charm: 분위기 점수(손님이 더 자주 오고 팁을 준다)
 // table: 옆에 스툴을 붙이면 손님 자리가 되는 가구, light: 밤에 둘레를 밝히는 빛의 색
@@ -100,6 +100,7 @@ export const THEMES = { garden: '정원', sea: '바다', night: '별밤', retro:
 // till: 계산대. fixed: 가게마다 하나씩 처음부터 놓여 있고, 옮기기만 할 수 있다(사거나 보관하거나 팔 수 없다).
 // w: 가로로 차지하는 칸 수(안 적으면 1). under: 러그처럼 바닥에 깔려서 다른 가구가 그 위에 올라갈 수 있는 것.
 // wall: 벽에 거는 것. 'hang'은 벽의 빈 자리와 작은 액자 자리에, 'window'는 창문 자리에 건다. 저장에는 y가 -1인 가구로 들어간다.
+// use: 동물 친구가 다가가서 쓰는 가구. in 안에서 낮잠, top 위에 올라앉기, eat 밥 먹기, toy 장난감 놀이, swim 물놀이. who: 쓰는 친구(cat 고양이만, dog 개만)
 // note: 고르면 나오는 설명. theme: 어울리는 모음(THEMES).
 // like: 1.9.0부터 더한 것에 꼭 적는다(벽에 거는 것은 빼고). 이 가구를 모르는 예전 앱이 내 가게를 구경할 때 대신 보여 줄 닮은 예전 가구다(visit.js).
 export const FURN = {
@@ -125,7 +126,7 @@ export const FURN = {
   fireplace: { theme: 'cozy', name: '벽난로', sprite: 'fireplace', blink: 'fireplace_b', group: 'light', price: 2500, lv: 8, block: true, charm: 10, light: '#ff9a4c' },
   vending: { name: '자판기', sprite: 'vending', blink: 'vending_b', group: 'light', price: 5000, lv: 11, block: true, charm: 12, light: '#cfe8ff' },
   rug: { name: '주황 러그', sprite: 'rug', group: 'mat', price: 30, lv: 2, block: false, under: true, charm: 1 },
-  dogbed: { name: '폭신 방석', sprite: 'dogbed', group: 'mat', price: 90, lv: 2, block: false, charm: 2, theme: 'cozy', note: '친구가 올라가서 낮잠을 자요' },
+  dogbed: { name: '폭신 방석', sprite: 'dogbed', group: 'mat', price: 90, lv: 2, block: false, charm: 2, theme: 'pets', note: '친구가 올라가서 낮잠을 자요' },
   xmas_tree: { name: '크리스마스 트리', sprite: 'xmas_tree', blink: 'xmas_tree_b', group: 'season', season: 'xmas', price: 300, lv: 1, block: true, charm: 6, light: '#ffd76e' },
   gift: { name: '선물 상자', sprite: 'gift', group: 'season', season: 'xmas', price: 80, lv: 1, block: true, charm: 2 },
   snowman: { name: '눈사람', sprite: 'snowman', group: 'season', season: 'winter', price: 120, lv: 1, block: true, charm: 3 },
@@ -206,6 +207,12 @@ export const FURN = {
   screen_fold: { name: '네 폭 병풍', sprite: 'screen_fold', group: 'deco', price: 900, lv: 7, block: true, w: 2, charm: 8, theme: 'hanok', like: 'shelf' },
   table_long: { name: '긴 식탁', sprite: 'table_long', group: 'seat', price: 180, lv: 4, block: true, w: 2, table: true, charm: 2, theme: 'cozy', like: 'table', note: '두 칸짜리 식탁이라 스툴을 더 많이 붙일 수 있어요' },
   sofa: { name: '초록 소파', sprite: 'sofa', group: 'deco', price: 420, lv: 6, block: true, w: 2, charm: 7, theme: 'cozy', like: 'plant' },
+
+  doghouse: { name: '빨간 지붕 개집', sprite: 'doghouse', group: 'deco', price: 350, lv: 3, block: true, charm: 4, theme: 'pets', use: 'in', who: 'dog', like: 'plant', note: '강아지가 들어가서 낮잠을 자요' },
+  cattower: { name: '캣타워', sprite: 'cattower', group: 'deco', price: 480, lv: 4, block: true, charm: 5, theme: 'pets', use: 'top', who: 'cat', like: 'shelf', note: '고양이가 꼭대기에 올라앉아요' },
+  petbowl: { name: '친구 밥그릇', sprite: 'petbowl', group: 'deco', price: 80, lv: 1, block: false, charm: 1, theme: 'pets', use: 'eat', like: 'rug', note: '하루 첫 밥을 먹으면 친밀도가 올라요' },
+  toybox: { name: '장난감 상자', sprite: 'toybox', group: 'deco', price: 220, lv: 2, block: true, charm: 3, theme: 'pets', use: 'toy', like: 'plant', note: '친구가 혼자서도 놀아요. 가게에서 누르면 같이 놀 수 있어요' },
+  petpool: { name: '친구 물놀이장', sprite: 'petpool', group: 'deco', price: 1200, lv: 7, block: true, w: 2, charm: 8, theme: 'pets', use: 'swim', like: 'fountain', note: '친구가 들어가서 첨벙거려요' },
 
   rug_flower: { name: '꽃밭 러그', sprite: 'rug_flower', group: 'mat', price: 45, lv: 3, block: false, under: true, charm: 1, theme: 'garden', like: 'rug' },
   rug_wave: { name: '파도 러그', sprite: 'rug_wave', group: 'mat', price: 45, lv: 4, block: false, under: true, charm: 1, theme: 'sea', like: 'rug' },
@@ -290,6 +297,23 @@ export const TREATS = {
 };
 export const TREATS_PER_DAY = 3; // 친구 한 마리가 하루에 먹는 간식 수
 
+// 놀기: 공 던지기(개)와 낚싯대(고양이). 하루 PLAYS_PER_DAY번까지 친밀도가 오르고, 그 뒤로도 놀 수는 있다.
+export const PLAY_LOVE = 3;
+export const PLAYS_PER_DAY = 5;
+// 재주: 느낌표가 떴을 때 눌러 주면 한 번 해낸 것이고, need번 해내면 배운다. bond: 배울 수 있는 친밀도 단계(BONDS의 순서).
+// 배운 재주는 가게에서 기다리는 손님에게 가끔 보여 준다: 손님이 SHOW_CALM초 더 기다려 주고 재주 값을 조금 받는다.
+export const TRICKS = {
+  sit: { name: '앉아', need: 3, bond: 0 },
+  paw: { name: '손', need: 5, bond: 1 },
+  spin: { name: '돌아', need: 7, bond: 2 },
+  bang: { name: '빵야', need: 10, bond: 3 },
+  dance: { name: '춤추기', need: 12, bond: 4 },
+};
+export const TRAINS_PER_DAY = 10; // 친구 한 마리가 하루에 해낼 수 있는 연습 수
+export const SHOW_EVERY = 25; // 재주를 보여 주는 일 사이의 간격(초)
+export const SHOW_CALM = 8;
+export const MEAL_LOVE = 3; // 밥그릇에서 하루 첫 밥을 먹으면 오르는 친밀도
+
 // 오늘의 주문: 날마다 이 가운데 DAILY_COUNT가지가 온다. 목표 수는 base + perLv × 레벨.
 // 하나 끝낼 때마다 도장 1개, 그날 것을 다 끝내면 1개 더.
 export const DAILY = {
@@ -336,7 +360,7 @@ export const GIFTS_PER_DAY = 3;
 export const MAX_PINNED_FRIENDS = 3;
 
 // 앱 정보. 버전은 스토어에 올릴 때마다 올린다(android/app/build.gradle, ios 프로젝트와 같이).
-export const APP_VERSION = '1.9.0';
+export const APP_VERSION = '2.0.0';
 // 웹 버전이 있는 주소. 초대장 링크와 개인정보 처리방침이 여기에 있다. 바꾸면 이미 보낸 초대장이 안 열린다.
 export const SITE_URL = 'https://juhyublee.github.io/schnauzer-cafe/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
@@ -346,6 +370,7 @@ export const SERVER_KEY = 'sb_publishable_OTD7C59V_E078KTx5ITbeg_joyFOWdS';
 
 // 옷. slot마다 하나씩 입는다. 그림은 sprites.js의 wear_<id>.
 // season: 계절 한정, stamps: 도장 가게에서만 받는 것(FURN과 같다)
+// late: 2.0.0부터 더한 옷. 예전 앱은 모르는 옷이 든 초대장을 못 읽어서, 초대장에는 따로 덧붙인다(visit.js). 새 옷에는 꼭 적는다.
 export const WEAR_SLOTS = { hat: '모자', face: '얼굴', neck: '목', body: '옷', back: '등' };
 export const WEAR = {
   hat_ribbon: { name: '주황 리본', slot: 'hat', price: 80 },
@@ -366,6 +391,17 @@ export const WEAR = {
   back_bag: { name: '빨간 책가방', slot: 'back', price: 200 },
   back_balloon: { name: '빨간 풍선', slot: 'back', price: 250 },
   back_wings: { name: '천사 날개', slot: 'back', stamps: 10 },
+  hat_cap: { name: '파란 야구모자', slot: 'hat', price: 180, late: true },
+  hat_party: { name: '생일 고깔', slot: 'hat', price: 160, late: true },
+  hat_bear: { name: '곰돌이 모자', slot: 'hat', price: 280, late: true },
+  hat_gat: { name: '선비 갓', slot: 'hat', price: 320, late: true },
+  hat_halo: { name: '천사 고리', slot: 'hat', stamps: 8, late: true },
+  face_heart: { name: '하트 안경', slot: 'face', price: 240, late: true },
+  neck_pearl: { name: '진주 목걸이', slot: 'neck', price: 220, late: true },
+  body_hanbok: { name: '색동 한복', slot: 'body', price: 350, late: true },
+  body_hoodie: { name: '초록 후드', slot: 'body', price: 260, late: true },
+  back_cape: { name: '영웅 망토', slot: 'back', price: 300, late: true },
+  back_bee: { name: '꿀벌 날개', slot: 'back', price: 280, late: true },
   hat_santa: { name: '산타 모자', slot: 'hat', price: 200, season: 'xmas' },
   hat_antler: { name: '루돌프 머리띠', slot: 'hat', price: 180, season: 'xmas' },
   body_santa: { name: '산타 옷', slot: 'body', price: 300, season: 'xmas' },

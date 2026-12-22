@@ -7,7 +7,7 @@ import {
 } from './game.js';
 import {
   PETS, BONDS, MAX_CUSTOM, APP_VERSION, PRIVACY_URL,
-  SONG_CHOICES, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, fmtTime, levelXp, levelOf, shopWords, keepOf, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
+  SONG_CHOICES, TRICKS, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, fmtTime, levelXp, levelOf, shopWords, keepOf, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
   STAY_ROUNDS, PC_USE_TIME, PC_REQUEST_DELAY, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE,
 } from './data.js';
 import { $, esc, setText, setHTML, setSrc, copyText } from './dom.js';
@@ -22,6 +22,7 @@ import { createPhotoUI } from './ui-photo.js';
 import { createDailyUI } from './ui-daily.js';
 import { createAlleyUI } from './ui-alley.js';
 import { goalText, weeklyText } from './daily.js';
+import { endPlay, playHint } from './play.js';
 import { sharing, stopSharing } from './visit.js';
 
 export function initUI({ atlas, renderer }) {
@@ -107,7 +108,7 @@ export function initUI({ atlas, renderer }) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen() && !held) closeSheet(); });
 
   const kit = { icon, coin, toast, news, openSheet, closeSheet, renderer, refresh };
-  const petUI = createPetUI(kit);
+  const petUI = createPetUI({ ...kit, openFurniture: () => editUI.open('theme') });
   const menuUI = createMenuUI(kit);
   const visitUI = createVisitUI(kit);
   const photoUI = createPhotoUI({ ...kit, onChange: () => editUI.render() });
@@ -396,7 +397,8 @@ export function initUI({ atlas, renderer }) {
           <li>분위기 가구를 놓으면 손님이 오는 간격이 짧아져요.</li>
           <li>자리나 PC석을 늘리면 손님을 동시에 더 받을 수 있어요.</li>
           <li>꾸미기에서 손님이 지나갈 길과 자리를 막지 않게 배치해요.</li>
-          <li>친구의 친밀도를 ‘친구’ 이상으로 올리면 손님이 더 오래 기다려 줘요.</li>
+          <li>친구의 친밀도를 ‘친구’ 이상으로 올리면 손님이 더 오래 기다려 줘요. 친구 창에서 같이 놀면 빨리 친해져요.</li>
+          <li>친구에게 재주를 가르치면 기다리는 손님에게 보여 줘요. 손님이 조금 더 기다려 주고 재주 값도 받아요.</li>
           <li>분식·카페는 재고를 미리 만들고, 옷가게는 옷을 진열하고, 편의점은 진열대를 채우고, PC방은 간식·음료 재고를 준비해요.</li>
         </ul>
       </section>
@@ -545,6 +547,7 @@ export function initUI({ atlas, renderer }) {
   function back() {
     if (sheetOpen()) { closeSheet(); return true; }
     if (G.edit) { editUI.close(); return true; }
+    if (G.world.play) { endPlay(); refresh(); return true; }
     if (G.visit) { $('visitLeave').click(); return true; }
     return false;
   }
@@ -559,7 +562,7 @@ export function initUI({ atlas, renderer }) {
     else nextLevelUp();
   }
   function nextLevelUp() {
-    if (!levelUps.length || sheetOpen() || G.edit || G.visit) return;
+    if (!levelUps.length || sheetOpen() || G.edit || G.visit || G.world.play) return;
     const { lv, reward, unlocks } = levelUps.shift();
     const items = unlocks.map(u =>
       `<li>${u.icon ? `<img class="px" src="${icon(u.icon)}" alt="">` : ''}<span>${u.text}</span></li>`).join('');
@@ -573,6 +576,11 @@ export function initUI({ atlas, renderer }) {
   // ── 위쪽 정보 ──
   function refresh() {
     const s = G.state, lv = level();
+    // 친구와 노는 동안에는 아래 단추 대신 안내와 '그만 놀기'를 보여 준다.
+    const play = G.world.play;
+    $('playBar').hidden = !play;
+    if (play) setText($('playText'), playHint());
+    if (!G.edit && !G.visit) $('bar').hidden = !!play;
     setText($('shopName'), s.shopName);
     setText($('coinNum'), number(s.coins));
     // 구경 중에는 남의 가게라서 코인과 설정을 가린다.
@@ -590,7 +598,7 @@ export function initUI({ atlas, renderer }) {
     setSrc(cookIcon, icon(SHOP_TYPES[s.type].icon));
     setText(cookLabel, SHOP_TYPES[s.type].make);
     setText($('dailyLabel'), dailyUI.label());
-    const h = s.started ? hint() : '';
+    const h = s.started && !play ? hint() : '';
     $('hint').hidden = !h;
     setText($('hint'), h);
     sheetLive?.();
@@ -602,7 +610,7 @@ export function initUI({ atlas, renderer }) {
     const btn = ev.target.closest('[data-nav]');
     if (!btn) return;
     sfx('tap');
-    ({ cook: openCook, edit: editUI.open, pet: () => petUI.openPets(), visit: visitUI.openNeighbors, daily: () => dailyUI.openDaily() })[btn.dataset.nav]();
+    ({ cook: openCook, edit: () => editUI.open(), pet: () => petUI.openPets(), visit: visitUI.openNeighbors, daily: () => dailyUI.openDaily() })[btn.dataset.nav]();
   });
   $('shopBtn').addEventListener('click', () => { sfx('tap'); openSettings(); });
   $('levelBtn').addEventListener('click', () => { sfx('tap'); openLevelInfo(); });
@@ -681,6 +689,22 @@ export function initUI({ atlas, renderer }) {
     toast(fav ? `${josa(pet.name, '이', '가')} 제일 좋아하는 간식이에요!` : `${josa(pet.name, '이', '가')} 맛있게 먹었어요`);
   });
   on('cheer', ({ pet, fav }) => voice(pet.species, fav));
+  // 놀기와 재주(play.js)
+  on('play', ({ step, pet, trick, learned, last }) => {
+    if (step === 'throw' || step === 'land' || step === 'cue') sfx(step);
+    else if (step === 'catch' || step === 'show') sfx('place');
+    else if (step === 'early') { toast('조금 일러요. 느낌표가 뜨면 눌러 주세요'); sfx('err'); }
+    else if (step === 'late') toast('앗, 놓쳤어요. 다시 해 봐요');
+    else if (step === 'done') {
+      voice(pet.species);
+      if (last) news(`${josa(pet.name, '과', '와')} 실컷 놀았어요! 친밀도는 내일 다시 올라요`);
+    } else if (step === 'good') {
+      sfx(learned ? 'level' : 'done');
+      voice(pet.species);
+      if (learned) news(`${josa(pet.name, '이', '가')} '${TRICKS[trick].name}'${josa(TRICKS[trick].name, '을', '를').slice(TRICKS[trick].name.length)} 배웠어요! 가게에서 손님에게 보여 줄 거예요`);
+    }
+    refresh();
+  });
   on('gift', ({ pet, coins }) => { sfx('coin'); toast(`${josa(pet.name, '이', '가')} 선물을 물어 왔어요! 코인 ${coins}개`); });
   on('bond', ({ pet, stage }) => {
     sfx('level');
@@ -700,7 +724,7 @@ export function initUI({ atlas, renderer }) {
 
   refresh();
   return {
-    refresh, renderEdit: editUI.render, openCook, openDisplay, toast, back, openAlley: alleyUI.open,
+    refresh, play: petUI.play, renderEdit: editUI.render, openCook, openDisplay, toast, back, openAlley: alleyUI.open,
     handleInvite: visitUI.handleInvite, syncShop: visitUI.syncShop, openPhoto: photoUI.open,
   };
 }

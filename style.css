@@ -157,8 +157,8 @@ small { font-size: 14px; }
 #bar button:active, .btn:active, .card:active, .row:active, #shopBtn:active { transform: translateY(2px); box-shadow: none; }
 #shopBtn:disabled { color: inherit; cursor: default; }
 
-/* ── 구경 중 표시 ── */
-#visitBar {
+/* ── 구경 중, 노는 중 표시 ── */
+#visitBar, #playBar {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -166,7 +166,7 @@ small { font-size: 14px; }
   background: var(--orange);
   border-top: var(--edge);
 }
-#visitText {
+#visitText, #playText {
   flex: 1;
   min-width: 0;
   min-height: 44px;
@@ -177,7 +177,7 @@ small { font-size: 14px; }
   background: var(--paper);
   border: var(--edge);
 }
-#visitBar .btn { background: var(--paper); box-shadow: inset 0 -3px 0 var(--cream-d); min-height: 52px; }
+#visitBar .btn, #playBar .btn { background: var(--paper); box-shadow: inset 0 -3px 0 var(--cream-d); min-height: 52px; }
 
 .btn {
   min-height: 44px;
@@ -271,6 +271,23 @@ small { font-size: 14px; }
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+/* 붙어 있는 단추 가운데 하나를 고르는 줄 */
+.segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.segments button {
+  min-width: 0;
+  min-height: 44px;
+  margin-right: -3px;
+  padding: 2px;
+  background: var(--cream);
+  border: var(--edge);
+  font-size: 14px;
+}
+.segments button:last-child { margin-right: 0; }
+.segments button.on { background: var(--orange-l); font-weight: 700; }
+.segments.main button { min-height: 48px; font-size: 16.5px; }
+.segments.main button.on { background: var(--orange); }
+.row.trick { grid-template-columns: minmax(0, 1fr) auto; }
+.row.trick .xpbar { display: block; margin-top: 4px; }
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 6px; align-content: start; }
 .cards .card { position: relative; min-height: 100px; padding: 6px 1px; }
 .cards .card .badge {
@@ -404,6 +421,7 @@ small { font-size: 14px; }
 .guide-shop.locked { opacity: 0.72; }
 .guide-shop span { font-size: 14px; color: var(--muted); word-break: keep-all; }
 .stack > * + * { margin-top: 8px; }
+.stack > * + .sheet-section-title { margin-top: 16px; }
 .sheet-section-title {
   margin: 0 0 4px;
   font-size: 17px;
@@ -530,6 +548,7 @@ hr { border: 0; border-top: var(--edge); margin: 12px 0; }
   border: var(--edge);
   box-shadow: inset 0 -3px 0 var(--cream-d);
 }
+.chips.wrapped { flex-wrap: wrap; }
 .chip img { width: 28px; height: 28px; object-fit: contain; }
 .chip.on { background: var(--orange-l); box-shadow: inset 0 0 0 3px var(--paper); }
 .wrap { display: flex; flex-wrap: wrap; gap: 8px; }

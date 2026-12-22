@@ -15,8 +15,9 @@ const SHOWS = { all: '전체', can: '살 수 있음', kept: '보관함', new: '�
 export function createEditUI({ icon, coin, renderer, openPhoto }) {
   $('editUndo').querySelector('img').src = icon('undo');
 
-  function open() {
+  function open(cat = 'here') {
     enterEdit();
+    G.edit.cat = cat;
     $('bar').hidden = true;
     $('editPanel').hidden = false;
     $('editList').scrollTop = 0;

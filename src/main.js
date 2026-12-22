@@ -3,6 +3,7 @@ import {
   G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf, switchShop,
   askPlace, moveItem, canMove, askPaint, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSelect, pcAssign, pcServeAt, pcRequestAt, pcCanServe, josa,
 } from './game.js';
+import { playAt, petSpot, playmate } from './play.js';
 import { FURN, SHOP_TYPES, fmtTime, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_PURPOSE_LABELS } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
 import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect, bubbleLift } from './render.js';
@@ -49,6 +50,12 @@ const inRect = (p, x, y, w, h) => p.x >= x && p.x < x + w && p.y >= y && p.y < y
 
 function playTap(p) {
   const w = G.world;
+  // 친구와 노는 동안에는 바닥을 누른 곳으로 공을 던지거나 낚싯대를 드리운다. 재주를 가르칠 때는 아무 데나 눌러도 된다.
+  if (w.play) {
+    const t = tileAt(p.x, p.y);
+    playAt(t.x, Math.max(0, t.y));
+    return;
+  }
 
   // 다 된 요리는 말풍선을 눌러도 꺼낸다.
   for (const st of stoves()) {
@@ -116,7 +123,7 @@ function playTap(p) {
   // 동물 친구: 겹쳐 있으면 누른 곳에 가까운 쪽을 쓰다듬는다. 선물을 물고 있으면 말풍선까지 눌린다.
   let pet = null, petD = Infinity;
   for (const q of w.pets) {
-    const x = PAD + q.x * TILE, y = WALL_H + q.y * TILE, up = q.gift ? 22 : 6;
+    const at = petSpot(q), x = PAD + at.x * TILE, y = WALL_H + at.y * TILE - at.up, up = q.gift ? 22 : 6;
     if (!inRect(p, x - 3, y - up, TILE + 6, TILE + up + 2)) continue;
     const d = Math.hypot(p.x - (x + 8), p.y - (y + 8));
     if (d < petD) { pet = q; petD = d; }
@@ -149,6 +156,7 @@ function playTap(p) {
     }
   }
   const it = renderer.pickItem(p.x, p.y);
+  if (FURN[it?.type]?.use === 'toy') { ui.play(playmate()); return; }
   if (it?.type !== 'stove') return;
   if (cookState(it) === 'idle') { sfx('tap'); ui.openCook(it.id); }
   else ui.toast(`${recipeOf(it.cook.r).name} · ${fmtTime((it.cook.end - Date.now()) / 1000)} 남았어요`);
@@ -222,7 +230,7 @@ canvas.addEventListener('pointerup', e => {
   }
   const dx = e.clientX - x, dy = e.clientY - y;
   // 세로 움직임보다 충분히 큰 가로 움직임만 한 칸 넘김으로 본다.
-  if (swipe && G.state.started && !G.edit && !G.visit
+  if (swipe && G.state.started && !G.edit && !G.visit && !G.world.play
     && Math.abs(dx) >= 52 && Math.abs(dx) > Math.abs(dy) * 1.35) {
     const types = Object.keys(SHOP_TYPES).filter(type => type === G.state.type || G.state.others.some(o => o.type === type));
     const here = types.indexOf(G.state.type);

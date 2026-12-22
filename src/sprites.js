@@ -1099,6 +1099,7 @@ const PET_PAL = {
   graycat: ['cat', { g: '#8e97ab', G: '#6c7488', l: '#8e97ab', s: '#8e97ab', w: '#b3bbcb', e: '#2f7d46', n: '#5f626e', p: PINK, f: '#8e97ab', F: '#6c7488', q: '#b3bbcb' }],
 };
 export const PET_IDS = Object.keys(PET_PAL);
+export const petPaw = id => PET_PAL[id][1].f; // 앞발 색(내민 발을 그릴 때)
 // 웃는 눈은 털 색과 구분되는 색으로 긋는다(검은 턱시도 고양이는 눈 색 그대로).
 const smileEyes = id => (id === 'tuxedo' ? '#ffd34d' : DARK);
 // 그림 이름은 pet_<종>_<다리 a|b><꼬리 없음|1|2><기쁜 얼굴이면 h>. 예: pet_shiba_a, pet_shiba_b2h
@@ -1169,6 +1170,12 @@ hat('hat_antler', [
   '.........b.b....',
   '........rrrrr...',
 ]);
+// 2.0.0에서 더한 모자
+hat('hat_cap', ['................', '.........uuu....', '........uuuuu...', '........uwuuu...', '........UUUUUUU.']);
+hat('hat_party', ['..........y.....', '..........r.....', '.........rwr....', '.........wrw....', '........rwrwr...']);
+hat('hat_bear', ['................', '.......bb...bb..', '.......bTbbbTb..', '........bbbbb...', '.......bbbbbbb..']);
+hat('hat_gat', ['................', '.........KKK....', '.........KKK....', '.........KKK....', '......KKKKKKKKK.']);
+hat('hat_halo', ['................', '........yyyyy...', '.......yy...yy..', '........YYYYY...', '................']);
 hat('hat_flower', [
   '................',
   '................',
@@ -1183,6 +1190,9 @@ const onBody = (name, rows) => def(`wear_${name}`, [...Array(11 - rows.length).f
 onBody('neck_scarf', ['.......o........', '......oooO......']);
 onBody('neck_bow', ['.......rRr......']);
 onBody('neck_bell', ['......rryr......']);
+onBody('neck_pearl', ['......wlwl......']);
+onBody('body_hanbok', ['..ryun..........', '.ryunp..........', '.mmmmmm.........', '.mmmmmm.........', '.MMMMMMMM.......']);
+onBody('body_hoodie', ['..nnnn..........', '.nnnnn..........', '.nnwwnn.........', '.nnnnnn.........', '.NNNNNNNN.......']);
 onBody('body_stripe', [
   '..owow..........',
   '.wowow..........',
@@ -1221,6 +1231,7 @@ onBody('body_santa', [
 
 // 얼굴: 눈은 모든 종이 5번 줄의 8번, 12번 칸에 있다. 안경은 눈 둘레에 테를 두르고, 선글라스는 눈을 덮는다.
 onBody('face_glasses', ['........Y...Y...', '.......Y.YYY.Y..', '........Y...Y...', EMPTY, EMPTY, EMPTY, EMPTY]);
+onBody('face_heart', ['.......r.r.r.r..', '.......rrr.rrr..', '........r...r...', EMPTY, EMPTY, EMPTY, EMPTY]);
 onBody('face_sun', ['.......UKKKUKK..', '.......KKK.KKK..', EMPTY, EMPTY, EMPTY, EMPTY]);
 
 // 등: 몸 위쪽(1~6번 칸)에 얹는다. 머리(7번 칸부터)는 되도록 가리지 않는다.
@@ -1228,6 +1239,8 @@ onBody('face_sun', ['.......UKKKUKK..', '.......KKK.KKK..', EMPTY, EMPTY, EMPTY,
 const onBack = (name, rows) => def(`wear_${name}`, [...rows, ...Array(11 - rows.length).fill(EMPTY)]);
 onBack('back_bag', [EMPTY, EMPTY, EMPTY, EMPTY, '..rrr...........', '..ryr...........', '..rRr...........']);
 onBack('back_wings', [EMPTY, EMPTY, EMPTY, '..ww.ww.........', '.wwwwwww........', '..wwlww.........', '...w.w..........']);
+onBack('back_cape', [EMPTY, EMPTY, EMPTY, EMPTY, '..rrrr..........', '.rrrrr..........', '.rrrrr..........', 'rrRrrr..........', 'rRrrr...........', 'rrrr............']);
+onBack('back_bee', [EMPTY, EMPTY, EMPTY, '..ll.ll.........', '.lwllwl.........', '..lllll.........', '...l.l..........']);
 onBack('back_balloon', [
   EMPTY,
   '..rr............',

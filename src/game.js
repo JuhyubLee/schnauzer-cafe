@@ -3,7 +3,7 @@ import {
   RECIPE, CUSTOM_TIERS, MAX_CUSTOM, CUSTOM_NAME_MAX, FURN, FLOORS, WALLS,
   PETS, PET_SLOTS, PET_NAME_MAX, WEAR, START_ROWS, START_COLS, START_DOOR, EXPANSIONS, WIDENINGS, EXPAND_DIRS,
   STOVE_SPEED, STOVE_UPGRADE_COST, PHOTO_MAX_CHARS, TREATS, TREATS_PER_DAY, SHOP_TYPES, FIRST_SHOP, SHOP_RECIPES, SHOP_NAME_MAX,
-  MANAGER_RATE, STAY_REST, REGULAR_EVERY, DISPLAY_PULL, DISPLAY_BONUS, FIT_TIME, POSE_TIME,
+  MANAGER_RATE, SHOW_EVERY, STAY_REST, REGULAR_EVERY, DISPLAY_PULL, DISPLAY_BONUS, FIT_TIME, POSE_TIME,
   SHELF_CAP, PICK_TIME, EMPTY_WAIT, QUEUE_MAX, PC_USE_TIME, PC_REQUEST_DELAY, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_REQUESTS, PC_PURPOSES, PC_PURPOSE_TIME, PC_SEAT_XP, PC_REQUEST_XP, pcSeatPrice, pcSeatMatch, PC_REQUEST_STATIONS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
   GUEST_BOOK_MAX, GUEST_NAMES, GUEST_MILESTONES,
   levelOf, stoveLimit, onSale, bondOf, dayKey, shopOf, furnIn, stayRounds, regularGift, sellPrice, basketStops, bundleBonus, keepOf, widthOf,
@@ -11,6 +11,7 @@ import {
 import { CUSTOMER_LOOKS, validIcon, mainColor } from './sprites.js';
 import { mirror } from './device.js';
 import { bump } from './daily.js';
+import { playing, updatePlay, endPlay, showOff, goUse, startUse, petSpot } from './play.js';
 import { through } from './bytes.js';
 
 // 가게 크기는 저장에 있다: state.rows(세로 줄 수), state.cols(가로 칸 수). 칸 번호는 y * cols + x.
@@ -20,7 +21,7 @@ const SAVE_KEY = 'schnauzer-cafe-v1';
 const PATIENCE = 40; // 손님이 기다려 주는 시간(초)
 const EAT_TIME = 5;
 const WALK_SPEED = 2.2; // 칸/초
-const PET_SPEED = 2.8;
+export const PET_SPEED = 2.8;
 const PET_BOOST_TIME = 20;
 // 동물 친구가 가만히 있을 때 가끔 하는 짓 [이름, 가장 짧게, 가장 길게(초)]. 그림은 render.js의 PET_POSES.
 const PET_ACTS = [['sit', 3, 6], ['stretch', 1.8, 1.8], ['scratch', 1.6, 2.4]];
@@ -150,7 +151,7 @@ function upgrade(s) {
 }
 
 function freshWorld() {
-  G.world = { customers: [], nextCid: 1, nextQ: 1, spawnT: 2, time: 0, floats: [], pets: [], meetCd: MEET_EVERY / 2, pcPending: null };
+  G.world = { customers: [], nextCid: 1, nextQ: 1, spawnT: 2, time: 0, floats: [], pets: [], meetCd: MEET_EVERY / 2, showCd: SHOW_EVERY / 2, play: null, pcPending: null };
   syncPets();
 }
 
@@ -171,6 +172,7 @@ function syncPets() {
       joy: 0, wag: 0, spin: 0, eat: null, // 기쁜 얼굴·꼬리 흔들기·제자리 돌기가 남은 시간(초), 먹고 있는 간식 { icon, t, fav }
       act: null, meet: null, // 가만히 있을 때 하는 짓 { kind, t(남은 시간), len }, 마주 보러 가는 친구의 id
       fill: null, // 편의점에서 채우러 가는 진열대의 id
+      goUse: null, use: null, // 쓰러 가는 가구, 쓰고 있는 가구(state가 'use'일 때)의 id(play.js)
     };
   });
 }
@@ -325,7 +327,7 @@ function usable(s) {
     && int(s.stamps) && s.stamps >= 0 && (s.daily === null || obj(s.daily)) && (s.weekly === null || obj(s.weekly))
     && Array.isArray(s.pets) && s.pets.length >= 1 && s.pets.length <= PET_SLOTS.length && s.pets.every(p => obj(p)
       && int(p.id) && has(PETS, p.species) && typeof p.name === 'string' && int(p.love) && obj(p.wear)
-      && (p.post === undefined || typeof p.post === 'string')
+      && (p.post === undefined || typeof p.post === 'string') && (p.tricks === undefined || (obj(p.tricks) && Object.values(p.tricks).every(n => int(n) && n >= 0)))
       && Object.entries(p.wear).every(([slot, id]) => has(WEAR, id) && WEAR[id].slot === slot));
 }
 
@@ -516,14 +518,14 @@ export function unlocksAt(lv) {
 
 // ───── 길 찾기 ─────
 
-function blockGrid() {
+export function blockGrid() {
   const C = cols(), grid = new Uint8Array(C * G.state.rows);
   for (const i of G.state.items) if (FURN[i.type].block) for (let k = 0; k < widthOf(i.type); k++) grid[i.y * C + i.x + k] = 1;
   return grid;
 }
 
 // 시작 칸에서 isGoal 칸까지의 길(시작 칸 제외). 막힌 칸이라도 목적지면 들어갈 수 있다. 길이 없으면 null.
-function findPath(sx, sy, isGoal, grid = blockGrid()) {
+export function findPath(sx, sy, isGoal, grid = blockGrid()) {
   const rows = G.state.rows, C = cols();
   const prev = new Int16Array(C * rows).fill(-1);
   const start = sy * C + sx;
@@ -549,7 +551,7 @@ function findPath(sx, sy, isGoal, grid = blockGrid()) {
   return null;
 }
 
-function nearestFree(x, y) {
+export function nearestFree(x, y) {
   const grid = blockGrid(), C = cols();
   let best = null, bestD = Infinity;
   for (let ty = 0; ty < G.state.rows; ty++) {
@@ -810,7 +812,7 @@ function updateShopper(c, dt) {
 }
 
 // 경로를 따라 움직인다. 다 가면 true.
-function stepAlong(e, speed, dt) {
+export function stepAlong(e, speed, dt) {
   let left = speed * dt;
   while (e.path.length && left > 0) {
     const p = e.path[0], dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
@@ -948,7 +950,7 @@ function trySpawn() {
 // '친구' 단계부터는 들어오는 손님을 반긴다: 꼬리를 흔들고, 가만히 있었다면 문 쪽을 본다.
 function greet() {
   for (const p of G.world.pets) {
-    if (bondOf(petById(p.id).love) < 1 || p.state === 'nap' || p.eat) continue;
+    if (bondOf(petById(p.id).love) < 1 || ['nap', 'use', 'play'].includes(p.state) || p.eat) continue;
     p.wag = 1.6;
     if (p.state === 'idle') {
       p.dir = G.state.door >= p.x ? 1 : -1;
@@ -1345,6 +1347,7 @@ function updatePet(p, dt) {
     p.gift = 5 + rand(6) + level();
     p.giftT = 240 + Math.random() * 180;
   }
+  if (playing(p)) { updatePlay(p, dt); return; }
   // 간식을 다 먹으면 기뻐한다. 좋아하는 간식이면 제자리에서 돌고 한 번 더 운다. 먹는 동안에는 서빙 중이 아니면 제자리에 있는다.
   if (p.eat && (p.eat.t -= dt) <= 0) {
     const { fav } = p.eat;
@@ -1430,6 +1433,7 @@ function updatePet(p, dt) {
     if (stepAlong(p, speed * 0.6, dt)) {
       const pal = p.meet != null && w.pets.find(q => q.id === p.meet);
       p.meet = null;
+      if (p.goUse != null) { startUse(p); return; }
       const onBed = itemAt(p.x, p.y)?.type === 'dogbed';
       p.state = onBed ? 'nap' : 'idle';
       p.t = onBed ? 10 + Math.random() * 10 : 1 + Math.random() * 3;
@@ -1446,8 +1450,9 @@ function updatePet(p, dt) {
   }
   p.t -= dt;
   if (p.t > 0) return;
-  p.state = 'idle'; // 낮잠을 자고 있었다면 일어난다
-  // 걸어가는 대신 가끔은 제자리에서 딴짓을 하고, 가끔은 다른 친구 곁으로 간다.
+  p.state = 'idle'; // 낮잠을 자거나 가구를 쓰고 있었다면 일어난다
+  // 걸어가는 대신 가끔은 배운 재주를 보여 주고, 친구 가구를 쓰러 가고, 제자리에서 딴짓을 하고, 다른 친구 곁으로 간다.
+  if (showOff(p) || (Math.random() < 0.3 && goUse(p))) return;
   if (Math.random() < 0.35) {
     const [kind, min, max] = PET_ACTS[rand(PET_ACTS.length)], len = min + Math.random() * (max - min);
     p.act = { kind, t: len, len };
@@ -1485,17 +1490,17 @@ function meet(p, pal) {
   G.world.floats.push({ kind: 'heart', x: (p.x + pal.x) / 2, y: p.y - 0.5, t: 0 });
 }
 
-function addLove(pet, n) {
+export function addLove(pet, n) {
   const before = bondOf(pet.love);
   pet.love += n;
   if (!G.visit && bondOf(pet.love) > before) emit('bond', { pet, stage: bondOf(pet.love) });
 }
 
 // 기뻐한다: 웃는 얼굴로 그동안 제자리에 있는다. 걷던 길은 멈추고, 서빙 중이면 하던 서빙을 마저 한다.
-function rejoice(p, secs) {
+export function rejoice(p, secs) {
   p.joy = secs;
   p.act = null;
-  if (p.state === 'walk') { p.state = 'idle'; p.path = []; p.meet = null; }
+  if (p.state === 'walk') { p.state = 'idle'; p.path = []; p.meet = null; p.goUse = null; }
   if (p.state === 'idle') p.t = Math.max(p.t, secs);
 }
 
@@ -1514,9 +1519,10 @@ export function petPet(id) {
   // 신나 있는 동안 또 쓰다듬어도 친밀도는 오르지 않는다(연달아 눌러서 채우지 못하게).
   if (p.boost <= 0) addLove(pet, 1);
   p.boost = PET_BOOST_TIME * (bondOf(pet.love) >= 3 ? 2 : 1);
-  if (p.state === 'nap') { p.state = 'idle'; p.t = 1; }
+  const at = petSpot(p);
+  if (p.state === 'nap' || p.state === 'use') { p.state = 'idle'; p.t = 1; }
   rejoice(p, 1.5);
-  G.world.floats.push({ kind: 'heart', x: p.x, y: p.y - 0.4, t: 0 });
+  G.world.floats.push({ kind: 'heart', x: at.x, y: at.y - 0.4 - at.up / 16, t: 0 });
   bump('pet', 1);
   emit('pet', pet);
 }
@@ -1540,7 +1546,7 @@ export function feed(petId, treatId) {
   p.boost = PET_BOOST_TIME * (bondOf(pet.love) >= 3 ? 2 : 1);
   p.eat = { icon: treat.icon, t: TREAT_TIME, fav };
   p.act = null;
-  if (p.state === 'nap') { p.state = 'idle'; p.t = 1; }
+  if (p.state === 'nap' || p.state === 'use') { p.state = 'idle'; p.t = 1; }
   bump('treat', 1);
   return true;
 }
@@ -1683,6 +1689,7 @@ function autoAssignPcWaiting() {
 // tab·cat·show: 목록에서 보고 있는 것(ui-edit.js), open: 목록을 펴 두었는지, place: 놓으려고 고른 가구, floor: 칠하려고 고른 바닥,
 // sel: 고른 가구 id, drag: 끌고 있는 가구 { id, x, y, ok }, pending: 구매 확정을 기다리는 것(아래 '구매 확정' 참고), undo: 되돌리는 함수들
 export function enterEdit() {
+  endPlay();
   G.edit = { tab: 'furn', cat: 'here', show: 'all', open: true, place: null, floor: null, sel: null, drag: null, pending: null, undo: [], dirty: false };
   if (SHOP_TYPES[G.state.type].pc) autoAssignPcWaiting();
   if (G.state.tut === 3) G.state.tut = 4;
@@ -1703,7 +1710,7 @@ function sendOff() {
 function settlePets() {
   for (const p of G.world.pets) {
     const pos = nearestFree(Math.round(p.x), Math.round(p.y));
-    Object.assign(p, { x: pos.x, y: pos.y, path: [], state: 'idle', t: 1, target: null, fill: null });
+    Object.assign(p, { x: pos.x, y: pos.y, path: [], state: 'idle', t: 1, target: null, fill: null, goUse: null });
   }
 }
 
@@ -1766,6 +1773,7 @@ export function exitEdit() {
 export function switchShop(type) {
   const s = G.state;
   if (G.visit || G.edit || !has(SHOP_TYPES, type) || !s.others.some(o => o.type === type)) return false;
+  endPlay();
   sendOff();
   rotate(s, type);
   customCache = null;
@@ -2247,5 +2255,6 @@ export function tick(dt) {
   }
   updateCustomers(dt);
   w.meetCd -= dt;
+  w.showCd -= dt;
   for (const p of w.pets) updatePet(p, dt);
 }
