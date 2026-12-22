@@ -6,7 +6,7 @@
 
 ## [1.8.1](https://github.com/JuhyubLee/schnauzer-cafe/releases/tag/app-1.8.1-build27) · 경험치와 코인 표시
 
-**사전 릴리스** · iOS 빌드 27 · 2026-12-21 심사 제출
+**2026-12-22 출시** · iOS 빌드 27
 
 1.8.0의 App Store 출시본은 빌드 24예요. 이후 TestFlight 빌드 25와 26에서 먼저 선보인 개선 사항을 1.8.1에 담았어요.
 
