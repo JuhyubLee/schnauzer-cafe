@@ -43,7 +43,7 @@ export function createDailyUI({ icon, toast, openSheet, renderer, refresh }) {
       <p class="muted">월요일에 새로 시작해요. 목표 하나를 끝내면 도장 1개를 받아요.</p>
       <hr>
       <h3 class="sheet-section-title">도장 가게 <small class="muted">· 가진 도장 ${stamp(s.stamps)}</small></h3>
-      <p class="muted">도장으로만 받을 수 있는 것들이에요. 한 번 누르고, 한 번 더 눌러 받기 확정해야 받아요. 옷은 옷장에, 가구는 꾸미기의 장식 칸에 들어가요.</p>
+      <p class="muted">도장으로만 받을 수 있는 것들이에요. 한 번 누르고, 한 번 더 눌러 받기 확정해야 받아요. 옷은 옷장에, 가구는 꾸미기의 보관함에 들어가요.</p>
       <div class="hscroll">${shop}</div>`, {
       keepScroll: again,
       actions: {
@@ -58,7 +58,7 @@ export function createDailyUI({ icon, toast, openSheet, renderer, refresh }) {
           picking = null;
           if (buyWithStamps(id)) {
             sfx('level');
-            toast(FURN[id] ? '받았어요! 꾸미기의 장식 칸에서 꺼내 놓아 보세요' : '받았어요! 친구 옷장에서 입혀 보세요');
+            toast(FURN[id] ? '받았어요! 꾸미기의 보관함에서 꺼내 놓아 보세요' : '받았어요! 친구 옷장에서 입혀 보세요');
             save();
             refresh();
           }

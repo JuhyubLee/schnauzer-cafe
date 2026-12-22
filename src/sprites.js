@@ -1,5 +1,7 @@
 // 픽셀 스프라이트. 글자 하나가 픽셀 하나이고, PAL이 글자를 색으로 바꾼다.
 // 새 그림을 추가할 때는 def()로 등록하면 된다. outline 기본값은 true(바깥선 자동 추가).
+// 1.9.0에서 더한 가구와 벽 장식은 sprites-furn.js에 있다.
+import { FURN_ART } from './sprites-furn.js';
 
 export const PAL = {
   k: '#3b2b2b', K: '#1e1616',
@@ -210,6 +212,7 @@ const PLANT_ROWS = [
 ];
 def('plant', PLANT_ROWS);
 def('blossom', PLANT_ROWS, { pal: { n: PAL.p, N: '#fbd0dc' } }); // 봄 한정: 벚꽃 화분
+def('maple', PLANT_ROWS, { pal: { n: '#e8632c', N: '#f5a13a' } }); // 가을 한정: 단풍 화분
 
 def('flower', [
   '................',
@@ -817,7 +820,7 @@ def('door_open', [
 // 창문. 유리(가운데 24×15, '.')는 비워 두고 render.js가 그 뒤에 시각과 계절에 맞는 바깥 풍경을 그린다.
 const winRow = (left, right) => `kb${left}bb${right}bk`;
 const WIN_BAR = `k${'b'.repeat(26)}k`;
-def('window', [
+const WINDOW_ROWS = [
   'k'.repeat(28),
   WIN_BAR,
   winRow('ooooooooooo', 'ooooooooooo'),
@@ -838,7 +841,10 @@ def('window', [
   WIN_BAR,
   `k${'c'.repeat(24)}CCk`,
   'k'.repeat(28),
-], { outline: false });
+];
+def('window', WINDOW_ROWS, { outline: false });
+def('window_blue', WINDOW_ROWS, { outline: false, pal: { o: PAL.u, O: PAL.U } });
+def('window_pink', WINDOW_ROWS, { outline: false, pal: { o: '#fbd0dc', O: PAL.P, c: PAL.w, C: PAL.l } });
 
 // 작은 액자. 안쪽(14×12)에는 첫 번째 친구 얼굴을 그려 넣는다(render.js).
 const FRAME_INNER = 'kycccccccccccccCyk';
@@ -2514,6 +2520,13 @@ export function validIcon(rows) {
 }
 
 // ───── 래스터화 ─────
+
+for (const [name, rows, opts] of FURN_ART) def(name, rows, opts);
+// PC방 레벨 12 기념: 헤드셋을 쓴 황금 슈나우저 동상
+const HEADSET = [[1, 8, 'KKKKK'], [2, 7, 'K'], [2, 13, 'K'], [3, 6, 'K'], [3, 14, 'K'], [4, 6, 'rr'], [5, 6, 'rr'], [4, 13, 'rr'], [5, 13, 'rr'], [6, 14, 'K']];
+const GOLD_PC = { ...GOLD, K: '#5f626e', r: PAL.r };
+def('statue_pc', patch(STATUE(['.gggggwwwwwwwww.', '.ggggggwwwpwww..', '.gggggggwwwww...']), HEADSET), { pal: GOLD_PC });
+def('statue_pc_b', patch(STATUE(['.ggqggwwwwwwwww.', '.gqqqggwwwpwww..', '.ggqggggwwwww...']), HEADSET), { pal: GOLD_PC });
 
 export const SPRITE_NAMES = Object.keys(RAW);
 

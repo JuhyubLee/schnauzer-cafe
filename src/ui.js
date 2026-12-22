@@ -1,20 +1,20 @@
 // 캔버스 밖의 화면: 위쪽 정보, 아래 버튼, 꾸미기 패널, 올라오는 창.
-// 친구(옷장), 나만의 메뉴, 주문 화면은 ui-pet.js, ui-menu.js, ui-daily.js에 있다.
+// 꾸미기는 ui-edit.js, 친구(옷장), 나만의 메뉴, 주문 화면은 ui-pet.js, ui-menu.js, ui-daily.js에 있다.
 import {
   G, on, level, hint, charm, seatCount, stoves, cookState, itemById, recipeOf, allRecipes, josa, shopOfType,
-  startCook, collect, costOf, enterEdit, exitEdit, storeItem, upgradeCost, expandCfg,
-  askWall, askExpand, askUpgrade, askSell, furnSellPrice, pendingInfo, confirmPending, save, reset, startGame, exportSave, importSave,
+  startCook, collect, costOf, save, reset, startGame, exportSave, importSave,
   furnOf, levelIn, shopNo, rounds, regulars, guestStage, layoutIssue, setShow, displayed, priceOf, shelved, pcOrder as orderPcStock,
 } from './game.js';
 import {
-  FURN, FURN_GROUPS, FLOORS, WALLS, SEASONS, EXPAND_DIRS, PETS, BONDS, MAX_CUSTOM, APP_VERSION, PRIVACY_URL,
-  SONG_CHOICES, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, stoveLimit, fmtTime, onSale, shopOf, levelXp, levelOf, shopWords, keepOf, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
+  PETS, BONDS, MAX_CUSTOM, APP_VERSION, PRIVACY_URL,
+  SONG_CHOICES, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, fmtTime, levelXp, levelOf, shopWords, keepOf, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
   STAY_ROUNDS, PC_USE_TIME, PC_REQUEST_DELAY, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE,
 } from './data.js';
 import { $, esc, setText, setHTML, setSrc, copyText } from './dom.js';
 import { share } from './device.js';
 import { sfx, voice } from './sfx.js';
 import { syncMusic } from './music.js';
+import { createEditUI } from './ui-edit.js';
 import { createPetUI } from './ui-pet.js';
 import { createMenuUI } from './ui-menu.js';
 import { createVisitUI } from './ui-visit.js';
@@ -110,7 +110,8 @@ export function initUI({ atlas, renderer }) {
   const petUI = createPetUI(kit);
   const menuUI = createMenuUI(kit);
   const visitUI = createVisitUI(kit);
-  const photoUI = createPhotoUI({ ...kit, onChange: () => renderEdit() });
+  const photoUI = createPhotoUI({ ...kit, onChange: () => editUI.render() });
+  const editUI = createEditUI({ ...kit, openPhoto: () => photoUI.open() });
   const dailyUI = createDailyUI(kit);
   const alleyUI = createAlleyUI({ ...kit, openVisit: () => visitUI.openNeighbors() });
 
@@ -543,7 +544,7 @@ export function initUI({ atlas, renderer }) {
   // 안드로이드 뒤로 가기 버튼: 열린 것부터 하나씩 닫는다. 닫을 게 없으면 false.
   function back() {
     if (sheetOpen()) { closeSheet(); return true; }
-    if (G.edit) { closeEdit(); return true; }
+    if (G.edit) { editUI.close(); return true; }
     if (G.visit) { $('visitLeave').click(); return true; }
     return false;
   }
@@ -568,163 +569,6 @@ export function initUI({ atlas, renderer }) {
         <button type="button" class="btn primary big" data-act="ok">좋아요</button>
       </div>`, { hold: true, actions: { ok: closeSheet } });
   }
-
-  // ── 꾸미기 ──
-  function openEdit() {
-    enterEdit();
-    $('bar').hidden = true;
-    $('editPanel').hidden = false;
-    renderEdit();
-  }
-  function closeEdit() {
-    exitEdit();
-    $('editPanel').hidden = true;
-    $('bar').hidden = false;
-  }
-
-  function editCards() {
-    const s = G.state, e = G.edit, lv = level();
-    // 가구·바닥·벽지는 그것이 딸린 가게의 레벨로 열린다. 다른 가게 것이면 몇 호점 것인지 같이 적는다.
-    const lockedAt = x => x.lv > levelIn(shopOf(x));
-    const lvLabel = x => (shopOf(x) === s.type ? `Lv ${x.lv}` : `${shopNo(shopOf(x))}호점 Lv ${x.lv}`);
-    if (e.tab === 'furn') {
-      // 계산대처럼 처음부터 놓여 있는 것은 팔지 않는다. 만드는 일이 없는 가게(PC방)에는 만드는 기구를 놓지 않는다.
-      const list = Object.entries(FURN).filter(([id, f]) => f.group === e.group && !f.fixed && (id !== 'stove' || SHOP_TYPES[s.type].maker));
-      if (e.group === 'season') list.sort((a, b) => onSale(b[1]) - onSale(a[1])); // 지금 파는 것을 앞에
-      return list.map(([id]) => {
-        const f = furnOf(id);
-        const locked = lockedAt(f), have = s.inv[id] || 0;
-        const full = id === 'stove' && stoves().length >= stoveLimit(lv);
-        const off = !have && !onSale(f); // 계절이 아니면 새로 살 수 없다. 보관해 둔 것은 놓을 수 있다.
-        const stampOnly = !have && f.stamps; // 도장 가게에서 받아야 놓을 수 있다
-        const sub = off ? `${SEASONS[f.season].name} 한정` : locked ? lvLabel(f) : have ? `보관 ${have}개`
-          : stampOnly ? `도장 ${f.stamps}개` : full ? '지금은 최대' : coin(f.price);
-        return `<button type="button" class="card ${e.place === id ? 'on' : ''}" data-act="furn" data-id="${id}" ${locked || full || off || stampOnly ? 'disabled' : ''}>
-          <img class="px" src="${icon(f.sprite)}" alt=""><b>${f.name}</b><small>${sub}</small></button>`;
-      }).join('');
-    }
-    if (e.tab === 'floor') {
-      return Object.entries(FLOORS).map(([id, f]) => {
-        const locked = lockedAt(f);
-        const sub = locked ? lvLabel(f) : f.price ? `칸당 ${coin(f.price)}` : '무료';
-        return `<button type="button" class="card ${e.floor === id ? 'on' : ''}" data-act="floor" data-id="${id}" ${locked ? 'disabled' : ''}>
-          <img class="px" src="${renderer.floorURL(id)}" alt=""><b>${f.name}</b><small>${sub}</small></button>`;
-      }).join('');
-    }
-    if (e.tab === 'wall') {
-      const photoCard = `<button type="button" class="card" data-act="photo">
-          <img class="px" src="${s.photo || icon('painting')}" alt=""><b>액자 사진</b><small>${s.photo ? '바꾸기' : '사진 걸기'}</small></button>`;
-      return photoCard + Object.entries(WALLS).map(([id, w]) => {
-        const locked = lockedAt(w) && !s.walls.includes(id);
-        const trying = e.pending?.kind === 'wall' && e.pending.id === id; // 사기 전에 벽에 미리 대 보는 중
-        const sub = s.wall === id ? '사용 중' : s.walls.includes(id) ? '바꾸기' : locked ? lvLabel(w) : coin(w.price);
-        return `<button type="button" class="card ${trying || (s.wall === id && e.pending?.kind !== 'wall') ? 'on' : ''}" data-act="wall" data-id="${id}" ${locked ? 'disabled' : ''}>
-          <img class="px" src="${renderer.wallURL(id)}" alt=""><b>${w.name}</b><small>${sub}</small></button>`;
-      }).join('');
-    }
-    // 넓힐 쪽을 고른다. 위·아래는 줄 수, 왼쪽·오른쪽은 칸 수가 늘어난다.
-    const arrows = { up: 'arrow_up', down: 'arrow_down', left: 'arrow_right~', right: 'arrow_right' };
-    return Object.entries(EXPAND_DIRS).map(([dir, name]) => {
-      const cfg = expandCfg(dir);
-      const sub = !cfg ? '다 넓혔어요' : lv < cfg.lv ? `Lv ${cfg.lv}` : coin(cfg.price);
-      const picked = e.pending?.kind === 'expand' && e.pending.dir === dir;
-      return `<button type="button" class="card ${picked ? 'on' : ''}" data-act="expand" data-id="${dir}" ${!cfg || lv < cfg.lv ? 'disabled' : ''}>
-        <img class="px" src="${icon(arrows[dir])}" alt=""><b>${name}</b><small>${sub}</small></button>`;
-    }).join('');
-  }
-
-  function editInfo() {
-    const e = G.edit;
-    const stop = '<button type="button" class="btn" data-act="stop">그만</button>';
-    // 돈이 드는 일과 파는 일은 여기서 확정을 눌러야 이루어진다.
-    const pending = pendingInfo();
-    if (pending) {
-      const sell = pending.gain != null;
-      return `<span class="grow"><b>${pending.name}</b> · ${sell ? '+' : ''}${coin(sell ? pending.gain : pending.cost)}</span>
-        <button type="button" class="btn primary" data-act="buy">${sell ? '판매 확정' : '구매 확정'}</button>
-        <button type="button" class="btn" data-act="cancel">취소</button>`;
-    }
-    // 팔 수 있는 가구(코인으로 산 것)에는 팔기 단추가 붙는다.
-    const sellBtn = type => (furnSellPrice(type) ? `<button type="button" class="btn" data-act="sell">팔기 ${coin(furnSellPrice(type))}</button>` : '');
-    if (e.sel != null) {
-      const it = itemById(e.sel), f = furnOf(it.type);
-      const cost = it.type === 'stove' ? upgradeCost(it) : null;
-      const buttons = it.type === 'stove'
-        ? (cost != null ? `<button type="button" class="btn" data-act="upgrade">강화 ${coin(cost)}</button>` : '')
-        : FURN[it.type].fixed ? '' : `<button type="button" class="btn" data-act="store">보관</button>${sellBtn(it.type)}`;
-      const title = it.type === 'stove' ? `${f.name} ${it.lv}단계` : f.name;
-      return `<span class="grow"><b>${title}</b> · 옮길 칸을 누르세요</span>${buttons}`;
-    }
-    if (e.place) {
-      // 보관해 둔 것이 있으면 놓지 않고 바로 팔 수도 있다.
-      const kept = G.state.inv[e.place] > 0 ? sellBtn(e.place) : '';
-      return `<span class="grow"><b>${furnOf(e.place).name}</b> · 놓을 칸을 누르세요</span>${kept}${stop}`;
-    }
-    if (e.floor) return `<span class="grow"><b>${FLOORS[e.floor].name}</b> · 칠할 칸을 누르거나 문질러요</span>${stop}`;
-    if (e.tab === 'expand') return `<span class="grow">넓힐 쪽을 골라 주세요</span><span>가로 ${G.state.cols}칸 · 세로 ${G.state.rows}줄</span>`;
-    // 머무는 가게(카페)에서는 분위기가 손님이 시키는 횟수를 정하므로 같이 보여 준다.
-    const { stay, self, pc } = SHOP_TYPES[G.state.type];
-    const extra = stay ? ` · 주문 ${rounds()}번` : self ? ` · ${rounds()}곳에 들름` : pc ? ` · 요청 재고 ${G.state.pcStock.snack + G.state.pcStock.drink}개` : '';
-    const tip = pc ? '자리와 서비스 가구를 놓아 손님 길을 열어 주세요' : self ? '파란 칸은 손님이 줄 서는 곳' : '가구를 누르면 옮기거나 보관하거나 팔 수 있어요';
-    const issue = layoutIssue();
-    return `<span class="grow">${tip}${issue ? `<br><span class="warn">주의: ${esc(issue)}</span>` : ''}</span><span>분위기 ${charm()} · 자리 ${seatCount()}개${extra}</span>`;
-  }
-
-  function renderEdit() {
-    const e = G.edit;
-    if (!e) return;
-    for (const tab of document.querySelectorAll('.tabs button')) tab.setAttribute('aria-selected', tab.dataset.tab === e.tab);
-    const groups = $('editGroups');
-    groups.hidden = e.tab !== 'furn';
-    setHTML(groups, Object.entries(FURN_GROUPS).map(([id, name]) =>
-      `<button type="button" class="chip ${e.group === id ? 'on' : ''}" data-group="${id}">${name}</button>`).join(''));
-    const list = $('editList'), left = list.scrollLeft;
-    setHTML(list, editCards());
-    list.scrollLeft = left;
-    setHTML($('editInfo'), editInfo());
-  }
-
-  document.querySelector('.tabs').addEventListener('click', ev => {
-    const tab = ev.target.closest('[data-tab]');
-    if (!tab) return;
-    Object.assign(G.edit, { tab: tab.dataset.tab, place: null, floor: null, sel: null, pending: null });
-    $('editList').scrollLeft = 0;
-    sfx('tap');
-    renderEdit();
-  });
-  $('editGroups').addEventListener('click', ev => {
-    const chip = ev.target.closest('[data-group]');
-    if (!chip) return;
-    Object.assign(G.edit, { group: chip.dataset.group, place: null, pending: null });
-    $('editList').scrollLeft = 0;
-    sfx('tap');
-    renderEdit();
-  });
-  $('editList').addEventListener('click', ev => {
-    const el = ev.target.closest('[data-act]');
-    if (!el || el.disabled) return;
-    const e = G.edit, id = el.dataset.id;
-    if (el.dataset.act === 'furn') Object.assign(e, { place: e.place === id ? null : id, sel: null, pending: null });
-    else if (el.dataset.act === 'floor') Object.assign(e, { floor: e.floor === id ? null : id, sel: null, pending: null });
-    else if (el.dataset.act === 'wall') askWall(id);
-    else if (el.dataset.act === 'expand') askExpand(id);
-    else if (el.dataset.act === 'photo') { e.pending = null; photoUI.open(); }
-    sfx('tap');
-    renderEdit();
-  });
-  $('editInfo').addEventListener('click', ev => {
-    const el = ev.target.closest('[data-act]');
-    if (!el) return;
-    const e = G.edit;
-    if (el.dataset.act === 'stop') Object.assign(e, { place: null, floor: null, pending: null });
-    else if (el.dataset.act === 'store') storeItem(e.sel);
-    else if (el.dataset.act === 'sell') askSell(e.sel != null ? { id: e.sel } : { type: e.place });
-    else if (el.dataset.act === 'upgrade') askUpgrade(e.sel);
-    else if (el.dataset.act === 'buy') confirmPending();
-    else if (el.dataset.act === 'cancel') e.pending = null;
-    renderEdit();
-  });
-  $('editDone').addEventListener('click', () => { sfx('tap'); closeEdit(); });
 
   // ── 위쪽 정보 ──
   function refresh() {
@@ -758,7 +602,7 @@ export function initUI({ atlas, renderer }) {
     const btn = ev.target.closest('[data-nav]');
     if (!btn) return;
     sfx('tap');
-    ({ cook: openCook, edit: openEdit, pet: () => petUI.openPets(), visit: visitUI.openNeighbors, daily: () => dailyUI.openDaily() })[btn.dataset.nav]();
+    ({ cook: openCook, edit: editUI.open, pet: () => petUI.openPets(), visit: visitUI.openNeighbors, daily: () => dailyUI.openDaily() })[btn.dataset.nav]();
   });
   $('shopBtn').addEventListener('click', () => { sfx('tap'); openSettings(); });
   $('levelBtn').addEventListener('click', () => { sfx('tap'); openLevelInfo(); });
@@ -856,7 +700,7 @@ export function initUI({ atlas, renderer }) {
 
   refresh();
   return {
-    refresh, renderEdit, openCook, openDisplay, toast, back, openAlley: alleyUI.open,
+    refresh, renderEdit: editUI.render, openCook, openDisplay, toast, back, openAlley: alleyUI.open,
     handleInvite: visitUI.handleInvite, syncShop: visitUI.syncShop, openPhoto: photoUI.open,
   };
 }

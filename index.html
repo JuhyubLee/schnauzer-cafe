@@ -59,11 +59,13 @@
           <button type="button" role="tab" data-tab="wall">벽지</button>
           <button type="button" role="tab" data-tab="expand">확장</button>
         </div>
+        <button type="button" id="editUndo" class="btn" aria-label="되돌리기"><img class="px" alt=""></button>
         <button type="button" id="editDone" class="btn primary">완료</button>
       </div>
       <div id="editInfo"></div>
-      <div id="editGroups" class="chips" hidden></div>
-      <div id="editList" class="hscroll"></div>
+      <div id="editCats" role="tablist" aria-label="가구 분류"></div>
+      <div id="editShow"></div>
+      <div id="editList" class="cards"></div>
     </section>
 
     <div id="sheetWrap" hidden>

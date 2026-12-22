@@ -2,12 +2,12 @@
 // 초대장은 가게 모습만 담은 글(코드)이고, 주소 뒤에 붙여 링크로 보낸다. 서버 없이도 읽힌다.
 // 코인, 재고, 의견, 액자 사진은 담지 않는다. 받은 초대장은 남이 만든 글이므로 하나하나 검사해서 쓴다.
 // '최신 모습 공유'를 켠 가게는 모습을 서버에도 올려 두어서, 놀러 올 때마다 그때의 모습을 보여 줄 수 있다.
-import { G, level, enterVisit, leaveVisit, save, isHere, restockAll, MAX_ROWS, MAX_COLS } from './game.js';
+import { G, level, enterVisit, leaveVisit, save, isHere, itemAt, wallSlots, WALL_ROW, restockAll, MAX_ROWS, MAX_COLS } from './game.js';
 import { putShop, getShop, deleteShop, reportShop } from './cloud.js';
 import {
   CUSTOM_TIERS, MAX_CUSTOM, CUSTOM_NAME_MAX, FURN, FLOORS, WALLS, PETS, PET_SLOTS, PET_NAME_MAX,
   WEAR, START_ROWS, START_COLS, START_DOOR, VISIT_GIFT, GIFTS_PER_DAY, STOVE_SPEED, SITE_URL, FIRST_SHOP,
-  SHOP_TYPES, SHOP_RECIPES, SHOP_NAME_MAX, levelXp, WEEKLY, MAX_PINNED_FRIENDS,
+  SHOP_TYPES, SHOP_RECIPES, SHOP_NAME_MAX, levelXp, widthOf, PC_STOCK_MAX, WEEKLY, MAX_PINNED_FRIENDS,
 } from './data.js';
 import { through } from './bytes.js';
 import { validIcon } from './sprites.js';
@@ -48,8 +48,13 @@ export const myId = () => mine().sid;
 const isMine = sid => { const s = mine(); return [s, ...s.others].some(shop => shop.sid === sid); };
 
 // 내 가게의 겉모습만 추린다. 구경 중에는 부르지 않는다.
+// 1.9.0부터 더한 가구·바닥·벽지(like가 있는 것)는 앞에 닮은 예전 것을 적고 진짜는 뒤나 새 칸에 덧붙인다. 예전 앱은 닮은 것으로 보여 준다.
+//   i의 다섯째 값: 진짜 가구, W: 진짜 벽지, F: 진짜 바닥, u: 다른 가구 아래에 깔린 러그, h: 벽에 건 것 [가구, 칸]
 export function makeSnapshot() {
   const s = G.state;
+  const onWall = it => !!FURN[it.type].wall, covered = it => !!FURN[it.type].under && !!itemAt(it.x, it.y);
+  const hung = s.items.filter(onWall), below = s.items.filter(it => !onWall(it) && covered(it));
+  const newFloor = s.floor.some(f => FLOORS[f].like);
   return {
     s: myId(),
     t: s.type, // 가게 종류. 2호점이 생기기 전의 초대장에는 없다(분식으로 읽는다)
@@ -58,9 +63,16 @@ export function makeSnapshot() {
     r: s.rows,
     k: s.cols,
     d: s.door,
-    w: s.wall,
-    f: s.floor,
-    i: s.items.map(it => (it.type === 'stove' ? [it.type, it.x, it.y, it.lv] : [it.type, it.x, it.y])),
+    w: WALLS[s.wall].like || s.wall,
+    ...(WALLS[s.wall].like && { W: s.wall }),
+    f: s.floor.map(f => FLOORS[f].like || f),
+    ...(newFloor && { F: s.floor }),
+    i: s.items.filter(it => !onWall(it) && !covered(it)).map(it => {
+      const { like } = FURN[it.type];
+      return it.type === 'stove' ? [it.type, it.x, it.y, it.lv] : like ? [like, it.x, it.y, 1, it.type] : [it.type, it.x, it.y];
+    }),
+    ...(below.length && { u: below.map(it => [it.type, it.x, it.y]) }),
+    ...(hung.length && { h: hung.map(it => [it.type, it.x]) }),
     // 얼굴과 등은 1.3.0부터 붙는다. 그 전 초대장에는 없다.
     // 점장으로 다른 가게에 가 있는 친구는 이 가게 모습에 담지 않는다
     // 나중에 더한 종(PETS의 like가 있는 종)은 앞에 닮은 예전 종을 적고 진짜 종을 맨 뒤에 덧붙인다(예전 앱도 읽을 수 있게)
@@ -114,19 +126,39 @@ function sanitize(raw) {
   // 가로 칸 수(k)와 문 자리(d)가 없는 초대장은 옆으로 넓히기가 생기기 전에 만든 것이다.
   const cols = raw.k ?? START_COLS, door = raw.d ?? START_DOOR;
   if (!int(cols) || cols < START_COLS || cols > MAX_COLS || !int(door) || door < 0 || door >= cols) return null;
-  if (!has(WALLS, raw.w)) return null;
-  if (!Array.isArray(raw.f) || raw.f.length !== raw.r * cols || !raw.f.every(f => has(FLOORS, f))) return null;
+  // 새 칸(W, F, u, h)에 내가 모르는 것이 있으면(더 새 버전에서 보낸 것) 그것만 빼고 읽는다.
+  const wall = has(WALLS, raw.W) ? raw.W : raw.w;
+  if (!has(WALLS, wall)) return null;
+  const floorOk = list => Array.isArray(list) && list.length === raw.r * cols && list.every(f => has(FLOORS, f));
+  const floor = floorOk(raw.F) ? raw.F : raw.f;
+  if (!floorOk(floor)) return null;
 
   if (!Array.isArray(raw.i) || raw.i.length > raw.r * cols) return null;
-  const taken = new Set(), items = [];
+  const taken = new Set(), rugs = new Set(), items = [], below = [], hung = [];
+  // 가구 하나를 놓아 본다. 겹치거나 가게 밖이거나 문을 막으면 false.
+  const put = (list, type, x, y, lv) => {
+    const f = FURN[type], cells = f.under ? rugs : taken, w = widthOf(type);
+    if (!int(x) || !int(y) || x < 0 || x + w > cols || y < 0 || y >= raw.r) return false;
+    for (let k = 0; k < w; k++) if (cells.has(y * cols + x + k) || (f.block && x + k === door && y === 0)) return false;
+    for (let k = 0; k < w; k++) cells.add(y * cols + x + k);
+    list.push(type === 'stove' ? [type, x, y, lv] : [type, x, y]);
+    return true;
+  };
   for (const it of raw.i) {
     if (!Array.isArray(it)) return null;
-    const [type, x, y, lv = 1] = it;
-    if (!has(FURN, type) || !int(x) || !int(y) || x < 0 || x >= cols || y < 0 || y >= raw.r) return null;
-    if (type === 'stove' && !(STOVE_SPEED[lv - 1] > 0)) return null;
-    if (taken.has(y * cols + x) || (FURN[type].block && x === door && y === 0)) return null;
-    taken.add(y * cols + x);
-    items.push(type === 'stove' ? [type, x, y, lv] : [type, x, y]);
+    const [shown, x, y, lv = 1, real] = it;
+    const type = has(FURN, real) ? real : shown;
+    if (!has(FURN, type) || FURN[type].wall || (type === 'stove' && !(STOVE_SPEED[lv - 1] > 0))) return null;
+    if (!put(items, type, x, y, lv)) return null;
+  }
+  const extra = v => (Array.isArray(v) ? v.slice(0, raw.r * cols).filter(e => Array.isArray(e) && has(FURN, e[0])) : []);
+  for (const [type, x, y] of extra(raw.u)) if (FURN[type].under) put(below, type, x, y);
+  const slots = wallSlots({ door, cols });
+  for (const [type, x] of extra(raw.h)) {
+    const at = slots.findIndex(slot => slot.x === x && slot.kind === FURN[type].wall);
+    if (at < 0) continue;
+    slots.splice(at, 1);
+    hung.push([type, x]);
   }
 
   if (!Array.isArray(raw.p) || raw.p.length < 1 || raw.p.length > PET_SLOTS.length) return null;
@@ -151,7 +183,7 @@ function sanitize(raw) {
     if (!str(menu, CUSTOM_NAME_MAX) || !has(CUSTOM_TIERS, tier) || !validIcon(rows)) return null;
     custom.push([str(menu, CUSTOM_NAME_MAX), tier, px]);
   }
-  return { s: sid, t: type, n: name, l: raw.l, r: raw.r, k: cols, d: door, w: raw.w, f: [...raw.f], i: items, p: pets, c: custom };
+  return { s: sid, t: type, n: name, l: raw.l, r: raw.r, k: cols, d: door, w: wall, f: [...floor], i: items, u: below, h: hung, p: pets, c: custom };
 }
 
 // ───── 다녀온 가게 목록, 방문 선물 ─────
@@ -278,6 +310,7 @@ export function togglePinned(sid) {
 
 // 초대장의 가게 모습으로, 게임이 굴릴 수 있는 임시 가게를 만든다.
 function shopFrom(snap) {
+  const items = [...snap.i, ...snap.u, ...snap.h.map(([type, x]) => [type, x, WALL_ROW])];
   const custom = snap.c.map(([name, tier, px], i) => ({ id: `v${i + 1}`, name, tier, px: px.match(/.{16}/g) }));
   const stock = {};
   // 구경하는 동안 손님이 오가도록 그 가게 레벨에 맞는 메뉴를 넉넉히 채워 둔다.
@@ -287,8 +320,8 @@ function shopFrom(snap) {
   return {
     v: 1, started: true, type: snap.t, others: [], shopName: snap.n,
     coins: 0, xp: levelXp(snap.l), rows: snap.r, cols: snap.k, door: snap.d,
-    items: snap.i.map(([type, x, y, lv], i) => ({ id: i + 1, type, x, y, ...(type === 'stove' ? { lv, cook: null } : {}) })),
-    nextId: snap.i.length + 1,
+    items: items.map(([type, x, y, lv], i) => ({ id: i + 1, type, x, y, ...(type === 'stove' ? { lv, cook: null } : {}) })),
+    nextId: items.length + 1,
     floor: [...snap.f], wall: snap.w, walls: [snap.w],
     inv: {}, stock,
     pets: snap.p.map(([species, name, hat, neck, body, face, back], i) => {
@@ -300,7 +333,8 @@ function shopFrom(snap) {
     custom, nextCustom: custom.length + 1,
     notes: [], tut: 4, sound: home.sound, music: home.music, song: home.song,
     stamps: 0, daily: null,
-    stats: { sold: 0, cooked: 0 },
+    stats: { sold: 0, cooked: 0, earned: 0, requests: 0, happy: 0 },
+    ...(SHOP_TYPES[snap.t].pc && { pcStock: { snack: PC_STOCK_MAX, drink: PC_STOCK_MAX } }),
   };
 }
 

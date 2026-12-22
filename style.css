@@ -196,11 +196,19 @@ small { font-size: 14px; }
 .warn { color: var(--red); font-weight: 700; }
 
 /* ── 꾸미기 패널 ── */
+/* 고를 때는 목록을 펴고(open), 놓을 때는 접어서 가게를 크게 보여 준다. 목록만 세로로 스크롤한다. */
 #editPanel {
+  display: flex;
+  flex-direction: column;
+  max-height: 64%;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
   background: var(--paper);
   border-top: var(--edge);
 }
+#editPanel > * { flex: none; }
+#editPanel .edit-top .btn { padding: 6px 10px 9px; }
+#editUndo img { display: block; width: 24px; height: 24px; }
+#editUndo:disabled { opacity: 0.4; }
 .edit-top { display: flex; gap: 8px; align-items: center; }
 .tabs { display: flex; flex: 1; min-width: 0; }
 .tabs button {
@@ -222,7 +230,63 @@ small { font-size: 14px; }
   word-break: keep-all;
 }
 #editInfo .grow { flex: 1; min-width: 0; }
-#editGroups { padding-bottom: 8px; }
+#editInfo .btn { padding: 6px 10px 9px; }
+#editInfo .pick { width: 40px; height: 40px; object-fit: contain; flex: none; }
+/* 분류: 그림과 짧은 이름을 한 줄에 다 보여 준다(옆으로 밀지 않는다) */
+#editCats { display: grid; grid-template-columns: repeat(8, 1fr); margin-bottom: 6px; }
+.cat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  min-height: 48px;
+  margin-right: -3px;
+  padding: 3px 0 4px;
+  background: var(--cream);
+  border: var(--edge);
+  font-size: 11px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.cat:last-child { margin-right: 0; }
+.cat img { height: 24px; max-width: 28px; object-fit: contain; }
+.cat.on { background: var(--orange); font-weight: 700; }
+#editShow { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 8px; }
+#editShow button {
+  min-height: 44px;
+  margin-right: -3px;
+  padding: 2px;
+  background: var(--paper);
+  border: var(--edge);
+  font-size: 14px;
+}
+#editShow button:last-child { margin-right: 0; }
+#editShow button.on { background: var(--orange-l); font-weight: 700; }
+#editList {
+  flex: 1 1 auto;
+  min-height: 108px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 6px; align-content: start; }
+.cards .card { position: relative; min-height: 100px; padding: 6px 1px; }
+.cards .card .badge {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  padding: 1px 4px 2px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 11px;
+  line-height: 1.2;
+}
+.cards .card .badge.new { background: var(--red); }
+.cards .card .charm { color: var(--muted); font-size: 11px; word-break: keep-all; }
+.cards h4, .cards .note { grid-column: 1 / -1; margin: 4px 0 0; font-size: 15px; }
+.cards .note { color: var(--muted); font-size: 14px; word-break: keep-all; }
 .card.try { background: var(--orange); }
 .hscroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
 .card {

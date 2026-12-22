@@ -1,12 +1,12 @@
 // 게임 상태와 규칙. 화면(DOM, canvas)은 모른다. 바뀐 일은 on()으로 알린다.
 import {
-  RECIPE, CUSTOM_TIERS, MAX_CUSTOM, CUSTOM_NAME_MAX, FURN, FURN_GROUPS, FLOORS, WALLS,
+  RECIPE, CUSTOM_TIERS, MAX_CUSTOM, CUSTOM_NAME_MAX, FURN, FLOORS, WALLS,
   PETS, PET_SLOTS, PET_NAME_MAX, WEAR, START_ROWS, START_COLS, START_DOOR, EXPANSIONS, WIDENINGS, EXPAND_DIRS,
   STOVE_SPEED, STOVE_UPGRADE_COST, PHOTO_MAX_CHARS, TREATS, TREATS_PER_DAY, SHOP_TYPES, FIRST_SHOP, SHOP_RECIPES, SHOP_NAME_MAX,
   MANAGER_RATE, STAY_REST, REGULAR_EVERY, DISPLAY_PULL, DISPLAY_BONUS, FIT_TIME, POSE_TIME,
   SHELF_CAP, PICK_TIME, EMPTY_WAIT, QUEUE_MAX, PC_USE_TIME, PC_REQUEST_DELAY, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_REQUESTS, PC_PURPOSES, PC_PURPOSE_TIME, PC_SEAT_XP, PC_REQUEST_XP, pcSeatPrice, pcSeatMatch, PC_REQUEST_STATIONS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
   GUEST_BOOK_MAX, GUEST_NAMES, GUEST_MILESTONES,
-  levelOf, stoveLimit, onSale, bondOf, dayKey, shopOf, furnIn, stayRounds, regularGift, sellPrice, basketStops, bundleBonus, keepOf,
+  levelOf, stoveLimit, onSale, bondOf, dayKey, shopOf, furnIn, stayRounds, regularGift, sellPrice, basketStops, bundleBonus, keepOf, widthOf,
 } from './data.js';
 import { CUSTOMER_LOOKS, validIcon, mainColor } from './sprites.js';
 import { mirror } from './device.js';
@@ -304,7 +304,8 @@ function usableShop(s) {
     && Array.isArray(s.custom) && s.custom.length <= MAX_CUSTOM && s.custom.every(c => obj(c)
       && /^c\d+$/.test(c.id) && typeof c.name === 'string' && has(CUSTOM_TIERS, c.tier) && validIcon(c.px))
     && Array.isArray(s.items) && s.items.every(i => obj(i) && has(FURN, i.type)
-      && int(i.x) && int(i.y) && i.x >= 0 && i.x < s.cols && i.y >= 0 && i.y < s.rows
+      && int(i.x) && int(i.y) && i.x >= 0 && i.x + widthOf(i.type) <= s.cols
+      && (FURN[i.type].wall ? i.y === WALL_ROW : i.y >= 0 && i.y < s.rows)
       && (i.type !== 'stove' || (STOVE_SPEED[i.lv - 1] > 0 && (!i.cook || recipe(i.cook.r))))
       && (i.show === undefined || (FURN[i.type].show === true && recipe(i.show)))
       && (i.hold === undefined || (!!FURN[i.type].goods && obj(i.hold)
@@ -382,7 +383,21 @@ export const levelIn = type => { const shop = shopOfType(type); return shop ? le
 export const bestLevel = (s = G.state) => Math.max(...myShops(s).map(shop => levelOf(shop.xp)));
 // 지금 가게에서 본 가구 정보(요리 기구는 가게마다 이름과 그림이 다르다)
 export const furnOf = id => furnIn(G.state.type, id);
-export const itemAt = (x, y) => G.state.items.find(i => i.x === x && i.y === y);
+// 가구가 그 칸을 차지하는지(두 칸짜리는 오른쪽 칸까지)
+const covers = (i, x, y) => i.y === y && x >= i.x && x < i.x + widthOf(i.type);
+// 그 칸에 놓인 가구. 러그(under)는 다른 가구 아래에 깔릴 수 있어서 따로 찾는다(rugAt).
+const topAt = (items, x, y) => items.find(i => !FURN[i.type].under && covers(i, x, y));
+export const itemAt = (x, y) => topAt(G.state.items, x, y);
+export const rugAt = (x, y) => G.state.items.find(i => FURN[i.type].under && covers(i, x, y));
+
+// 벽에 거는 것(FURN의 wall)은 y가 WALL_ROW이고 x는 그 아래 칸 번호다. 걸 수 있는 자리는 가게마다 정해져 있다:
+// 창문 자리(window), 작은 액자 자리와 창문 왼쪽·문 오른쪽의 빈 벽(hang). 큰 액자와 문 자리에는 걸지 않는다.
+export const WALL_ROW = -1;
+export function wallSlots(s = G.state) {
+  const shift = s.door - START_DOOR, out = [{ x: shift, kind: 'window' }, { x: shift + 2, kind: 'hang' }];
+  for (let x = 0; x < s.cols; x++) if (x < shift || x > s.door) out.push({ x, kind: 'hang' });
+  return out;
+}
 export const itemById = id => G.state.items.find(i => i.id === id);
 export const petById = id => G.state.pets.find(p => p.id === id);
 const charmOf = shop => shop.items.reduce((sum, i) => sum + (FURN[i.type].charm || 0), 0);
@@ -503,7 +518,7 @@ export function unlocksAt(lv) {
 
 function blockGrid() {
   const C = cols(), grid = new Uint8Array(C * G.state.rows);
-  for (const i of G.state.items) if (FURN[i.type].block) grid[i.y * C + i.x] = 1;
+  for (const i of G.state.items) if (FURN[i.type].block) for (let k = 0; k < widthOf(i.type); k++) grid[i.y * C + i.x + k] = 1;
   return grid;
 }
 
@@ -551,7 +566,7 @@ function nearestFree(x, y) {
 // { id, x, y: 손님이 있는 칸, tx, ty: 테이블이나 옷걸이가 있는 칸, stand: 서 있는 자리인지 }
 const STAND_DIRS = [[0, 1], [-1, 0], [1, 0], [0, -1]]; // 앞(아래), 옆, 뒤 순서로 빈 칸을 찾는다
 function seatsOf(s) {
-  const at = (x, y) => s.items.find(i => i.x === x && i.y === y);
+  const at = (x, y) => topAt(s.items, x, y);
   const out = [], cfg = SHOP_TYPES[s.type];
   if (cfg.pc) {
     const taken = new Set();
@@ -618,7 +633,7 @@ const isSelf = (shop = G.state) => !!SHOP_TYPES[shop.type].self;
 function queueCells(s) {
   const till = s.items.find(i => FURN[i.type].till);
   if (!till) return [];
-  const blocked = (x, y) => x < 0 || y < 0 || x >= s.cols || y >= s.rows || s.items.some(i => i.x === x && i.y === y && FURN[i.type].block);
+  const blocked = (x, y) => x < 0 || y < 0 || x >= s.cols || y >= s.rows || !!FURN[topAt(s.items, x, y)?.type]?.block;
   for (const [dx, dy] of STAND_DIRS) {
     const cells = [];
     for (let k = 1; k <= QUEUE_MAX && !blocked(till.x + dx * k, till.y + dy * k); k++) cells.push({ x: till.x + dx * k, y: till.y + dy * k });
@@ -876,7 +891,7 @@ function trySpawn() {
   const w = G.world, door = G.state.door, self = isSelf(), pc = SHOP_TYPES[G.state.type].pc;
   if (self && !queueCells(G.state).length) return; // 계산할 곳이 없으면 손님이 오지 않는다
   if (pc) {
-    if (!G.edit && w.customers.some(c => c.pc && c.state === 'pc_wait')) return;
+    if (!G.edit && !G.visit && w.customers.some(c => c.pc && c.state === 'pc_wait')) return;
     const taken = new Set(w.customers.filter(c => c.seat && c.state !== 'out' && c.state !== 'gone').map(c => c.seat.id));
     const free = seats().filter(seat => !taken.has(seat.id));
     if (!free.length) return;
@@ -893,8 +908,8 @@ function trySpawn() {
       attachReturning(c, returning);
     }
     w.customers.push(c);
-    // 꾸미는 동안에는 손님을 기다리게 할 수 없으므로 빈 자리로 자동 안내한다.
-    if (G.edit && !assignPcCustomer(c, free[rand(free.length)])) {
+    // 꾸미거나 구경하는 동안에는 앉혀 줄 사람이 없으므로 빈 자리로 자동 안내한다.
+    if ((G.edit || G.visit) && !assignPcCustomer(c, free[rand(free.length)])) {
       w.customers.pop();
       return;
     }
@@ -1223,6 +1238,8 @@ function updatePcCustomer(c, dt) {
       c.state = 'pc_use';
       c.t = c.useT || PC_USE_TIME;
       c.requestT = PC_REQUEST_DELAY;
+      if (c.seat.tx !== c.seat.x) c.dir = c.seat.tx > c.seat.x ? 1 : -1;
+      c.up = c.seat.ty < c.seat.y;
     }
   } else if (c.state === 'pc_use') {
     c.t -= dt;
@@ -1654,7 +1671,6 @@ export function deleteCustom(id) {
 
 // ───── 꾸미기 ─────
 
-// group: 가구 목록에서 보고 있는 분류, pending: 구매 확정을 기다리는 것(아래 '구매 확정' 참고)
 function autoAssignPcWaiting() {
   const occupied = new Set(G.world.customers.filter(c => c.seat && c.state !== 'out' && c.state !== 'gone').map(c => c.seat.id));
   for (const c of G.world.customers.filter(c => c.state === 'pc_wait')) {
@@ -1664,8 +1680,10 @@ function autoAssignPcWaiting() {
   }
 }
 
+// tab·cat·show: 목록에서 보고 있는 것(ui-edit.js), open: 목록을 펴 두었는지, place: 놓으려고 고른 가구, floor: 칠하려고 고른 바닥,
+// sel: 고른 가구 id, drag: 끌고 있는 가구 { id, x, y, ok }, pending: 구매 확정을 기다리는 것(아래 '구매 확정' 참고), undo: 되돌리는 함수들
 export function enterEdit() {
-  G.edit = { tab: 'furn', group: Object.keys(FURN_GROUPS)[0], place: null, floor: null, sel: null, pending: null, dirty: false };
+  G.edit = { tab: 'furn', cat: 'here', show: 'all', open: true, place: null, floor: null, sel: null, drag: null, pending: null, undo: [], dirty: false };
   if (SHOP_TYPES[G.state.type].pc) autoAssignPcWaiting();
   if (G.state.tut === 3) G.state.tut = 4;
 }
@@ -1791,25 +1809,76 @@ const itemInUse = id => G.world.customers.some(c => c.seat?.id === id || c.room 
     || FURN[itemById(id)?.type]?.pcService === pcRequestStation(c))))
   || G.world.pets.some(p => p.fill === id);
 
-function placeError(type, x, y) {
-  if (!FURN[type]) return '모르는 가구예요';
-  if (!inBounds(x, y)) return '가게 밖에는 놓을 수 없어요';
-  if (itemAt(x, y)) return '이미 가구가 있는 칸이에요';
-  if (FURN[type].block && x === G.state.door && y === 0) return '문 앞은 비워 둬야 해요';
+// 그 자리에 놓을 수 없는 까닭. self: 옮기는 중인 가구(제 자리와 겹치는 것은 괜찮다)
+// 벽의 자리에 이미 걸린 것이 있으면 막지 않는다. 새로 걸면 걸려 있던 것은 보관함으로 들어간다(swapWall).
+function placeError(type, x, y, self = null) {
+  const f = FURN[type];
+  if (!f) return '모르는 가구예요';
+  if (f.wall) {
+    if (y === WALL_ROW && wallSlots().some(slot => slot.x === x && slot.kind === f.wall)) return null;
+    return f.wall === 'window' ? '창문 자리를 눌러 주세요' : '벽의 빈 자리를 눌러 주세요';
+  }
+  const find = f.under ? rugAt : itemAt;
+  for (let k = 0; k < widthOf(type); k++) {
+    if (!inBounds(x + k, y)) return widthOf(type) > 1 && inBounds(x, y) ? '두 칸이 필요해요. 왼쪽 칸을 눌러 주세요' : '가게 밖에는 놓을 수 없어요';
+    const there = find(x + k, y);
+    if (there && there !== self) return '이미 가구가 있는 칸이에요';
+    if (f.block && x + k === G.state.door && y === 0) return '문 앞은 비워 둬야 해요';
+  }
   return null;
+}
+export const canMove = (id, x, y) => { const it = itemById(id); return !!it && !itemInUse(id) && !placeError(it.type, x, y, it); };
+
+// ── 되돌리기 ──
+// 꾸미기를 여는 동안 한 일을 거꾸로 하는 함수를 G.edit.undo에 쌓아 둔다. 마지막 것부터 하나씩 부른다.
+const UNDO_MAX = 40;
+function remember(undo) {
+  const list = G.edit.undo;
+  list.push(undo);
+  if (list.length > UNDO_MAX) list.shift();
+}
+const giveInv = (type, n) => { const { inv } = G.state; inv[type] = (inv[type] || 0) + n; if (inv[type] <= 0) delete inv[type]; };
+export function undoEdit() {
+  const e = G.edit, undo = e?.undo.at(-1);
+  if (!undo || undo() === false) return false;
+  e.undo.pop();
+  Object.assign(e, { sel: null, pending: null, dirty: true });
+  repathCustomers();
+  emit('place');
+  return true;
 }
 
 const stoveLimitError = type => (type === 'stove' && stoves().length >= stoveLimit(level())
   ? `${josa(furnOf('stove').name, '은', '는')} 지금 ${stoveLimit(level())}개까지 놓을 수 있어요` : null);
 
+// 벽 자리에 걸려 있던 것을 떼어 보관한다. 떼어 낸 것을 돌려준다(없으면 null).
+function swapWall(x) {
+  const s = G.state, old = s.items.find(i => i.y === WALL_ROW && i.x === x);
+  if (!old) return null;
+  s.items = s.items.filter(i => i !== old);
+  giveInv(old.type, 1);
+  return old;
+}
+const hangBack = old => { if (old) { giveInv(old.type, -1); G.state.items.push(old); } };
+
 function place(type, x, y) {
   const s = G.state, f = FURN[type];
   const err = placeError(type, x, y) || stoveLimitError(type);
   if (err) return fail(err);
-  if (s.inv[type] > 0) s.inv[type]--;
-  else if (s.coins >= f.price) s.coins -= f.price;
+  const paid = s.inv[type] > 0 ? 0 : f.price;
+  if (!paid) giveInv(type, -1);
+  else if (s.coins >= paid) s.coins -= paid;
   else return fail('코인이 모자라요');
-  s.items.push({ id: s.nextId++, type, x, y, ...(type === 'stove' ? { lv: 1, cook: null } : {}) });
+  const old = f.wall ? swapWall(x) : null;
+  const it = { id: s.nextId++, type, x, y, ...(type === 'stove' ? { lv: 1, cook: null } : {}) };
+  s.items.push(it);
+  remember(() => {
+    if (itemInUse(it.id) || it.cook) return fail('손님이나 친구가 이용 중인 가구는 되돌릴 수 없어요');
+    unload(it);
+    s.items = s.items.filter(i => i !== it);
+    if (paid) s.coins += paid; else giveInv(type, 1);
+    hangBack(old);
+  });
   G.edit.dirty = true;
   repathCustomers();
   emit('place');
@@ -1819,10 +1888,17 @@ function place(type, x, y) {
 export function moveItem(id, x, y) {
   const it = itemById(id);
   if (!it) return false;
+  if (it.x === x && it.y === y) return false;
   if (itemInUse(id)) return fail('손님이나 친구가 이용 중인 가구는 옮길 수 없어요');
-  const err = placeError(it.type, x, y);
+  const err = placeError(it.type, x, y, it);
   if (err) return fail(err);
+  const from = { x: it.x, y: it.y }, old = FURN[it.type].wall ? swapWall(x) : null;
   it.x = x; it.y = y;
+  remember(() => {
+    if (itemInUse(id)) return fail('손님이나 친구가 이용 중인 가구는 되돌릴 수 없어요');
+    Object.assign(it, from);
+    hangBack(old);
+  });
   G.edit.dirty = true;
   repathCustomers();
   emit('place');
@@ -1836,7 +1912,8 @@ export function storeItem(id) {
   if (it.type === 'stove' || FURN[it.type].fixed) return fail(`${josa(furnOf(it.type).name, '은', '는')} 옮기기만 할 수 있어요`);
   unload(it);
   s.items = s.items.filter(i => i !== it);
-  s.inv[it.type] = (s.inv[it.type] || 0) + 1;
+  giveInv(it.type, 1);
+  remember(() => { giveInv(it.type, -1); s.items.push(it); });
   G.edit.sel = null;
   G.edit.dirty = true;
   repathCustomers();
@@ -1860,16 +1937,22 @@ export function askSell(target) {
 
 function sellFurn(target) {
   const s = G.state, e = G.edit, type = sellType(target), coins = furnSellPrice(type);
-  if (target.id != null) {
-    unload(itemById(target.id));
-    s.items = s.items.filter(i => i.id !== target.id);
+  const it = target.id != null ? itemById(target.id) : null;
+  if (it) {
+    unload(it);
+    s.items = s.items.filter(i => i !== it);
     e.sel = null;
     e.dirty = true;
-  } else if (--s.inv[type] <= 0) {
-    delete s.inv[type];
-    if (e.place === type) e.place = null; // 다 팔았으면 놓기도 그만둔다
+  } else {
+    giveInv(type, -1);
+    if (!s.inv[type] && e.place === type) e.place = null; // 다 팔았으면 놓기도 그만둔다
   }
   s.coins += coins;
+  remember(() => {
+    if (s.coins < coins) return fail('코인이 모자라서 되돌릴 수 없어요');
+    s.coins -= coins;
+    if (it) s.items.push(it); else giveInv(type, 1);
+  });
   emit('sell', { name: furnOf(type).name, coins });
   return true;
 }
@@ -1891,30 +1974,39 @@ const upgradeError = st => (upgradeCost(st) == null ? '더 강화할 수 없어�
 function upgradeStove(id) {
   const st = itemById(id), err = upgradeError(st);
   if (err) return fail(err);
-  G.state.coins -= upgradeCost(st);
+  const paid = upgradeCost(st);
+  G.state.coins -= paid;
   st.lv++;
+  remember(() => { st.lv--; G.state.coins += paid; });
   emit('place');
   return true;
 }
 
-function paintFloor(x, y, id) {
-  const s = G.state, f = FLOORS[id], i = y * cols() + x;
-  if (!inBounds(x, y) || s.floor[i] === id) return false;
-  if (s.coins < f.price) return fail('코인이 모자라요');
-  s.coins -= f.price;
-  s.floor[i] = id;
+// 칸 번호들을 한 번에 칠한다. 값은 칸마다 낸다.
+function paintFloor(tiles, id) {
+  const s = G.state, paid = FLOORS[id].price * tiles.length;
+  if (s.coins < paid) return fail('코인이 모자라요');
+  const before = tiles.map(i => s.floor[i]);
+  s.coins -= paid;
+  for (const i of tiles) s.floor[i] = id;
+  remember(() => { tiles.forEach((i, k) => { s.floor[i] = before[k]; }); s.coins += paid; });
   return true;
 }
 
 function setWall(id) {
-  const s = G.state, w = WALLS[id];
-  if (!s.walls.includes(id)) {
+  const s = G.state, w = WALLS[id], before = s.wall, bought = !s.walls.includes(id);
+  if (before === id) return true;
+  if (bought) {
     if (s.coins < w.price) return fail('코인이 모자라요');
     s.coins -= w.price;
     s.walls.push(id);
     emit('place');
   }
   s.wall = id;
+  remember(() => {
+    s.wall = before;
+    if (bought) { s.walls = s.walls.filter(x => x !== id); s.coins += w.price; }
+  });
   return true;
 }
 
@@ -1957,7 +2049,8 @@ function expand(dir) {
     s.cols++;
     s.door += dx;
   }
-  for (const it of s.items) { it.x += dx; it.y += dy; }
+  for (const it of s.items) { it.x += dx; if (it.y !== WALL_ROW) it.y += dy; }
+  G.edit.undo = []; // 칸 자리가 바뀌어서 앞의 일은 되돌리지 않는다
   for (const c of G.world.customers) {
     c.x += dx; c.y += dy; c.path = [];
     if (c.seat) {
@@ -1995,7 +2088,7 @@ export function askPlace(type, x, y) {
 export function askPaint(x, y, id) {
   const s = G.state, e = G.edit, f = FLOORS[id], i = y * cols() + x;
   if (!inBounds(x, y) || s.floor[i] === id) return false;
-  if (!f.price) return paintFloor(x, y, id);
+  if (!f.price) return paintFloor([i], id);
   const p = e.pending?.kind === 'floor' && e.pending.id === id ? e.pending : { kind: 'floor', id, tiles: [] };
   if (p.tiles.includes(i)) return false;
   if ((p.tiles.length + 1) * f.price > s.coins) return fail('코인이 모자라요');
@@ -2050,7 +2143,7 @@ export function confirmPending() {
   switch (p.kind) {
     case 'furn': return place(p.type, p.x, p.y);
     case 'floor':
-      for (const i of p.tiles) paintFloor(i % cols(), Math.floor(i / cols()), p.id);
+      if (!paintFloor(p.tiles, p.id)) return false;
       emit('place');
       return true;
     case 'wall': return setWall(p.id);

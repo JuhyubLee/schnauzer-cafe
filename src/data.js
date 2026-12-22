@@ -68,6 +68,7 @@ export const SEASONS = {
   autumn: { name: '가을', months: [9, 10, 11] },
   winter: { name: '겨울', months: [12, 1, 2] },
   xmas: { name: '크리스마스', months: [11, 12] },
+  newyear: { name: '설날', months: [1, 2] },
 };
 // 계절 한정이 아니거나(season 없음) 지금이 그 계절이면 살 수 있다.
 export const onSale = (thing, date = new Date()) => !thing.season || SEASONS[thing.season].months.includes(date.getMonth() + 1);
@@ -80,8 +81,14 @@ export const SONG_CHOICES = {
   auto: '계절에 맞춰', main: '오르골 왈츠', spring: '봄', summer: '여름', autumn: '가을', winter: '겨울', xmas: '크리스마스',
 };
 
-// 꾸미기 목록에서 가구를 나눠 보여 주는 분류
-export const FURN_GROUPS = { seat: '테이블·의자', kitchen: '주방', deco: '장식', light: '조명', mat: '깔개', season: '계절' };
+// 꾸미기 목록의 분류 [이름, 그림]. here는 지금 가게에서 일을 하는 것과 그 가게만의 물건, theme는 어울리는 것끼리 모은 목록이고, 나머지는 가구의 group이다.
+// 만드는 기구와 계산대 같은 주방 가구(group이 kitchen)는 here에만 나온다. here의 그림은 지금 가게의 그림을 쓴다.
+export const FURN_CATS = {
+  here: ['이 가게', null], theme: ['테마', 'moonlamp'], seat: ['의자', 'stool'], deco: ['장식', 'plant'],
+  light: ['조명', 'lamp'], mat: ['깔개', 'rug'], wall: ['벽', 'clock'], season: ['계절', 'blossom'],
+};
+// 어울리는 가구 모음(가구의 theme)
+export const THEMES = { garden: '정원', sea: '바다', night: '별밤', retro: '레트로', hanok: '한옥', cozy: '포근한 집' };
 
 // group: 위의 분류, block: 지나갈 수 없음, charm: 분위기 점수(손님이 더 자주 오고 팁을 준다)
 // table: 옆에 스툴을 붙이면 손님 자리가 되는 가구, light: 밤에 둘레를 밝히는 빛의 색
@@ -91,8 +98,12 @@ export const FURN_GROUPS = { seat: '테이블·의자', kitchen: '주방', deco:
 // stove는 어느 가게에서나 '요리하는 기구'다. 가게마다 이름과 그림이 다르다(SHOP_TYPES의 maker).
 // goods: 편의점에서 손님이 직접 물건을 집는 가구. 'shelf'(진열대)나 'cold'(냉장고·냉동고). 물건이 찬 만큼 그림이 달라진다(이름 뒤에 _0, _1, _2).
 // till: 계산대. fixed: 가게마다 하나씩 처음부터 놓여 있고, 옮기기만 할 수 있다(사거나 보관하거나 팔 수 없다).
+// w: 가로로 차지하는 칸 수(안 적으면 1). under: 러그처럼 바닥에 깔려서 다른 가구가 그 위에 올라갈 수 있는 것.
+// wall: 벽에 거는 것. 'hang'은 벽의 빈 자리와 작은 액자 자리에, 'window'는 창문 자리에 건다. 저장에는 y가 -1인 가구로 들어간다.
+// note: 고르면 나오는 설명. theme: 어울리는 모음(THEMES).
+// like: 1.9.0부터 더한 것에 꼭 적는다(벽에 거는 것은 빼고). 이 가구를 모르는 예전 앱이 내 가게를 구경할 때 대신 보여 줄 닮은 예전 가구다(visit.js).
 export const FURN = {
-  stool: { name: '주황 스툴', sprite: 'stool', group: 'seat', price: 25, lv: 1, block: true },
+  stool: { name: '주황 스툴', sprite: 'stool', group: 'seat', price: 25, lv: 1, block: true, note: '테이블 옆에 붙이면 손님 자리가 돼요' },
   table: { name: '원목 테이블', sprite: 'table', group: 'seat', price: 60, lv: 1, block: true, table: true },
   table_white: { name: '하얀 테이블', sprite: 'table_white', group: 'seat', price: 90, lv: 2, block: true, table: true, charm: 1 },
   table_orange: { name: '주황 테이블', sprite: 'table_orange', group: 'seat', price: 110, lv: 3, block: true, table: true, charm: 1 },
@@ -101,8 +112,8 @@ export const FURN = {
   plant: { name: '초록 화분', sprite: 'plant', group: 'deco', price: 40, lv: 1, block: true, charm: 2 },
   flower: { name: '주황 꽃 화분', sprite: 'flower', group: 'deco', price: 70, lv: 3, block: true, charm: 3 },
   shelf: { name: '책장', sprite: 'shelf', group: 'deco', price: 180, lv: 5, block: true, charm: 5 },
-  aquarium: { name: '수족관', sprite: 'aquarium', blink: 'aquarium_b', group: 'deco', price: 1500, lv: 6, block: true, charm: 8 },
-  fountain: { name: '분수', sprite: 'fountain', blink: 'fountain_b', group: 'deco', price: 4000, lv: 10, block: true, charm: 12 },
+  aquarium: { theme: 'sea', name: '수족관', sprite: 'aquarium', blink: 'aquarium_b', group: 'deco', price: 1500, lv: 6, block: true, charm: 8 },
+  fountain: { theme: 'garden', name: '분수', sprite: 'fountain', blink: 'fountain_b', group: 'deco', price: 4000, lv: 10, block: true, charm: 12 },
   statue: { name: '황금 슈나우저 동상', sprite: 'statue', blink: 'statue_b', group: 'deco', price: 8000, lv: 12, block: true, charm: 15 },
   musicbox: { name: '오르골', sprite: 'musicbox', blink: 'musicbox_b', group: 'deco', stamps: 15, lv: 1, block: true, charm: 8 },
   trophy: { name: '단골 트로피', sprite: 'trophy', group: 'deco', stamps: 25, lv: 1, block: true, charm: 10 },
@@ -111,10 +122,10 @@ export const FURN = {
   lamp_mush: { name: '버섯 무드등', sprite: 'lamp_mush', group: 'light', price: 150, lv: 3, block: true, charm: 3, light: '#ff9c8c' },
   lamp: { name: '스탠드 조명', sprite: 'lamp', group: 'light', price: 120, lv: 4, block: true, charm: 4, light: '#ffba6e' },
   lamp_mint: { name: '민트 스탠드 조명', sprite: 'lamp_mint', group: 'light', price: 200, lv: 6, block: true, charm: 4, light: '#9bdccb' },
-  fireplace: { name: '벽난로', sprite: 'fireplace', blink: 'fireplace_b', group: 'light', price: 2500, lv: 8, block: true, charm: 10, light: '#ff9a4c' },
+  fireplace: { theme: 'cozy', name: '벽난로', sprite: 'fireplace', blink: 'fireplace_b', group: 'light', price: 2500, lv: 8, block: true, charm: 10, light: '#ff9a4c' },
   vending: { name: '자판기', sprite: 'vending', blink: 'vending_b', group: 'light', price: 5000, lv: 11, block: true, charm: 12, light: '#cfe8ff' },
-  rug: { name: '주황 러그', sprite: 'rug', group: 'mat', price: 30, lv: 2, block: false, charm: 1 },
-  dogbed: { name: '폭신 방석', sprite: 'dogbed', group: 'mat', price: 90, lv: 2, block: false, charm: 2 },
+  rug: { name: '주황 러그', sprite: 'rug', group: 'mat', price: 30, lv: 2, block: false, under: true, charm: 1 },
+  dogbed: { name: '폭신 방석', sprite: 'dogbed', group: 'mat', price: 90, lv: 2, block: false, charm: 2, theme: 'cozy', note: '친구가 올라가서 낮잠을 자요' },
   xmas_tree: { name: '크리스마스 트리', sprite: 'xmas_tree', blink: 'xmas_tree_b', group: 'season', season: 'xmas', price: 300, lv: 1, block: true, charm: 6, light: '#ffd76e' },
   gift: { name: '선물 상자', sprite: 'gift', group: 'season', season: 'xmas', price: 80, lv: 1, block: true, charm: 2 },
   snowman: { name: '눈사람', sprite: 'snowman', group: 'season', season: 'winter', price: 120, lv: 1, block: true, charm: 3 },
@@ -127,33 +138,106 @@ export const FURN = {
   neon: { name: '네온 간판', sprite: 'neon', blink: 'neon_b', group: 'light', price: 600, lv: 5, block: true, charm: 6, light: '#ff9ad2', shop: 'cafe' },
   piano: { name: '피아노', sprite: 'piano', group: 'deco', price: 3000, lv: 8, block: true, charm: 12, shop: 'cafe' },
   // 옷가게(3호점). rack: 손님이 그 옆에 서서 물건을 고르는 가구(옷가게에서는 이것이 손님 자리다)
-  rack: { name: '옷걸이', sprite: 'rack', group: 'seat', price: 60, lv: 1, block: true, rack: true, shop: 'clothes' },
-  rack_gold: { name: '금빛 옷걸이', sprite: 'rack_gold', group: 'seat', price: 200, lv: 5, block: true, rack: true, charm: 2, shop: 'clothes' },
+  rack: { name: '옷걸이', sprite: 'rack', group: 'seat', price: 60, lv: 1, block: true, rack: true, shop: 'clothes', note: '손님 한 명이 옆에 서서 골라요' },
+  rack_gold: { name: '금빛 옷걸이', sprite: 'rack_gold', group: 'seat', price: 200, lv: 5, block: true, rack: true, charm: 2, shop: 'clothes', note: '손님 한 명이 옆에 서서 골라요' },
   mirror: { name: '전신 거울', sprite: 'mirror', group: 'deco', price: 150, lv: 2, block: true, charm: 3, shop: 'clothes' },
   // show: 파는 것 하나를 걸어 둘 수 있는 가구(걸어 둔 것은 저장의 item.show). fit: 손님이 들어가 옷을 입어 보는 가구
-  mannequin: { name: '마네킹', sprite: 'mannequin', group: 'deco', price: 300, lv: 1, block: true, charm: 5, show: true, shop: 'clothes' },
-  fitting: { name: '탈의실', sprite: 'fitting', group: 'deco', price: 500, lv: 2, block: true, charm: 8, fit: true, shop: 'clothes' },
+  mannequin: { name: '마네킹', sprite: 'mannequin', group: 'deco', price: 300, lv: 1, block: true, charm: 5, show: true, shop: 'clothes', note: '입혀 둔 옷이 더 잘 팔려요' },
+  fitting: { name: '탈의실', sprite: 'fitting', group: 'deco', price: 500, lv: 2, block: true, charm: 8, fit: true, shop: 'clothes', note: '손님이 옷을 입어 보고 꼭 팁을 줘요' },
   // 편의점(4호점)
-  gshelf: { name: '진열대', sprite: 'gshelf', group: 'seat', price: 60, lv: 1, block: true, goods: 'shelf', shop: 'conv' },
-  fridge: { name: '음료 냉장고', sprite: 'fridge', group: 'seat', price: 80, lv: 1, block: true, goods: 'cold', shop: 'conv' },
-  freezer: { name: '아이스크림 냉동고', sprite: 'freezer', group: 'seat', price: 250, lv: 4, block: true, goods: 'cold', charm: 2, shop: 'conv' },
-  gshelf_wood: { name: '원목 진열대', sprite: 'gshelf_wood', group: 'seat', price: 200, lv: 5, block: true, goods: 'shelf', charm: 2, shop: 'conv' },
+  gshelf: { name: '진열대', sprite: 'gshelf', group: 'seat', price: 60, lv: 1, block: true, goods: 'shelf', shop: 'conv', note: '창고의 물건을 채워 두면 손님이 집어 가요' },
+  fridge: { name: '음료 냉장고', sprite: 'fridge', group: 'seat', price: 80, lv: 1, block: true, goods: 'cold', shop: 'conv', note: '냉장 상품을 채워요' },
+  freezer: { name: '아이스크림 냉동고', sprite: 'freezer', group: 'seat', price: 250, lv: 4, block: true, goods: 'cold', charm: 2, shop: 'conv', note: '냉장 상품을 채워요' },
+  gshelf_wood: { name: '원목 진열대', sprite: 'gshelf_wood', group: 'seat', price: 200, lv: 5, block: true, goods: 'shelf', charm: 2, shop: 'conv', note: '창고의 물건을 채워 두면 손님이 집어 가요' },
   counter: { name: '계산대', sprite: 'counter', group: 'kitchen', lv: 1, block: true, till: true, fixed: true, shop: 'conv' },
   standsign: { name: '입간판', sprite: 'standsign', group: 'deco', price: 80, lv: 1, block: true, charm: 3, shop: 'conv' },
   parasol: { name: '파라솔 테이블', sprite: 'parasol', group: 'deco', price: 400, lv: 3, block: true, charm: 6, shop: 'conv' },
   sign24: { name: '24시 간판', sprite: 'sign24', blink: 'sign24_b', group: 'light', price: 600, lv: 5, block: true, charm: 6, light: '#9fe0ff', shop: 'conv' },
   tubeman: { name: '춤추는 풍선 인형', sprite: 'tubeman', blink: 'tubeman_b', group: 'deco', price: 3000, lv: 8, block: true, charm: 12, shop: 'conv' },
-  pcdesk: { name: '관리 데스크', sprite: 'counter', group: 'kitchen', price: 120, lv: 1, block: true, pcDesk: true, shop: 'pc' },
-  pcseat: { name: '일반 PC석', sprite: 'table', group: 'seat', price: 100, lv: 1, block: true, pcSeat: 'any', shop: 'pc' },
-  pcseat_comfort: { name: '편안한 PC석', sprite: 'table_marble', group: 'seat', price: 180, lv: 2, block: true, pcSeat: 'comfort', charm: 2, shop: 'pc' },
-  pcseat_power: { name: '고성능 PC석', sprite: 'table_check', group: 'seat', price: 300, lv: 4, block: true, pcSeat: 'power', charm: 3, shop: 'pc' },
-  pcseat_quiet: { name: '조용한 작업석', sprite: 'table_white', group: 'seat', price: 260, lv: 5, block: true, pcSeat: 'quiet', charm: 3, shop: 'pc' },
-  pcseat_pair: { name: '커플 PC석', sprite: 'table_orange', group: 'seat', price: 500, lv: 6, block: true, pcSeat: 'pair', charm: 5, shop: 'pc' },
-  pcshelf: { name: '간식 선반', sprite: 'shelf', group: 'deco', price: 100, lv: 1, block: true, pcService: 'snack', shop: 'pc' },
-  pcfridge: { name: '음료 냉장고', sprite: 'fridge', group: 'deco', price: 180, lv: 3, block: true, pcService: 'drink', charm: 2, shop: 'pc' },
-  pcsofa: { name: '폭신 소파', sprite: 'table_marble', group: 'seat', price: 220, lv: 2, block: true, charm: 3, shop: 'pc' },
-  pcpartition: { name: '방음 파티션', sprite: 'shelf', group: 'deco', price: 260, lv: 5, block: true, charm: 3, shop: 'pc' },
+  pcdesk: { name: '관리 데스크', sprite: 'pcdesk', group: 'kitchen', price: 120, lv: 1, block: true, pcDesk: true, shop: 'pc', note: 'PC 문제와 헤드셋 요청을 여기서 해결해요' },
+  pcseat: { name: '일반 PC석', sprite: 'pcseat', group: 'seat', price: 100, lv: 1, block: true, pcSeat: 'any', shop: 'pc', note: '잠깐 이용하는 손님이 좋아해요' },
+  pcseat_comfort: { name: '편안한 PC석', sprite: 'pcseat_comfort', group: 'seat', price: 180, lv: 2, block: true, pcSeat: 'comfort', charm: 2, shop: 'pc', note: '영상 보는 손님이 좋아해요' },
+  pcseat_power: { name: '고성능 PC석', sprite: 'pcseat_power', group: 'seat', price: 300, lv: 4, block: true, pcSeat: 'power', charm: 3, shop: 'pc', note: '게임하는 손님이 좋아해요' },
+  pcseat_quiet: { name: '조용한 작업석', sprite: 'pcseat_quiet', group: 'seat', price: 260, lv: 5, block: true, pcSeat: 'quiet', charm: 3, shop: 'pc', note: '작업하는 손님이 좋아해요' },
+  pcseat_pair: { name: '커플 PC석', sprite: 'pcseat_pair', group: 'seat', price: 500, lv: 6, block: true, pcSeat: 'pair', charm: 5, shop: 'pc', note: '함께 온 손님이 좋아해요' },
+  pcshelf: { name: '간식 선반', sprite: 'pcshelf', group: 'deco', price: 100, lv: 1, block: true, pcService: 'snack', shop: 'pc', note: '간식 요청을 여기서 해결해요' },
+  pcfridge: { name: '음료 냉장고', sprite: 'pcfridge', group: 'deco', price: 180, lv: 3, block: true, pcService: 'drink', charm: 2, shop: 'pc', note: '음료 요청을 여기서 해결해요' },
+  pcsofa: { name: '폭신 소파', sprite: 'pcsofa', group: 'seat', price: 220, lv: 2, block: true, charm: 3, shop: 'pc' },
+  pcpartition: { name: '방음 파티션', sprite: 'pcpartition', group: 'deco', price: 260, lv: 5, block: true, charm: 3, shop: 'pc' },
+
+  // ── 1.9.0에서 더한 것 ──
+  pccharger: { name: '충전대', sprite: 'pccharger', group: 'light', price: 900, lv: 7, block: true, charm: 5, light: '#a8e6a0', shop: 'pc', like: 'pcshelf' },
+  pcneon: { name: '게임패드 네온', sprite: 'pcneon', blink: 'pcneon_b', group: 'light', price: 2000, lv: 8, block: true, charm: 7, light: '#8ce0ff', shop: 'pc', like: 'neon' },
+  pcposter: { name: '로켓 포스터', sprite: 'pcposter', group: 'wall', wall: 'hang', price: 500, lv: 8, charm: 3, shop: 'pc' },
+  pcseat_premium: { name: '프리미엄 PC석', sprite: 'pcseat_premium', group: 'seat', price: 1500, lv: 9, block: true, pcSeat: 'premium', charm: 6, shop: 'pc', like: 'pcseat_power', note: '게임, 영상, 작업 손님이 모두 좋아해요' },
+  pcserver: { name: '서버 선반', sprite: 'pcserver', blink: 'pcserver_b', group: 'light', price: 4500, lv: 10, block: true, charm: 9, light: '#8ce0ff', shop: 'pc', like: 'vending' },
+  pcscreen: { name: '대형 화면', sprite: 'pcscreen', blink: 'pcscreen_b', group: 'light', price: 8000, lv: 11, block: true, w: 2, charm: 13, light: '#9fd0ff', shop: 'pc', like: 'neon' },
+  statue_pc: { name: '황금 헤드셋 동상', sprite: 'statue_pc', blink: 'statue_pc_b', group: 'deco', price: 15000, lv: 12, block: true, charm: 15, shop: 'pc', like: 'statue' },
+  roaster: { name: '커피 로스터', sprite: 'roaster', blink: 'roaster_b', group: 'deco', price: 2000, lv: 9, block: true, charm: 8, shop: 'cafe', like: 'showcase' },
+  cakestand: { name: '3단 케이크 탑', sprite: 'cakestand', group: 'deco', price: 2800, lv: 10, block: true, charm: 9, shop: 'cafe', like: 'showcase' },
+  lamp_crystal: { name: '크리스털 조명', sprite: 'lamp_crystal', group: 'light', price: 4500, lv: 11, block: true, charm: 11, light: '#fff0c0', shop: 'cafe', like: 'lamp' },
+  statue_cup: { name: '황금 커피잔', sprite: 'statue_cup', blink: 'statue_cup_b', group: 'deco', price: 8000, lv: 12, block: true, charm: 15, shop: 'cafe', like: 'statue' },
+  hatstand: { name: '모자 나무', sprite: 'hatstand', group: 'deco', price: 1800, lv: 9, block: true, charm: 8, shop: 'clothes', like: 'mirror' },
+  shoecase: { name: '구두 진열장', sprite: 'shoecase', group: 'deco', price: 2600, lv: 10, block: true, charm: 9, shop: 'clothes', like: 'shelf' },
+  spotlight: { name: '런웨이 조명', sprite: 'spotlight', blink: 'spotlight_b', group: 'light', price: 4200, lv: 11, block: true, charm: 11, light: '#ffe6b0', shop: 'clothes', like: 'lamp' },
+  statue_dress: { name: '황금 원피스', sprite: 'statue_dress', blink: 'statue_dress_b', group: 'deco', price: 8000, lv: 12, block: true, charm: 15, shop: 'clothes', like: 'statue' },
+  softserve: { name: '아이스크림 기계', sprite: 'softserve', group: 'deco', price: 1800, lv: 9, block: true, charm: 8, shop: 'conv', like: 'vending' },
+  hotbar: { name: '따끈한 어묵 솥', sprite: 'hotbar', blink: 'hotbar_b', group: 'deco', price: 2600, lv: 10, block: true, charm: 9, shop: 'conv', like: 'showcase' },
+  locker: { name: '택배 보관함', sprite: 'locker', group: 'deco', price: 4200, lv: 11, block: true, charm: 11, shop: 'conv', like: 'shelf' },
+  statue_samgak: { name: '황금 삼각김밥', sprite: 'statue_samgak', blink: 'statue_samgak_b', group: 'deco', price: 8000, lv: 12, block: true, charm: 15, shop: 'conv', like: 'statue' },
+
+  cactus: { name: '꼬마 선인장', sprite: 'cactus', group: 'deco', price: 60, lv: 1, block: true, charm: 2, like: 'plant' },
+  sunflower: { name: '해바라기 화분', sprite: 'sunflower', group: 'deco', price: 110, lv: 3, block: true, charm: 3, theme: 'garden', like: 'flower' },
+  bench: { name: '나무 벤치', sprite: 'bench', group: 'deco', price: 260, lv: 4, block: true, w: 2, charm: 5, theme: 'garden', like: 'plant' },
+  birdcage: { name: '파랑새 새장', sprite: 'birdcage', blink: 'birdcage_b', group: 'deco', price: 520, lv: 6, block: true, charm: 5, theme: 'garden', like: 'flower' },
+  pond: { name: '잉어 연못', sprite: 'pond', blink: 'pond_b', group: 'deco', price: 3200, lv: 10, block: true, w: 2, charm: 12, theme: 'garden', like: 'fountain' },
+  palm: { name: '야자수', sprite: 'palm', group: 'deco', price: 240, lv: 4, block: true, charm: 4, theme: 'sea', like: 'plant' },
+  surfboard: { name: '서핑보드', sprite: 'surfboard', group: 'deco', price: 320, lv: 5, block: true, charm: 4, theme: 'sea', like: 'plant' },
+  globe: { name: '지구본', sprite: 'globe', group: 'deco', price: 220, lv: 4, block: true, charm: 4, theme: 'night', like: 'shelf' },
+  telescope: { name: '망원경', sprite: 'telescope', group: 'deco', price: 700, lv: 7, block: true, charm: 6, theme: 'night', like: 'shelf' },
+  moonlamp: { name: '달 조명', sprite: 'moonlamp', group: 'light', price: 380, lv: 5, block: true, charm: 5, light: '#ffe9a0', theme: 'night', like: 'lamp_mush' },
+  turntable: { name: '턴테이블', sprite: 'turntable', blink: 'turntable_b', group: 'deco', price: 350, lv: 5, block: true, charm: 5, theme: 'retro', like: 'shelf' },
+  tv_retro: { name: '브라운관 TV', sprite: 'tv_retro', blink: 'tv_retro_b', group: 'deco', price: 480, lv: 6, block: true, charm: 5, theme: 'retro', like: 'shelf' },
+  arcade: { name: '오락기', sprite: 'arcade', blink: 'arcade_b', group: 'light', price: 1800, lv: 8, block: true, charm: 9, light: '#c9b2ff', theme: 'retro', like: 'vending' },
+  jukebox: { name: '주크박스', sprite: 'jukebox', blink: 'jukebox_b', group: 'light', price: 2600, lv: 9, block: true, charm: 10, light: '#ffc46e', theme: 'retro', like: 'vending' },
+  table_soban: { name: '나무 소반', sprite: 'table_soban', group: 'seat', price: 140, lv: 4, block: true, table: true, charm: 2, theme: 'hanok', like: 'table' },
+  cheongsa: { name: '청사초롱', sprite: 'cheongsa', group: 'light', price: 260, lv: 5, block: true, charm: 4, light: '#ff9c8c', theme: 'hanok', like: 'lamp' },
+  moonjar: { name: '달항아리', sprite: 'moonjar', group: 'deco', price: 600, lv: 6, block: true, charm: 6, theme: 'hanok', like: 'flower' },
+  screen_fold: { name: '네 폭 병풍', sprite: 'screen_fold', group: 'deco', price: 900, lv: 7, block: true, w: 2, charm: 8, theme: 'hanok', like: 'shelf' },
+  table_long: { name: '긴 식탁', sprite: 'table_long', group: 'seat', price: 180, lv: 4, block: true, w: 2, table: true, charm: 2, theme: 'cozy', like: 'table', note: '두 칸짜리 식탁이라 스툴을 더 많이 붙일 수 있어요' },
+  sofa: { name: '초록 소파', sprite: 'sofa', group: 'deco', price: 420, lv: 6, block: true, w: 2, charm: 7, theme: 'cozy', like: 'plant' },
+
+  rug_flower: { name: '꽃밭 러그', sprite: 'rug_flower', group: 'mat', price: 45, lv: 3, block: false, under: true, charm: 1, theme: 'garden', like: 'rug' },
+  rug_wave: { name: '파도 러그', sprite: 'rug_wave', group: 'mat', price: 45, lv: 4, block: false, under: true, charm: 1, theme: 'sea', like: 'rug' },
+  rug_star: { name: '별밤 러그', sprite: 'rug_star', group: 'mat', price: 60, lv: 4, block: false, under: true, charm: 1, theme: 'night', like: 'rug' },
+  rug_check: { name: '체크 러그', sprite: 'rug_check', group: 'mat', price: 45, lv: 2, block: false, under: true, charm: 1, theme: 'cozy', like: 'rug' },
+  rug_mat: { name: '돗자리', sprite: 'rug_mat', group: 'mat', price: 40, lv: 3, block: false, under: true, charm: 1, theme: 'hanok', like: 'rug' },
+
+  clock: { name: '벽시계', sprite: 'clock', group: 'wall', wall: 'hang', price: 90, lv: 2, charm: 2, theme: 'cozy', note: '지금 시각을 가리켜요' },
+  poster_food: { name: '떡볶이 포스터', sprite: 'poster_food', group: 'wall', wall: 'hang', price: 70, lv: 2, charm: 1, theme: 'retro' },
+  garland: { name: '알록달록 가랜드', sprite: 'garland', group: 'wall', wall: 'hang', price: 120, lv: 3, charm: 2, theme: 'cozy' },
+  wallshelf: { name: '벽 선반', sprite: 'wallshelf', group: 'wall', wall: 'hang', price: 150, lv: 4, charm: 2, theme: 'garden' },
+  painting_sea: { name: '바다 그림', sprite: 'painting_sea', group: 'wall', wall: 'hang', price: 200, lv: 5, charm: 3, theme: 'sea' },
+  stringlight: { name: '꼬마전구 줄', sprite: 'stringlight', blink: 'stringlight_b', group: 'wall', wall: 'hang', price: 220, lv: 5, charm: 3, light: '#ffd76e', theme: 'night' },
+  wheel: { name: '배 키', sprite: 'wheel', group: 'wall', wall: 'hang', price: 260, lv: 6, charm: 3, theme: 'sea' },
+  neonheart: { name: '하트 네온', sprite: 'neonheart', blink: 'neonheart_b', group: 'wall', wall: 'hang', price: 450, lv: 7, charm: 4, light: '#ff9ad2', theme: 'retro' },
+  window_blue: { name: '파란 커튼 창문', sprite: 'window_blue', group: 'wall', wall: 'window', price: 200, lv: 3, charm: 2, theme: 'sea' },
+  window_pink: { name: '분홍 커튼 창문', sprite: 'window_pink', group: 'wall', wall: 'window', price: 200, lv: 3, charm: 2, theme: 'cozy' },
+  window_white: { name: '하얀 격자 창문', sprite: 'window_white', group: 'wall', wall: 'window', price: 260, lv: 4, charm: 2, theme: 'night' },
+  window_hanok: { name: '한옥 창살 창문', sprite: 'window_hanok', group: 'wall', wall: 'window', price: 350, lv: 6, charm: 3, theme: 'hanok' },
+
+  strawberry: { name: '딸기 화단', sprite: 'strawberry', group: 'season', season: 'spring', price: 130, lv: 1, block: true, charm: 3, like: 'blossom' },
+  watermelon: { name: '시원한 수박', sprite: 'watermelon', group: 'season', season: 'summer', price: 90, lv: 1, block: true, charm: 2, like: 'fan' },
+  tube: { name: '물놀이 튜브', sprite: 'tube', group: 'season', season: 'summer', price: 120, lv: 1, block: true, charm: 3, like: 'fan' },
+  maple: { name: '단풍 화분', sprite: 'maple', group: 'season', season: 'autumn', price: 90, lv: 1, block: true, charm: 3, like: 'plant' },
+  scarecrow: { name: '허수아비', sprite: 'scarecrow', group: 'season', season: 'autumn', price: 150, lv: 1, block: true, charm: 3, like: 'pumpkin' },
+  heater: { name: '주전자 난로', sprite: 'heater', blink: 'heater_b', group: 'season', season: 'winter', price: 280, lv: 1, block: true, charm: 5, light: '#ff9a4c', like: 'snowman' },
+  tangerine: { name: '귤 한 상자', sprite: 'tangerine', group: 'season', season: 'winter', price: 80, lv: 1, block: true, charm: 2, like: 'snowman' },
+  wreath: { name: '크리스마스 리스', sprite: 'wreath', group: 'season', wall: 'hang', season: 'xmas', price: 120, lv: 1, charm: 2 },
+  kite: { name: '방패연', sprite: 'kite', group: 'season', wall: 'hang', season: 'newyear', price: 120, lv: 1, charm: 2 },
 };
+// 가로로 차지하는 칸 수
+export const widthOf = type => FURN[type].w || 1;
 
 // 동물 친구. id는 sprites.js의 PET_PAL과 같아야 한다.
 // hatDy: 머리 높이가 달라서 모자를 몇 줄 내려(+) 또는 올려(-) 씌울지. nick: 이름을 안 지었을 때 쓰는 이름
@@ -252,7 +336,7 @@ export const GIFTS_PER_DAY = 3;
 export const MAX_PINNED_FRIENDS = 3;
 
 // 앱 정보. 버전은 스토어에 올릴 때마다 올린다(android/app/build.gradle, ios 프로젝트와 같이).
-export const APP_VERSION = '1.8.2';
+export const APP_VERSION = '1.9.0';
 // 웹 버전이 있는 주소. 초대장 링크와 개인정보 처리방침이 여기에 있다. 바꾸면 이미 보낸 초대장이 안 열린다.
 export const SITE_URL = 'https://juhyublee.github.io/schnauzer-cafe/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
@@ -301,6 +385,13 @@ export const FLOORS = {
   parquet: { name: '쪽마루 바닥', price: 6, lv: 2, shop: 'cafe' },
   carpet: { name: '와인색 카펫', price: 6, lv: 2, shop: 'clothes' },
   vinyl: { name: '하얀 장판', price: 6, lv: 2, shop: 'conv' },
+  // 1.9.0에서 더한 바닥과 벽지. like는 가구와 같다(예전 앱에 대신 보여 줄 것)
+  stone: { name: '돌바닥', price: 6, lv: 5, like: 'tile' },
+  sand: { name: '모래사장', price: 6, lv: 4, like: 'wood' },
+  grass: { name: '잔디밭', price: 7, lv: 6, like: 'mint' },
+  maru: { name: '대청마루', price: 7, lv: 5, like: 'wood' },
+  marble: { name: '대리석 바닥', price: 9, lv: 8, like: 'tile' },
+  pccarpet: { name: '남색 카펫', price: 6, lv: 2, shop: 'pc', like: 'carpet' },
 };
 
 export const WALLS = {
@@ -317,6 +408,13 @@ export const WALLS = {
   sage: { name: '세이지 줄무늬', price: 400, lv: 3, shop: 'cafe' },
   lilac: { name: '연보라 줄무늬', price: 400, lv: 3, shop: 'clothes' },
   sky: { name: '하늘색 줄무늬', price: 400, lv: 3, shop: 'conv' },
+  hanji: { name: '한지 창호', price: 400, lv: 5, like: 'cream' },
+  wave: { name: '파도 벽지', price: 450, lv: 5, like: 'mint' },
+  cloud: { name: '뭉게구름', price: 500, lv: 6, like: 'mint' },
+  forest: { name: '숲속 벽지', price: 600, lv: 7, like: 'mint' },
+  cherry: { name: '벚꽃 벽지', price: 700, lv: 8, like: 'flower' },
+  pcgrid: { name: '네온 격자', price: 600, lv: 3, shop: 'pc', like: 'navy' },
+  galaxy: { name: '은하수 벽지', price: 2500, lv: 12, shop: 'pc', like: 'navy' },
 };
 
 // 벽 액자에 거는 사진의 크기(픽셀). 고른 사진을 이 크기로 줄여서 저장한다.
@@ -364,7 +462,7 @@ export const SHOP_TYPES = {
     opens: { after: 'clothes', lv: 12, price: 30000 },
   },
   pc: {
-    name: 'PC방', icon: 'f_latte', make: '운영', unit: '손님', pc: true,
+    name: 'PC방', icon: 'pi_pc', make: '운영', unit: '손님', pc: true,
     trait: '원하는 자리에 앉히고 이용 중 요청을 해결해요.',
     custom: { item: '메뉴', sample: '게임 이용권', tiers: FOOD_TIERS, templates: ['blank'] },
     opens: { after: 'conv', lv: 12, price: 40000 },
@@ -404,22 +502,18 @@ export const PC_PURPOSE_LABELS = {
   pair: '함께 온 손님',
   quick: '잠깐 이용 손님',
 };
-export const PC_PURPOSE_ICONS = {
-  game: 'star',
-  video: 'f_latte',
-  work: 'musicbox',
-  pair: 'heart',
-  quick: 'coin',
-};
+export const PC_PURPOSE_ICONS = { game: 'pi_game', video: 'pi_video', work: 'pi_work', pair: 'pi_pair', quick: 'pi_quick' };
+export const PC_REQUEST_ICONS = { slow: 'pi_slow', headset: 'pi_headset', snack: 'f_chips', drink: 'f_coolpis' };
 export const PC_PURPOSE_TIME = { game: 0, video: 8, work: 5, pair: 6, quick: -5 };
-export const PC_SEAT_PRICE = { any: 0, comfort: 5, power: 12, quiet: 8, pair: 25 };
+export const PC_SEAT_PRICE = { any: 0, comfort: 5, power: 12, quiet: 8, pair: 25, premium: 20 };
 // 이용을 마친 손님이 주는 경험치. 다른 가게는 만들 때와 팔 때 오르고, PC방은 여기서만 오른다. 요청을 해결하면 PC_REQUEST_XP를 더 얻는다.
-export const PC_SEAT_XP = { any: 1, comfort: 2, power: 3, quiet: 4, pair: 5 };
+export const PC_SEAT_XP = { any: 1, comfort: 2, power: 3, quiet: 4, pair: 5, premium: 5 };
 export const PC_REQUEST_XP = 1;
 export const pcSeatPrice = kind => PC_SEAT_PRICE[kind] || 0;
 export const pcSeatMatch = (purpose, kind) => {
   const preferred = { game: 'power', video: 'comfort', work: 'quiet', pair: 'pair', quick: 'any' }[purpose];
-  return kind === preferred ? 2 : kind === 'any' || purpose === 'quick' ? 1 : 0;
+  if (kind === preferred || (kind === 'premium' && purpose !== 'pair' && purpose !== 'quick')) return 2;
+  return kind === 'any' || purpose === 'quick' ? 1 : 0;
 };
 export const PC_REQUEST_LABELS = {
   slow: 'PC가 느려요',
@@ -456,6 +550,17 @@ export const SHOP_RECIPES = Object.fromEntries(Object.keys(SHOP_TYPES).map(type 
 // 그 가게에서 본 가구 정보. 요리 기구(stove)만 가게마다 이름과 그림이 다르다.
 const MAKERS = Object.fromEntries(Object.entries(SHOP_TYPES).map(([type, shop]) => [type, { ...FURN.stove, ...shop.maker }]));
 export const furnIn = (shopType, id) => (id === 'stove' ? MAKERS[shopType] : FURN[id]);
+// 제 몫이 있는 가구(만드는 기구, 손님 자리, 진열대 같은 것)가 그 가게에서 일을 하는지. 다른 가게에 놓으면 장식일 뿐이다(false).
+// 어디에 놓든 꾸미기만 하는 가구면 null.
+export function worksIn(shopType, id) {
+  const f = FURN[id], shop = SHOP_TYPES[shopType];
+  if (id === 'stove') return !!shop.maker;
+  if (id === 'stool' || f.table) return !shop.stand && !shop.pc;
+  if (f.rack || f.show || f.fit) return !!shop.display;
+  if (f.goods || f.till) return !!shop.self;
+  if (f.pcSeat || f.pcDesk || f.pcService) return !!shop.pc;
+  return null;
+}
 
 // 처음 가게의 크기와 문 자리(왼쪽에서 0부터 센 칸)
 export const START_ROWS = 6;

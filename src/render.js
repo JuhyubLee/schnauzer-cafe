@@ -1,6 +1,6 @@
 // 캔버스 그리기. 논리 해상도(1칸 = 16px)로 그리고, 확대는 CSS가 한다.
-import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf, heldOn, canRestock, queueLine, pcSeats, pcRequestStation } from './game.js';
-import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES, SHELF_CAP, EMPTY_WAIT, PC_REQUEST_TIME, PC_PURPOSE_ICONS } from './data.js';
+import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf, heldOn, canRestock, queueLine, pcSeats, pcRequestStation, wallSlots, WALL_ROW } from './game.js';
+import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES, SHELF_CAP, EMPTY_WAIT, PC_REQUEST_TIME, PC_PURPOSE_ICONS, PC_REQUEST_ICONS, widthOf } from './data.js';
 import { wornSprite } from './sprites.js';
 import { skyAt, skyCSS, drawView } from './sky.js';
 
@@ -15,6 +15,9 @@ const WINDOW_X = PAD + 4, WINDOW_Y = 6, PET_FRAME_X = PAD + 38;
 const wallShift = s => (s.door - START_DOOR) * TILE;
 // 큰 액자는 누르면 사진을 고를 수 있어서 자리를 밖에서도 쓴다.
 export const photoRect = s => ({ x: PAD + 62 + wallShift(s), y: 4, w: 28, h: 24 });
+// 벽 장식을 거는 자리의 가운데(px). 작은 액자 자리(창문에서 두 칸 오른쪽)는 액자 가운데에 맞춘다.
+const slotCenter = (s, x) => (x === s.door - START_DOOR + 2 ? PET_FRAME_X + 9 + wallShift(s) : PAD + x * TILE + 8);
+const HANG_MID = 15; // 벽 장식의 가운데 높이(px)
 // 문은 누르면 골목(가게 고르기)으로 나간다.
 export const doorRect = s => ({ x: PAD + s.door * TILE, y: WALL_H - 24, w: TILE, h: 24 });
 // 옷걸이를 올려다보는 손님의 말풍선은 옷걸이 위로 올린다(머리 위에 두면 옷걸이를 덮는다). 올리는 높이(px).
@@ -83,6 +86,38 @@ const FLOOR_PAINT = {
     g.fillStyle = '#f2f4f6'; g.fillRect(0, 0, 16, 16);
     g.fillStyle = '#d9dee4'; g.fillRect(15, 0, 1, 16); g.fillRect(0, 15, 16, 1);
     g.fillStyle = '#e6eaee'; for (const [x, y] of [[4, 3], [10, 6], [6, 11], [12, 12]]) g.fillRect(x, y, 2, 1);
+  },
+  stone(g) {
+    g.fillStyle = '#8f8a84'; g.fillRect(0, 0, 16, 16);
+    for (const [x, y, w, h, c] of [[0, 0, 7, 5, '#b9b3aa'], [8, 0, 7, 7, '#aaa49b'], [0, 6, 5, 9, '#a59f96'], [6, 8, 9, 7, '#beb8af'], [6, 6, 1, 1, '#aaa49b']]) {
+      g.fillStyle = c; g.fillRect(x, y, w, h);
+      g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(x, y, w, 1);
+    }
+  },
+  sand(g) {
+    g.fillStyle = '#efd9a4'; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = '#e0c587'; for (const [x, y] of [[2, 3], [9, 1], [13, 6], [5, 8], [11, 11], [3, 13]]) g.fillRect(x, y, 2, 1);
+    g.fillStyle = '#fbeecb'; for (const [x, y] of [[6, 4], [12, 3], [1, 9], [8, 13], [14, 14]]) g.fillRect(x, y, 1, 1);
+  },
+  grass(g) {
+    g.fillStyle = '#93c979'; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = '#79b562'; for (const [x, y] of [[2, 2], [10, 1], [6, 6], [13, 7], [1, 10], [9, 12]]) { g.fillRect(x, y, 1, 2); g.fillRect(x + 1, y + 1, 1, 2); }
+    g.fillStyle = '#fff7ea'; g.fillRect(5, 12, 1, 1); g.fillRect(14, 3, 1, 1);
+  },
+  maru(g) {
+    g.fillStyle = '#c4884e'; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = '#9b6434'; g.fillRect(0, 15, 16, 1); g.fillRect(15, 0, 1, 16); g.fillRect(5, 0, 1, 15); g.fillRect(10, 0, 1, 15);
+    g.fillStyle = '#d59c63'; for (const x of [0, 6, 11]) g.fillRect(x, 0, 1, 15);
+  },
+  marble(g) {
+    g.fillStyle = '#f4f1ee'; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = '#d5d0cb'; g.fillRect(15, 0, 1, 16); g.fillRect(0, 15, 16, 1);
+    g.fillStyle = '#e2dcd7'; for (const [x, y] of [[2, 4], [3, 5], [4, 5], [5, 6], [6, 7], [10, 2], [11, 3], [9, 11], [10, 12], [11, 12]]) g.fillRect(x, y, 1, 1);
+  },
+  pccarpet(g) {
+    g.fillStyle = '#39446b'; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = '#2f385a'; for (let y = 0; y < 16; y += 4) for (let x = (y / 4) % 2 ? 2 : 0; x < 16; x += 4) g.fillRect(x, y, 2, 2);
+    g.fillStyle = '#5a6fb5'; g.fillRect(7, 7, 1, 1); g.fillRect(15, 15, 1, 1);
   },
 };
 
@@ -172,6 +207,62 @@ const WALL_PAINT = {
     g.fillStyle = '#d9edfb'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#bcdcf4'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 4, h);
   },
+  hanji(g, w, h) {
+    g.fillStyle = '#f8eed8'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#b98a55';
+    for (let x = 0; x < w; x += 16) { g.fillRect(x, 0, 1, h); g.fillRect(x + 8, 0, 1, h); }
+    for (let y = 6; y < h; y += 9) g.fillRect(0, y, w, 1);
+  },
+  wave(g, w, h) {
+    g.fillStyle = '#bfe3f2'; g.fillRect(0, 0, w, h);
+    for (let y = 3, row = 0; y < h; y += 7, row++) {
+      g.fillStyle = row % 2 ? '#8cc4ee' : '#ffffff';
+      for (let x = 0; x < w; x++) g.fillRect(x, y + [0, 0, 1, 2, 2, 2, 1, 0][(x + row * 4) % 8], 1, 1);
+    }
+  },
+  cloud(g, w, h) {
+    g.fillStyle = '#a9d6f5'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffffff';
+    for (let y = 5, row = 0; y < h; y += 12, row++) for (let x = row % 2 ? 18 : 4; x < w; x += 28) { g.fillRect(x, y, 12, 3); g.fillRect(x + 2, y - 2, 5, 2); g.fillRect(x + 6, y - 1, 4, 1); }
+  },
+  forest(g, w, h) {
+    g.fillStyle = '#cfe6c4'; g.fillRect(0, 0, w, h);
+    for (let x = 4, i = 0; x < w; x += 12, i++) {
+      const top = 6 + (i * 5) % 9;
+      g.fillStyle = i % 2 ? '#7db36e' : '#9ccb8b';
+      for (let k = 0; k < 4; k++) g.fillRect(x - k - 1, top + k * 4, 2 * k + 3, 4);
+      g.fillStyle = '#8a6240'; g.fillRect(x, top + 16, 1, h);
+    }
+  },
+  cherry(g, w, h) {
+    g.fillStyle = '#fdeef2'; g.fillRect(0, 0, w, h);
+    for (let y = 4, row = 0; y < h; y += 9, row++) {
+      for (let x = row % 2 ? 11 : 3; x < w; x += 16) {
+        g.fillStyle = '#f6b3c6'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); g.fillRect(x - 1, y + 1, 1, 1); g.fillRect(x + 1, y + 1, 1, 1);
+        g.fillStyle = '#e88ba8'; g.fillRect(x, y, 1, 1);
+        g.fillStyle = '#fad4df'; g.fillRect(x + 6, y + 3, 2, 1);
+      }
+    }
+  },
+  pcgrid(g, w, h) {
+    g.fillStyle = '#232a47'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#3f59a8'; for (let x = 0; x < w; x += 10) g.fillRect(x, 0, 1, h);
+    for (let y = 4; y < h; y += 8) g.fillRect(0, y, w, 1);
+    g.fillStyle = '#8ce0ff'; for (let y = 4; y < h; y += 8) for (let x = (y * 5) % 20; x < w; x += 20) g.fillRect(x, y, 1, 1);
+    g.fillStyle = '#ff7ac8'; g.fillRect(0, h - 3, w, 1);
+  },
+  galaxy(g, w, h) {
+    g.fillStyle = '#1c1a3a'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x++) { // 비스듬히 흐르는 은하수
+      const mid = 26 - (x * 14) / w + Math.round(Math.sin(x / 9) * 2);
+      g.fillStyle = '#3a2f6b'; g.fillRect(x, mid - 6, 1, 12);
+      g.fillStyle = '#5b458f'; g.fillRect(x, mid - 3, 1, 6);
+    }
+    for (let i = 0; i < w; i++) {
+      g.fillStyle = ['#ffffff', '#ffe9a0', '#a9d6f5'][i % 3];
+      g.fillRect((i * 37) % w, (i * 23) % h, 1, 1);
+    }
+  },
 };
 
 export function createRenderer(canvas, atlas) {
@@ -219,10 +310,33 @@ export function createRenderer(canvas, atlas) {
 
   const spr = (name, x, y) => g.drawImage(atlas[name], Math.round(x), Math.round(y));
   // 스프라이트를 칸 아래쪽 가운데에 맞춰 그린다. (tx, ty)는 소수여도 된다.
-  const sprOnTile = (name, tx, ty, dy = 0) => {
+  const sprOnTile = (name, tx, ty, dy = 0, w = 1) => {
     const s = atlas[name];
-    spr(name, PAD + tx * TILE + (TILE - s.width) / 2, WALL_H + (ty + 1) * TILE - s.height + dy);
+    spr(name, PAD + tx * TILE + (TILE * w - s.width) / 2, WALL_H + (ty + 1) * TILE - s.height + dy);
   };
+  // 벽 장식을 그 자리의 가운데에 그린다. 창문은 창밖 풍경까지 그린다.
+  function drawHung(type, x, s, time) {
+    const f = FURN[type];
+    if (f.wall === 'window') { drawWindow(f.sprite, s, time); return; }
+    const name = f.blink && Math.floor(time * 1.5) % 2 ? f.blink : f.sprite, a = atlas[name];
+    const left = Math.round(slotCenter(s, x) - a.width / 2), top = Math.round(HANG_MID - a.height / 2) + 1;
+    spr(name, left, top);
+    if (type === 'clock') {
+      // 바늘은 기기 시계를 따른다. 시침은 짧고 분침은 길다.
+      const now = new Date(), cx = left + 8, cy = top + 6;
+      const hand = (turn, len) => { for (let i = 0; i <= len; i++) g.fillRect(Math.round(cx - 0.5 + Math.sin(turn * Math.PI * 2) * i), Math.round(cy - 0.5 - Math.cos(turn * Math.PI * 2) * i), 1, 1); };
+      g.fillStyle = '#fff7ea'; g.fillRect(left + 4, top + 3, 8, 5);
+      g.fillStyle = INK; hand(((now.getHours() % 12) + now.getMinutes() / 60) / 12, 1.6);
+      g.fillStyle = '#cf6410'; hand(now.getMinutes() / 60, 2.6);
+    }
+  }
+  function drawWindow(name, s, time) {
+    const x = WINDOW_X + wallShift(s);
+    drawView(g, x + 2, WINDOW_Y + 2, sky, time);
+    spr(name, x, WINDOW_Y);
+    g.fillStyle = 'rgba(255,255,255,0.4)'; // 유리에 비친 빛
+    g.fillRect(x + 9, WINDOW_Y + 5, 1, 1); g.fillRect(x + 8, WINDOW_Y + 6, 1, 1);
+  }
 
   // 동물 한 마리를 옷과 함께 그린다. (x, y)는 동물 그림의 왼쪽 위. 모자는 그 위로 올라간다.
   function petAt(ctx, x, y, species, frame, worn, flip = false) {
@@ -368,16 +482,18 @@ export function createRenderer(canvas, atlas) {
     g.fillStyle = '#6b4329'; g.fillRect(0, WALL_H - 5, W, 5);
     g.fillStyle = '#9a6842'; g.fillRect(0, WALL_H - 5, W, 1);
 
-    const winX = WINDOW_X + shift;
-    drawView(g, winX + 2, WINDOW_Y + 2, sky, time);
-    spr('window', winX, WINDOW_Y);
-    g.fillStyle = 'rgba(255,255,255,0.4)'; // 유리에 비친 빛
-    g.fillRect(winX + 9, WINDOW_Y + 5, 1, 1); g.fillRect(winX + 8, WINDOW_Y + 6, 1, 1);
+    // 벽에 건 것. 구매 확정을 기다리거나 끌고 있는 것은 그 자리에 미리 걸어 본다.
+    const hung = new Map(s.items.filter(it => it.y === WALL_ROW && it.id !== G.edit?.drag?.id).map(it => [it.x, it.type]));
+    if (pending?.kind === 'furn' && pending.y === WALL_ROW) hung.set(pending.x, pending.type);
+    const drag = G.edit?.drag;
+    if (drag?.ok && drag.y === WALL_ROW) hung.set(drag.x, s.items.find(it => it.id === drag.id).type);
+    if (!hung.has(shift / TILE)) drawWindow('window', s, time);
+    for (const [x, type] of hung) drawHung(type, x, s, time);
 
-    const frameX = PET_FRAME_X + shift;
-    spr('frame', frameX, 8);
-    if (s.pets[0]) {
-      // 작은 액자 안쪽에 첫 번째 친구 얼굴
+    // 작은 액자: 다른 것을 걸지 않았으면 첫 번째 친구 얼굴이 걸려 있다.
+    const frameX = PET_FRAME_X + shift, framed = !hung.has(shift / TILE + 2);
+    if (framed) spr('frame', frameX, 8);
+    if (framed && s.pets[0]) {
       g.save();
       g.beginPath();
       g.rect(frameX + 2, 10, 14, 12);
@@ -435,8 +551,9 @@ export function createRenderer(canvas, atlas) {
       const f = furnOf(it.type);
       if (!f.light) continue;
       // 빛은 그림 윗부분(전등갓, 불꽃)에서 퍼진다.
-      const top = WALL_H + (it.y + 1) * TILE - atlas[f.sprite].height;
-      g.drawImage(glowOf(f.light), PAD + it.x * TILE + 8 - GLOW_R, top + 5 - GLOW_R);
+      const top = f.wall ? HANG_MID - 5 : WALL_H + (it.y + 1) * TILE - atlas[f.sprite].height;
+      const mid = f.wall ? slotCenter(s, it.x) : PAD + it.x * TILE + 8 * widthOf(it.type);
+      g.drawImage(glowOf(f.light), mid - GLOW_R, top + 5 - GLOW_R);
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
@@ -446,9 +563,11 @@ export function createRenderer(canvas, atlas) {
     const f = furnOf(it.type);
     if (it.type !== 'stove') {
       // 편의점의 진열대와 냉장고는 놓인 양에 따라 그림이 다르다(비었음, 조금, 가득). 다른 가게에 놓으면 장식이라 가득 찬 그림이다.
+      // PC석은 손님이 쓰는 동안 화면이 켜진다.
       const held = f.goods && SHOP_TYPES[G.state.type].self ? heldOn(it) : null;
+      const using = f.pcSeat && G.world.customers.some(c => c.seat?.id === it.id && (c.state === 'pc_use' || c.state === 'pc_request'));
       sprOnTile(held != null ? `${f.sprite}_${held === 0 ? 0 : held * 2 <= SHELF_CAP ? 1 : 2}`
-        : f.blink && Math.floor(time * 1.5) % 2 ? f.blink : f.sprite, it.x, it.y);
+        : using ? `${f.sprite}_on` : f.blink && Math.floor(time * 1.5) % 2 ? f.blink : f.sprite, it.x, it.y, 0, widthOf(it.type));
       const x = PAD + it.x * TILE, bottom = WALL_H + (it.y + 1) * TILE;
       // 마네킹에 걸어 둔 옷은 몸통 위에 겹쳐 그린다.
       const shown = it.show && recipeOf(it.show);
@@ -457,15 +576,6 @@ export function createRenderer(canvas, atlas) {
       if (f.fit && G.world.customers.some(c => c.state === 'fit' && c.room === it.id)) {
         g.fillStyle = '#1e1616';
         g.fillRect(x + 4, bottom - 3, 3, 2); g.fillRect(x + 9, bottom - 3, 3, 2);
-      }
-      if (f.pcSeat) {
-        const active = G.world.customers.find(c => c.seat?.id === it.id && c.state !== 'pc_out' && c.state !== 'gone');
-        g.fillStyle = active?.state === 'pc_request' ? '#ffcc58' : '#8bd6df';
-        g.fillRect(x + 4, bottom - 12, 8, 5);
-        g.fillStyle = '#26334a';
-        g.fillRect(x + 5, bottom - 11, 6, 3);
-        g.fillStyle = '#6d4a35';
-        g.fillRect(x + 2, bottom - 5, 12, 2);
       }
       return;
     }
@@ -506,10 +616,7 @@ export function createRenderer(canvas, atlas) {
     if (c.basket?.length) spr('basket', PAD + c.x * TILE + (c.dir > 0 ? 9 : -1), WALL_H + c.y * TILE + 5);
     if (c.state === 'pc_request') {
       const x = PAD + c.x * TILE + 8, y = WALL_H + (c.y + 1) * TILE - 24;
-      const icon = c.request === 'drink' ? 'f_latte'
-        : c.request === 'snack' ? 'box'
-          : c.request === 'headset' ? 'musicbox' : 'star';
-      bubble(x, y, icon);
+      bubble(x, y, PC_REQUEST_ICONS[c.request]);
       g.fillStyle = '#ffcc58';
       g.fillRect(x - 6, y + 14, Math.max(1, Math.round(12 * (1 - c.t / PC_REQUEST_TIME))), 1);
     }
@@ -607,10 +714,7 @@ export function createRenderer(canvas, atlas) {
         g.strokeStyle = '#ffcc58';
         g.lineWidth = 2;
         g.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
-        const icon = request.request === 'drink' ? 'f_latte'
-          : request.request === 'snack' ? 'box'
-            : request.request === 'headset' ? 'musicbox' : 'star';
-        bubble(x + 8, y - 3 + (Math.floor(time * 2) % 2), icon);
+        bubble(x + 8, y - 3 + (Math.floor(time * 2) % 2), PC_REQUEST_ICONS[request.request]);
       }
     }
     for (const c of [...w.customers].sort((a, b) => a.y - b.y)) {
@@ -682,15 +786,22 @@ export function createRenderer(canvas, atlas) {
     }
   }
 
-  // 칸 둘레에 주황 테두리를 그린다(고른 가구, 사려는 가구 자리).
-  function tileMark(tx, ty) {
-    const x = PAD + tx * TILE, y = WALL_H + ty * TILE;
+  // 네모 둘레에 테두리를 그린다.
+  function frameMark(x, y, w, h, color = '#f58a1f') {
     g.fillStyle = '#fff7ea';
-    g.fillRect(x - 1, y - 1, 18, 2); g.fillRect(x - 1, y + 15, 18, 2);
-    g.fillRect(x - 1, y - 1, 2, 18); g.fillRect(x + 15, y - 1, 2, 18);
-    g.fillStyle = '#f58a1f';
-    g.fillRect(x, y, 16, 1); g.fillRect(x, y + 15, 16, 1);
-    g.fillRect(x, y, 1, 16); g.fillRect(x + 15, y, 1, 16);
+    g.fillRect(x - 1, y - 1, w + 2, 2); g.fillRect(x - 1, y + h - 1, w + 2, 2);
+    g.fillRect(x - 1, y - 1, 2, h + 2); g.fillRect(x + w - 1, y - 1, 2, h + 2);
+    g.fillStyle = color;
+    g.fillRect(x, y, w, 1); g.fillRect(x, y + h - 1, w, 1);
+    g.fillRect(x, y, 1, h); g.fillRect(x + w - 1, y, 1, h);
+  }
+  // 벽 자리의 네모
+  const slotRect = (s, slot) => (slot.kind === 'window' ? [WINDOW_X + wallShift(s), WINDOW_Y, 28, 20] : [Math.round(slotCenter(s, slot.x)) - 9, 5, 18, 22]);
+  // 가구가 놓일(놓인) 자리를 테두리로 알려 준다(고른 가구, 사려는 가구, 끌고 있는 가구).
+  function placeMark(s, type, x, y, color) {
+    const slot = y === WALL_ROW && wallSlots(s).find(slot => slot.x === x);
+    if (slot) frameMark(...slotRect(s, slot), color);
+    else if (y !== WALL_ROW) frameMark(PAD + x * TILE, WALL_H + y * TILE, TILE * widthOf(type), TILE, color);
   }
 
   function drawEdit(s, e, time) {
@@ -702,15 +813,30 @@ export function createRenderer(canvas, atlas) {
     g.fillStyle = 'rgba(91,155,216,0.38)';
     for (const c of queueLine()) g.fillRect(PAD + c.x * TILE + 2, WALL_H + c.y * TILE + 2, TILE - 4, TILE - 4);
     const blink = Math.floor(time * 3) % 2 === 0;
+    // 벽 장식을 고르면 걸 수 있는 자리를 모두 알려 준다.
+    const hanging = e.place && FURN[e.place].wall;
+    if (hanging) for (const slot of wallSlots(s)) if (slot.kind === hanging) frameMark(...slotRect(s, slot), blink ? '#f58a1f' : '#ffb35c');
     const sel = s.items.find(i => i.id === e.sel);
-    if (sel && blink) tileMark(sel.x, sel.y);
+    if (sel && blink && !e.drag) placeMark(s, sel.type, sel.x, sel.y);
+    // 끌고 있는 가구: 놓을 수 있으면 주황, 없으면 빨강 테두리
+    if (e.drag) {
+      const it = s.items.find(i => i.id === e.drag.id);
+      placeMark(s, it.type, e.drag.x, e.drag.y, e.drag.ok ? '#f58a1f' : '#e2432c');
+      if (e.drag.y !== WALL_ROW) {
+        g.globalAlpha = 0.8;
+        sprOnTile(furnOf(it.type).sprite, e.drag.x, e.drag.y, -2, widthOf(it.type));
+        g.globalAlpha = 1;
+      }
+    }
     // 구매 확정을 기다리는 것: 가구는 놓일 자리에 흐리게, 바닥은 칠할 칸을 깜빡여서 보여 준다.
     const p = e.pending;
     if (p?.kind === 'furn') {
-      tileMark(p.x, p.y);
-      g.globalAlpha = blink ? 0.9 : 0.6;
-      sprOnTile(furnOf(p.type).sprite, p.x, p.y);
-      g.globalAlpha = 1;
+      placeMark(s, p.type, p.x, p.y);
+      if (p.y !== WALL_ROW) {
+        g.globalAlpha = blink ? 0.9 : 0.6;
+        sprOnTile(furnOf(p.type).sprite, p.x, p.y, 0, widthOf(p.type));
+        g.globalAlpha = 1;
+      }
     } else if (p?.kind === 'floor' && blink) {
       g.fillStyle = 'rgba(255,255,255,0.35)';
       for (const i of p.tiles) g.fillRect(PAD + (i % s.cols) * TILE, WALL_H + Math.floor(i / s.cols) * TILE, TILE, TILE);
@@ -734,11 +860,13 @@ export function createRenderer(canvas, atlas) {
     if (nowMs - skyMs > 1000) { sky = skyAt(new Date(nowMs)); skyMs = nowMs; }
     drawRoom(s, time);
 
-    const list = [];
-    for (const it of s.items) {
-      if (FURN[it.type].block) list.push({ key: it.y + 0.5, draw: () => drawItem(it, time) });
-      else sprOnTile(furnOf(it.type).sprite, it.x, it.y);
-    }
+    const list = [], dragged = G.edit?.drag?.id;
+    const flat = s.items.filter(it => it.y !== WALL_ROW && !FURN[it.type].block && it.id !== dragged);
+    for (const it of flat) if (FURN[it.type].under) sprOnTile(FURN[it.type].sprite, it.x, it.y); // 러그가 가장 아래
+    for (const it of flat) if (!FURN[it.type].under) sprOnTile(FURN[it.type].sprite, it.x, it.y);
+    for (const it of s.items) if (FURN[it.type].block && it.id !== dragged) list.push({ key: it.y + 0.5, draw: () => drawItem(it, time) });
+    // PC석 앞 칸에는 의자가 놓인다. 모니터를 보고 앉은 손님은 등받이가 가린다.
+    for (const seat of pcSeats()) if (seat.id !== dragged) list.push({ key: seat.y + (seat.ty < seat.y ? 0.65 : 0.45), draw: () => sprOnTile(`pcchair_${seat.kind}`, seat.x, seat.y, -1) });
     for (const c of w.customers) {
       const seated = (c.state === 'wait' || c.state === 'eat' || c.state === 'rest') && c.seat && !c.seat.stand;
       list.push({ key: c.y + (seated ? 0.6 : 0.55), draw: () => drawCustomer(c, time) });
@@ -765,15 +893,27 @@ export function createRenderer(canvas, atlas) {
     }
   }
 
-  // 화면 좌표의 가구를 찾는다. 키 큰 가구는 윗부분 8px까지 눌린다.
+  // 화면 좌표의 가구를 찾는다. 키 큰 가구는 윗부분 8px까지 눌리고, 러그는 위에 놓인 것이 없을 때만 잡힌다.
   function pickItem(px, py) {
+    if (py < WALL_H - 5) {
+      const slot = slotAt(px);
+      const hung = slot && G.state.items.find(it => it.y === WALL_ROW && it.x === slot.x);
+      if (hung) return hung;
+    }
     let best = null;
     for (const it of G.state.items) {
-      const x = PAD + it.x * TILE, y = WALL_H + it.y * TILE;
+      if (it.y === WALL_ROW) continue;
+      const x = PAD + it.x * TILE, y = WALL_H + it.y * TILE, under = !!FURN[it.type].under;
       const extra = atlas[furnOf(it.type).sprite].height > TILE ? 8 : 0;
-      if (px >= x && px < x + TILE && py >= y - extra && py < y + TILE && (!best || it.y > best.y)) best = it;
+      if (px < x || px >= x + TILE * widthOf(it.type) || py < y - extra || py >= y + TILE) continue;
+      if (!best || (best.under && !under) || (best.under === under && it.y > best.it.y)) best = { it, under };
     }
-    return best;
+    return best?.it || null;
+  }
+  // 화면 가로 좌표에 있는 벽 자리. 없으면 null.
+  function slotAt(px) {
+    const s = G.state;
+    return wallSlots(s).find(slot => { const [x, , w] = slotRect(s, slot); return px >= x - 1 && px < x + w + 1; }) || null;
   }
 
   const floorURL = id => floors[id].toDataURL();
@@ -790,5 +930,5 @@ export function createRenderer(canvas, atlas) {
     return petURLs.get(key);
   }
 
-  return { draw, pickItem, floorURL, wallURL, petURL };
+  return { draw, pickItem, slotAt, floorURL, wallURL, petURL };
 }
