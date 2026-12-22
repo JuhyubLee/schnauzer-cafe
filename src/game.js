@@ -4,7 +4,7 @@ import {
   PETS, PET_SLOTS, PET_NAME_MAX, WEAR, START_ROWS, START_COLS, START_DOOR, EXPANSIONS, WIDENINGS, EXPAND_DIRS,
   STOVE_SPEED, STOVE_UPGRADE_COST, PHOTO_MAX_CHARS, TREATS, TREATS_PER_DAY, SHOP_TYPES, FIRST_SHOP, SHOP_RECIPES, SHOP_NAME_MAX,
   MANAGER_RATE, STAY_REST, REGULAR_EVERY, DISPLAY_PULL, DISPLAY_BONUS, FIT_TIME, POSE_TIME,
-  SHELF_CAP, PICK_TIME, EMPTY_WAIT, QUEUE_MAX, PC_USE_TIME, PC_REQUEST_DELAY, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_REQUESTS, PC_PURPOSES, PC_PURPOSE_TIME, pcSeatPrice, pcSeatMatch, PC_REQUEST_STATIONS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
+  SHELF_CAP, PICK_TIME, EMPTY_WAIT, QUEUE_MAX, PC_USE_TIME, PC_REQUEST_DELAY, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_REQUESTS, PC_PURPOSES, PC_PURPOSE_TIME, PC_SEAT_XP, PC_REQUEST_XP, pcSeatPrice, pcSeatMatch, PC_REQUEST_STATIONS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
   GUEST_BOOK_MAX, GUEST_NAMES, GUEST_MILESTONES,
   levelOf, stoveLimit, onSale, bondOf, dayKey, shopOf, furnIn, stayRounds, regularGift, sellPrice, basketStops, bundleBonus, keepOf,
 } from './data.js';
@@ -467,7 +467,7 @@ export function hint() {
     case 12: return '진열대와 냉장고를 누르면 창고의 물건을 채워요';
     case 13: return `계산대 앞에 온 손님을 누르면 계산! 기다리면 ${josa(s.pets[0].name, '이', '가')} 해 줘요`;
     case 20: return G.world.pcPending != null ? '노란 테두리의 빈 PC석을 눌러 주세요' : '기다리는 손님을 누른 뒤 빈 PC석을 눌러 자리를 정해 주세요';
-    case 21: return '손님이 이용하는 동안 머리 위 요청을 눌러 해결해 주세요';
+    case 21: return '손님 머리 위에 요청이 뜨면 노란 테두리의 가구를 눌러 해결해 주세요';
     case 22: return '손님이 나가면 이용료를 받아요. PC석을 더 놓아 보세요';
     default: return '';
   }
@@ -481,8 +481,11 @@ export function unlocksAt(lv) {
   for (const f of Object.values(FURN)) if (here(f) && f.lv === lv && lv > 1 && !f.season) out.push({ icon: f.sprite, text: `새 가구: ${f.name}` });
   for (const f of Object.values(FLOORS)) if (here(f) && f.lv === lv && lv > 1) out.push({ text: `새 바닥: ${f.name}` });
   for (const w of Object.values(WALLS)) if (here(w) && w.lv === lv && lv > 1) out.push({ text: `새 벽지: ${w.name}` });
-  for (const [id, t] of Object.entries(CUSTOM_TIERS)) if (t.lv === lv && lv > 1) out.push({ text: `나만의 ${words.item}: ${words.tiers[id]} 등급` });
-  if (stoveLimit(lv) > stoveLimit(lv - 1)) out.push({ icon: maker.sprite, text: `${josa(maker.name, '을', '를')} ${stoveLimit(lv)}개까지 놓을 수 있어요` });
+  // 만드는 일이 없는 가게(PC방)에는 나만의 메뉴와 만드는 기구가 없다.
+  if (SHOP_TYPES[type].maker) {
+    for (const [id, t] of Object.entries(CUSTOM_TIERS)) if (t.lv === lv && lv > 1) out.push({ text: `나만의 ${words.item}: ${words.tiers[id]} 등급` });
+    if (stoveLimit(lv) > stoveLimit(lv - 1)) out.push({ icon: maker.sprite, text: `${josa(maker.name, '을', '를')} ${stoveLimit(lv)}개까지 놓을 수 있어요` });
+  }
   // 새 친구는 가장 높은 가게 레벨로 열린다. 다른 가게가 이미 넘은 레벨이면 새 소식이 아니다.
   const otherBest = Math.max(0, ...myShops().filter(shop => shop !== G.state).map(shop => levelOf(shop.xp)));
   if (lv > otherBest && PET_SLOTS.some((slot, i) => i > 0 && slot.lv === lv)) out.push({ text: '새 동물 친구를 데려올 수 있어요' });
@@ -1101,6 +1104,7 @@ export function pcServe(c, byHand = false) {
   G.state.coins += PC_REQUEST_BONUS;
   bump('pcRequest', 1);
   bump('earn', PC_REQUEST_BONUS);
+  addXp(PC_REQUEST_XP);
   G.world.floats.push({ kind: 'coin', n: PC_REQUEST_BONUS, x: c.x, y: c.y, t: 0 });
   c.state = 'pc_use';
   c.t = c.useT;
@@ -1195,7 +1199,7 @@ function finishPcCustomer(c) {
   }
   G.world.floats.push({ kind: 'coin', n: price, x: c.x, y: c.y, t: 0 });
   emit('sale');
-  addXp(1);
+  addXp(PC_SEAT_XP[c.seat.kind]);
   completeGuest(c);
   if (happy) {
     c.rounds = 2;

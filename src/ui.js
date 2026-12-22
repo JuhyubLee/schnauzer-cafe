@@ -588,7 +588,8 @@ export function initUI({ atlas, renderer }) {
     const lockedAt = x => x.lv > levelIn(shopOf(x));
     const lvLabel = x => (shopOf(x) === s.type ? `Lv ${x.lv}` : `${shopNo(shopOf(x))}호점 Lv ${x.lv}`);
     if (e.tab === 'furn') {
-      const list = Object.entries(FURN).filter(([, f]) => f.group === e.group && !f.fixed); // 계산대처럼 처음부터 놓여 있는 것은 팔지 않는다
+      // 계산대처럼 처음부터 놓여 있는 것은 팔지 않는다. 만드는 일이 없는 가게(PC방)에는 만드는 기구를 놓지 않는다.
+      const list = Object.entries(FURN).filter(([id, f]) => f.group === e.group && !f.fixed && (id !== 'stove' || SHOP_TYPES[s.type].maker));
       if (e.group === 'season') list.sort((a, b) => onSale(b[1]) - onSale(a[1])); // 지금 파는 것을 앞에
       return list.map(([id]) => {
         const f = furnOf(id);

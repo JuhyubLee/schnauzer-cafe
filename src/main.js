@@ -263,6 +263,7 @@ onBack(ui.back);
 const SYNC_EVERY = 15;
 let last = performance.now(), uiT = 0, syncT = SYNC_EVERY - 3, saved = '';
 function frame(now) {
+  requestAnimationFrame(frame); // 먼저 예약한다. 이번 프레임에서 오류가 나도 게임이 멈추지 않게
   // 첫 프레임은 브라우저가 주는 시각(now)이 last보다 이를 수 있어서, 시간이 거꾸로 가지 않게 0 아래로는 내리지 않는다.
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
@@ -271,7 +272,6 @@ function frame(now) {
   if ((uiT += dt) > 0.25) { uiT = 0; ui.refresh(); checkAudio(); }
   if (G.state.started && !G.visit && saveText() !== saved) saved = save();
   if ((syncT += dt) > SYNC_EVERY) { syncT = 0; ui.syncShop(); }
-  requestAnimationFrame(frame);
 }
 fit();
 requestAnimationFrame(frame);

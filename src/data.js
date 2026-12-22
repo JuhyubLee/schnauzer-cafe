@@ -252,7 +252,7 @@ export const GIFTS_PER_DAY = 3;
 export const MAX_PINNED_FRIENDS = 3;
 
 // 앱 정보. 버전은 스토어에 올릴 때마다 올린다(android/app/build.gradle, ios 프로젝트와 같이).
-export const APP_VERSION = '1.8.1';
+export const APP_VERSION = '1.8.2';
 // 웹 버전이 있는 주소. 초대장 링크와 개인정보 처리방침이 여기에 있다. 바꾸면 이미 보낸 초대장이 안 열린다.
 export const SITE_URL = 'https://juhyublee.github.io/schnauzer-cafe/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
@@ -326,7 +326,7 @@ export const PHOTO_MAX_CHARS = 12000;
 
 // 가게 종류. 적은 순서가 1호점, 2호점이다. 저장의 맨 위에는 언제나 첫 가게(FIRST_SHOP)를 둔다. 예전 버전이 그 모양만 읽을 수 있어서다.
 // 다른 가게의 값은 저장의 others에 들어간다(game.js의 '가게 여러 개').
-// icon: 골목 화면에서 가게를 나타내는 그림, maker: 만드는 기구의 이름과 그림(만드는 중 그림은 이름 뒤에 _on)
+// icon: 골목 화면에서 가게를 나타내는 그림, maker: 만드는 기구의 이름과 그림(만드는 중 그림은 이름 뒤에 _on). 만드는 일이 없는 가게(PC방)에는 없다
 // make: 만드는 일을 부르는 말, unit: 물건을 세는 말
 // stand: 손님이 앉지 않고 옷걸이(rack) 옆에 서서 고르는 가게. 처음에 테이블 대신 옷걸이가 놓인다.
 // stay: 손님이 한 번 먹고 가지 않고 머물며 여러 번 시키는 가게(아래 STAY_ROUNDS).
@@ -366,7 +366,6 @@ export const SHOP_TYPES = {
   pc: {
     name: 'PC방', icon: 'f_latte', make: '운영', unit: '손님', pc: true,
     trait: '원하는 자리에 앉히고 이용 중 요청을 해결해요.',
-    maker: { name: '관리 데스크', sprite: 'pcdesk' },
     custom: { item: '메뉴', sample: '게임 이용권', tiers: FOOD_TIERS, templates: ['blank'] },
     opens: { after: 'conv', lv: 12, price: 40000 },
   },
@@ -414,6 +413,9 @@ export const PC_PURPOSE_ICONS = {
 };
 export const PC_PURPOSE_TIME = { game: 0, video: 8, work: 5, pair: 6, quick: -5 };
 export const PC_SEAT_PRICE = { any: 0, comfort: 5, power: 12, quiet: 8, pair: 25 };
+// 이용을 마친 손님이 주는 경험치. 다른 가게는 만들 때와 팔 때 오르고, PC방은 여기서만 오른다. 요청을 해결하면 PC_REQUEST_XP를 더 얻는다.
+export const PC_SEAT_XP = { any: 1, comfort: 2, power: 3, quiet: 4, pair: 5 };
+export const PC_REQUEST_XP = 1;
 export const pcSeatPrice = kind => PC_SEAT_PRICE[kind] || 0;
 export const pcSeatMatch = (purpose, kind) => {
   const preferred = { game: 'power', video: 'comfort', work: 'quiet', pair: 'pair', quick: 'any' }[purpose];
