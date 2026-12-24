@@ -2,6 +2,7 @@
 // 새 그림을 추가할 때는 def()로 등록하면 된다. outline 기본값은 true(바깥선 자동 추가).
 // 1.9.0에서 더한 가구와 벽 장식은 sprites-furn.js에 있다.
 import { FURN_ART } from './sprites-furn.js';
+import { ramenRows } from './ramen.js';
 
 export const PAL = {
   k: '#3b2b2b', K: '#1e1616',
@@ -186,6 +187,32 @@ const SEWING = base => [
 ];
 def('sewing', SEWING('..kwwwwwwwwwwk..'), { outline: false });
 def('sewing_on', SEWING('..kpPpPpPpPwwk..'), { outline: false });
+
+// PC방의 만드는 기구: 라면 조리기. 노란 냄비가 올라가 있고, 켜지면 뚜껑이 열려 라면이 끓고 화면에 시간이 나온다.
+const COOKER = (lid, screen) => [
+  '................',
+  ...lid,
+  '..kkkkkkkkkkkk..',
+  '.kkywyyyyyyYkkk.',
+  '.k.kwyyyyyyYk.k.',
+  '...kyyyyyyyYk...',
+  '...kkkkkkkkkk...',
+  'kkkkkkkkkkkkkkkk',
+  'kllllllllllllllk',
+  'kllllllllllllggk',
+  'kkkkkkkkkkkkkkkk',
+  'koooooooooooooOk',
+  'kokkkkkkkkkooook',
+  `kok${screen[0]}korrok`,
+  `kok${screen[1]}kooook`,
+  `kok${screen[2]}konnok`,
+  'kokkkkkkkkkooook',
+  'koooooooooooooOk',
+  ...STOVE_BOTTOM.slice(1),
+];
+const STEEL = { o: '#7a86a8', O: '#5b6688' };
+def('cooker', COOKER(['.......kk.......', '....kkkyykkk....', '...kywyyyyyYk...'], ['GGGGGGG', 'GlGGGGG', 'GGGGGGG']), { outline: false, pal: STEEL });
+def('cooker_on', COOKER(['................', '....rkyykrkk....', '...kryyryyryk...'], ['rGrrGrr', 'rGGrGrG', 'rGrrGrr']), { outline: false, pal: STEEL });
 
 const PLANT_ROWS = [
   '................',
@@ -1319,6 +1346,12 @@ const toBack = head => head.map((r, i) => {
   return row.slice(0, at) + shine + row.slice(at + shine.length);
 });
 
+// 두 팔을 번쩍 든 뒷모습(PC방에서 게임을 이겼을 때)
+const armsUp = head => head.map((r, i) => {
+  if (i < 2 || i > 10) return r;
+  const arm = i < 4 ? 'ss' : 'vv';
+  return r[0] + arm + r.slice(3, 13) + arm + r[15];
+});
 const HAIR = [['#4a3328', '#6b4c3b'], ['#2b2530', '#4b4358'], ['#a9713f', '#c68f59'], ['#e3b04b', '#f5cf7a'], ['#7a4a6e', '#9a668d'], ['#c2552d', '#dd7a50']];
 const SHIRT = [['#6aa0e0', '#3f6fb3'], ['#66ad5c', '#3f7a45'], ['#f7a8a0', '#e07a78'],
   ['#ffd34d', '#e0a520'], ['#fff7ea', '#cfd2d9'], ['#b48be0', '#8560b8']];
@@ -1335,6 +1368,7 @@ for (let i = 0; i < CUSTOMER_LOOKS; i++) {
   def(`cust${i}_back_a`, [...toBack(head), ...LEGS.a], { pal });
   def(`cust${i}_back_b`, [...toBack(head), ...LEGS.b], { pal });
   def(`cust${i}_back_sit`, [...toBack(head), ...LEGS.sit], { pal });
+  def(`cust${i}_back_cheer`, [...armsUp(toBack(head)), ...LEGS.sit], { pal });
 }
 
 // ───── 음식 ─────
@@ -1506,6 +1540,137 @@ def('f_egg', [
   '..KBBBBBBBBBBK..',
   '...KKKKKKKKKK...',
   '................',
+  '................',
+  '................',
+]);
+
+// PC방(5호점) 메뉴. 라면은 ramen.js가 국물과 토핑으로 그린다.
+def('f_ramen', ramenRows({ soup: 'red', tops: ['leek'] }));
+def('f_cheeseramen', ramenRows({ soup: 'red', tops: ['cheese', 'egg'] }));
+def('f_jjajang', ramenRows({ soup: 'black', tops: ['egg'] }));
+def('f_corndog', [
+  '................',
+  '................',
+  '.....aaaaaa.....',
+  '....atraaaat....',
+  '....aarraaat....',
+  '....aaarraat....',
+  '....aaaarraT....',
+  '....aaarraaT....',
+  '....aarraaaT....',
+  '....tarraaaT....',
+  '....taarraTT....',
+  '.....tTTTTT.....',
+  '.......cc.......',
+  '.......cC.......',
+  '................',
+  '................',
+]);
+def('f_fries', [
+  '................',
+  '................',
+  '....y..yy..y....',
+  '...yy.yaay.yy...',
+  '...yayyayayay...',
+  '...yayyayayay...',
+  '...rayyayyyar...',
+  '...rryyyyyyrr...',
+  '...rrrrrrrrrr...',
+  '...rrrwwwwrrr...',
+  '...rrrwwwwrrr...',
+  '...rrrrrrrrrr...',
+  '....rrrrrrrr....',
+  '....RRRRRRRR....',
+  '................',
+  '................',
+]);
+def('f_friedrice', [
+  '................',
+  '................',
+  '................',
+  '.....wwwww......',
+  '....wwyyywww....',
+  '...wwwyyywwwo...',
+  '...owwwwwwwoao..',
+  '..oaowwwooaonoo.',
+  '..onoaoroaooaoo.',
+  '.ooaooaonooroao.',
+  '.wwwwwwwwwwwwww.',
+  '.lwwwwwwwwwwwwl.',
+  '..llllllllllll..',
+  '................',
+  '................',
+  '................',
+]);
+def('f_skewer', [
+  '................',
+  '................',
+  '....RrrrrrrR....',
+  '....rpprrrrr....',
+  '....wwwwwwww....',
+  '....wowwwwol....',
+  '....RrrrrrrR....',
+  '....rpprrrrr....',
+  '....wwwwwwww....',
+  '....wwowwwol....',
+  '....RrrrrrrR....',
+  '....rpprrrrr....',
+  '.......cc.......',
+  '.......cC.......',
+  '................',
+  '................',
+]);
+def('f_katsudon', [
+  '................',
+  '................',
+  '................',
+  '....tttttttt....',
+  '..yttBttBttBty..',
+  '.yytTBtTBtTBtyy.',
+  '.wytTBtTBtTBtyw.',
+  '.wwyTTyTTyTTyww.',
+  '.KKwwyyywwyywKK.',
+  '.rRKKKKKKKKKKRr.',
+  '.rrrrrrrrrrrrrr.',
+  '..rrrrrrrrrrrr..',
+  '..RRrrrrrrrrRR..',
+  '....RRRRRRRR....',
+  '................',
+  '................',
+]);
+def('f_chicken', [
+  '................',
+  '................',
+  '.ww..RRRR.......',
+  '.wwwRrorrRRRR...',
+  '...RrorrrRrorR..',
+  '...RrrryRrorrR..',
+  '..RRRrrrRrryrRw.',
+  '..RorrRRRrrrRww.',
+  '..ooooooooooooo.',
+  '..owwoowwoowwoo.',
+  '..owwoowwoowwo..',
+  '...owoowwoowoo..',
+  '...owoowwoowo...',
+  '....OOOOOOOO....',
+  '................',
+  '................',
+]);
+def('f_pizza', [
+  '................',
+  '................',
+  '..tttttttttttt..',
+  '.taaaaaaaaaaaaT.',
+  '..yyyyyyyyyyyy..',
+  '..yrrryyyyrrry..',
+  '...rRryynyrRr...',
+  '...yyyyyyyyyy...',
+  '....yynrryyy....',
+  '....yyrRryny....',
+  '.....yyyyyy.....',
+  '.....yynyyy.....',
+  '......yyyy......',
+  '.......yy.......',
   '................',
   '................',
 ]);

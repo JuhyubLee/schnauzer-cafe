@@ -774,6 +774,9 @@ for (const [name, frames] of Object.entries({
   pair: [['uuuuKKpppp', 'uruuKKpppp', 'uuuuKKppyp', 'nnnnKKPPPP'], ['uuuuKKpppp', 'uuuuKKppyp', 'uruuKKpppp', 'nnnnKKPPPP']],
   quick: [['UUUUUUUUUU', 'wwGGGGGwww', 'wuuwGGGGww', 'wuuwGGGwww'], ['UUUUUUUUUU', 'wuuwGGGGww', 'wuuwGGGwww', 'wwwwwwwwww']],
   fix: [['wKGwlKGwKl', 'KlwGKwGKlw', 'GwKlGlKwGK', 'lKGwKGwlKw'], ['KGwlKwKGlK', 'wKGKlGwKwG', 'lGwKwKGlKw', 'GwKlGwKKGl']],
+  // 게임에서 이겼을 때와 졌을 때(render.js의 손님 반응)
+  win: [['yyyyrryyyy', 'yyrrrrrryy', 'yyyrrrryyy', 'yyrryyrryy'], ['wwwwrrwwww', 'wwrrrrrrww', 'wwwrrrrwww', 'wwrrwwrrww']],
+  lose: [['GGGGGGGGGG', 'GKGKGGKGKG', 'GGKGGGGKGG', 'GKGKGGKGKG'], ['GGGGGGGGGG', 'GKGKGGKGKG', 'GGKGGGGKGG', 'GKGKGGKGKG']],
 })) frames.forEach((rows, i) => ART.push([`pcscr_${name}_${i}`, rows, { outline: false }]));
 // 받은 헤드셋: 손님 그림 위에 같은 자리로 겹쳐 그린다.
 ART.push(['pcheadset', [
@@ -786,6 +789,61 @@ ART.push(['pcheadset', [
   '.rrK........Krr.',
   '.RRK........KRR.',
 ], { outline: false }]);
+
+// 손님이 먹고 간 자리에 남는 것. 책상 위에 놓인다. 누르면 치운다.
+const small = (name, lines) => add(name, lines, {}, { w: 12 });
+small('mess_food', [
+  '.......cc.',
+  '.....cc...',
+  'yRooccooRy',
+  'yyoooooRyy',
+  '.yyyyyyyy.',
+  '..aaaaaa..',
+]);
+small('mess_snack', [
+  '.rrrrr....',
+  'ryyyyrK.a.',
+  'ryyyyrK...',
+  'rrrrrrK.a.',
+  '.RRRRR.a..',
+]);
+small('mess_drink', [
+  '..........',
+  '.uuuuuul..',
+  'uuwwuuull.',
+  'uuwwuuull.',
+  '.UUUUUUlUU',
+]);
+// 치울 자리 위에 뜨는 말풍선 그림: 빗자루와 반짝임
+addIcon('pi_clean', [
+  '..........bb',
+  '.U.......bb.',
+  'UwU.....bb..',
+  '.U.....bb...',
+  '......bb....',
+  '....rrrr....',
+  '...yyrrr..U.',
+  '..yayyrr.UwU',
+  '.yayayyr..U.',
+  'yayayyy.....',
+]);
+// 먹을 것이 다 떨어진 조리기 위에 뜨는 말풍선 그림: 불 위의 냄비
+addIcon('pi_cook', [
+  '.....kk.....',
+  '...yyyyyy...',
+  '..yyyyyyyy..',
+  '.kkkkkkkkkk.',
+  'YyyyyyyyyyyY',
+  '.yyyyyyyyyy.',
+  '..YYYYYYYY..',
+  '............',
+  '..r...r..r..',
+  '.ror.rorror.',
+  '.oyo.oyooyo.',
+]);
+// 손님의 반응: 웃긴 영상을 볼 때(ㅋㅋ), 작업하다가 좋은 생각이 났을 때
+ART.push(['rx_lol', ['...........', '.wwww.wwww.', '....w....w.', '.wwww.wwww.', '....w....w.', '....w....w.', '...........']]);
+ART.push(['rx_idea', ['.........', '...yyy...', '..ywyyy..', '..yyyyy..', '..yyyyy..', '...yyy...', '...lll...', '...ggg...', '.........']]);
 
 add('pcshelf', [
   'KKKKKKKKKKKKKK',

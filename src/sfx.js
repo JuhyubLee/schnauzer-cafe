@@ -18,10 +18,11 @@ const SOUNDS = {
   bell: [[2093, 0.06], [2637, 0.3]], // 손님이 들어올 때 문에 달린 종
   miss: [[330, 0.09], [247, 0.16]], // 손님이 끝내 못 받고 나갈 때
   ask: [[784, 0.05], [1047, 0.09]], // PC방 손님이 부탁할 때
+  clean: [[1175, 0.05], [1568, 0.1]], // 먹고 간 자리를 치웠을 때
 };
 // 기본은 네모난 소리(square)를 0.05 크기로 낸다. 여기 적은 소리만 다르게 낸다 [소리 결, 크기].
-// 종, 놓친 소리, 부탁하는 소리는 손님마다 나므로 다른 소리보다 작게 낸다.
-const TONES = { bell: ['sine', 0.06], miss: ['square', 0.035], ask: ['triangle', 0.09] };
+// 종, 놓친 소리, 부탁하는 소리, 치우는 소리는 손님마다 나므로 다른 소리보다 작게 낸다.
+const TONES = { bell: ['sine', 0.06], miss: ['square', 0.035], ask: ['triangle', 0.09], clean: ['triangle', 0.09] };
 
 // 동물 친구의 목소리. 종마다 다르다. 톱니 소리(목청)를 입 모양의 울림 두 개에 통과시켜 만든다.
 // 맨 소리 그대로면 삑 하는 효과음처럼 들리고 폰 스피커에서 잘 안 들려서(2026-11-16 사용자: "짖는 소리가 안 들려") 이렇게 바꿨다.
@@ -134,7 +135,7 @@ export function sfx(name) {
   }
 }
 
-// 0.2초짜리 흰 소음. 짖는 첫머리의 거친 숨에 쓴다. 오디오 장치마다 한 번 만든다.
+// 0.2초짜리 흰 소음. 짖는 첫머리의 거친 숨과 키보드 소리에 쓴다. 오디오 장치마다 한 번 만든다.
 const noises = new WeakMap();
 function noiseOf(ac) {
   if (!noises.has(ac)) {
@@ -143,6 +144,28 @@ function noiseOf(ac) {
     noises.set(ac, buf);
   }
   return noises.get(ac);
+}
+
+// PC방에 깔리는 키보드 소리: 아주 짧은 소음을 서너 번에서 여덟 번 타닥타닥 낸다. 자꾸 나는 소리라 다른 효과음보다 훨씬 작게 낸다.
+const KEY_VOL = 0.11;
+export function typing() {
+  if (!G.state.sound) return;
+  const ac = audioCtx();
+  if (!ac) return;
+  let t = ac.currentTime + 0.02;
+  for (let n = 3 + Math.floor(Math.random() * 6); n > 0; n--) {
+    const src = ac.createBufferSource(), band = ac.createBiquadFilter(), gain = ac.createGain();
+    src.buffer = noiseOf(ac);
+    band.type = 'bandpass';
+    band.frequency.value = 1500 + Math.random() * 1500; // 키마다 높이가 조금씩 다르다
+    band.Q.value = 2.5;
+    gain.gain.setValueAtTime(KEY_VOL * (0.6 + Math.random() * 0.4), t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+    src.connect(band).connect(gain).connect(ac.destination);
+    src.start(t, Math.random() * 0.15);
+    src.stop(t + 0.04);
+    t += 0.06 + Math.random() * 0.1;
+  }
 }
 
 // 값을 처음 → 가운데(길이의 30%) → 끝으로 미끄러뜨린다. 숫자 하나면 그 값 그대로다.

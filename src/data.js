@@ -48,6 +48,17 @@ export const RECIPES = [
   { id: 'chocobar', name: '초콜릿', icon: 'f_chocobar', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70, shop: 'conv' },
   { id: 'dosirak', name: '도시락', icon: 'f_dosirak', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110, shop: 'conv', keep: 'cold' },
   { id: 'snackbox', name: '과자 선물 상자', icon: 'f_snackbox', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, shop: 'conv' },
+  // PC방(5호점, 2.2.0). 자리로 가져다주는 값(PC_REQUEST_BONUS)이 더 붙는다(game.js의 priceOf).
+  { id: 'ramen', name: '얼큰 라면', icon: 'f_ramen', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3, shop: 'pc' },
+  { id: 'corndog', name: '케첩 핫도그', icon: 'f_corndog', lv: 1, cost: 20, time: 40, n: 5, price: 9, xp: 5, shop: 'pc' },
+  { id: 'cheeseramen', name: '치즈 계란 라면', icon: 'f_cheeseramen', lv: 2, cost: 55, time: 120, n: 8, price: 15, xp: 12, shop: 'pc' },
+  { id: 'fries', name: '감자튀김', icon: 'f_fries', lv: 2, cost: 12, time: 30, n: 6, price: 5, xp: 4, shop: 'pc' },
+  { id: 'friedrice', name: '김치볶음밥', icon: 'f_friedrice', lv: 3, cost: 90, time: 300, n: 8, price: 24, xp: 22, shop: 'pc' },
+  { id: 'skewer', name: '소시지 떡꼬치', icon: 'f_skewer', lv: 4, cost: 70, time: 480, n: 6, price: 28, xp: 26, shop: 'pc' },
+  { id: 'jjajang', name: '계란 짜장 라면', icon: 'f_jjajang', lv: 5, cost: 160, time: 900, n: 10, price: 36, xp: 45, shop: 'pc' },
+  { id: 'katsudon', name: '돈가스 덮밥', icon: 'f_katsudon', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70, shop: 'pc' },
+  { id: 'chicken', name: '양념 치킨', icon: 'f_chicken', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110, shop: 'pc' },
+  { id: 'pizza', name: '치즈 피자', icon: 'f_pizza', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, shop: 'pc' },
 ];
 export const RECIPE = Object.fromEntries(RECIPES.map(r => [r.id, r]));
 
@@ -360,7 +371,7 @@ export const GIFTS_PER_DAY = 3;
 export const MAX_PINNED_FRIENDS = 3;
 
 // 앱 정보. 버전은 스토어에 올릴 때마다 올린다(android/app/build.gradle, ios 프로젝트와 같이).
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 // 웹 버전이 있는 주소. 초대장 링크와 개인정보 처리방침이 여기에 있다. 바꾸면 이미 보낸 초대장이 안 열린다.
 export const SITE_URL = 'https://juhyublee.github.io/schnauzer-cafe/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
@@ -460,7 +471,7 @@ export const PHOTO_MAX_CHARS = 12000;
 
 // 가게 종류. 적은 순서가 1호점, 2호점이다. 저장의 맨 위에는 언제나 첫 가게(FIRST_SHOP)를 둔다. 예전 버전이 그 모양만 읽을 수 있어서다.
 // 다른 가게의 값은 저장의 others에 들어간다(game.js의 '가게 여러 개').
-// icon: 골목 화면에서 가게를 나타내는 그림, maker: 만드는 기구의 이름과 그림(만드는 중 그림은 이름 뒤에 _on). 만드는 일이 없는 가게(PC방)에는 없다
+// icon: 골목 화면에서 가게를 나타내는 그림, navIcon: 아래 첫 단추의 그림(안 적으면 icon), maker: 만드는 기구의 이름과 그림(만드는 중 그림은 이름 뒤에 _on)
 // make: 만드는 일을 부르는 말, unit: 물건을 세는 말
 // stand: 손님이 앉지 않고 옷걸이(rack) 옆에 서서 고르는 가게. 처음에 테이블 대신 옷걸이가 놓인다.
 // stay: 손님이 한 번 먹고 가지 않고 머물며 여러 번 시키는 가게(아래 STAY_ROUNDS).
@@ -469,8 +480,9 @@ export const PHOTO_MAX_CHARS = 12000;
 // words: 만드는 일을 그 가게에서 부르는 말. 안 적으면 { done: '완성', take: '꺼내기', stocked: '진열했어요', first: '만들어' }
 // trait: 그 가게만의 재미를 골목 화면에서 알려 주는 글. 카드의 좁은 칸에 두 줄로 들어가게 짧게 쓴다.
 // opens: 여는 조건. after 가게가 lv 레벨이 되면 그 가게의 지갑에서 price를 내고 연다.
-// custom: 나만의 메뉴를 그 가게에서 부르는 말. item: 파는 것을 부르는 말, sample: 이름 예시, tiers: 등급(CUSTOM_TIERS) 이름,
-//   templates: 고를 수 있는 밑그림(sprites.js의 ICON_TEMPLATES). 첫째가 처음에 깔려 있다.
+// custom: 나만의 메뉴를 그 가게에서 부르는 말. item: 파는 것을 부르는 말, own: 직접 만드는 것을 부르는 말(안 적으면 item), sample: 이름 예시,
+//   tiers: 등급(CUSTOM_TIERS) 이름, templates: 고를 수 있는 밑그림(sprites.js의 ICON_TEMPLATES). 첫째가 처음에 깔려 있다.
+//   ramen: 밑그림과 이름 예시 대신, 국물과 토핑을 고르면 그림과 이름이 저절로 나온다(ramen.js).
 const FOOD_TIERS = { quick: '간단 메뉴', meal: '든든 메뉴', special: '특별 메뉴' };
 export const SHOP_TYPES = {
   bunsik: {
@@ -498,13 +510,17 @@ export const SHOP_TYPES = {
     opens: { after: 'clothes', lv: 12, price: 30000 },
   },
   pc: {
-    name: 'PC방', icon: 'pi_pc', make: '운영', unit: '손님', pc: true, look: { wall: 'pcgrid', floor: 'pccarpet' },
-    trait: '손님을 자리에 앉혀요. 말풍선이 뜬 손님을 챙기면 단골이 돼요.',
-    custom: { item: '메뉴', sample: '게임 이용권', tiers: FOOD_TIERS, templates: ['blank'] },
+    name: 'PC방', icon: 'pi_pc', navIcon: 'f_ramen', make: '요리', unit: '개', pc: true, look: { wall: 'pcgrid', floor: 'pccarpet' },
+    maker: { name: '라면 조리기', sprite: 'cooker' },
+    trait: '손님을 자리에 앉히고 라면을 끓여 줘요. 잘 챙긴 손님은 단골이 돼요.',
+    words: { stocked: '만들어 뒀어요' },
+    custom: { item: '메뉴', own: '라면', tiers: { quick: '간단 라면', meal: '든든 라면', special: '특별 라면' }, ramen: true },
     opens: { after: 'conv', lv: 12, price: 40000 },
   },
 };
 export const shopWords = type => ({ done: '완성', take: '꺼내기', stocked: '진열했어요', first: '만들어', ...SHOP_TYPES[type].words });
+// 직접 만드는 것을 그 가게에서 부르는 말(메뉴, 옷, 라면)
+export const ownWord = type => SHOP_TYPES[type].custom.own || SHOP_TYPES[type].custom.item;
 export const FIRST_SHOP = 'bunsik';
 // 머무는 가게(stay)의 손님 한 명이 시키는 횟수: [분위기, 횟수]. 분위기가 그 값 이상이면 그 횟수만큼 시킨다.
 export const STAY_ROUNDS = [[0, 2], [15, 3], [40, 4]];
@@ -529,16 +545,17 @@ export const PC_FIRST_TIME = 26; // 처음 배우는 동안에는 짧게 쓰고 
 export const PC_REQUEST_TIME = 25; // 부탁을 들어줄 때까지 기다려 주는 시간(초)
 export const PC_REQUEST_BONUS = 8; // 부탁을 들어줬을 때 받는 코인
 export const PC_BASE_PRICE = 35; // 일반 PC석의 이용료
+export const PC_CLEAN_TIP = 2; // 먹고 간 자리를 직접 치웠을 때 받는 코인
 export const PC_HEARTS = 2; // 하트를 이만큼 채우고 나가는 손님은 팁을 주고 단골이 된다
 export const PC_FIX_TAPS = 3; // 멈춘 컴퓨터를 고칠 때 두드리는 횟수
 export const PC_STOCK_MAX = 20;
 export const PC_ORDER_N = 5;
 export const PC_ORDER_COST = { snack: 10, drink: 12 };
-// 자리(가구의 pcSeat)마다 이용료에 더하는 코인과, 이용을 마친 손님이 주는 경험치.
-// 다른 가게는 만들 때와 팔 때 경험치가 오르고, PC방은 여기서만 오른다. 부탁을 들어주면 PC_REQUEST_XP를 더 얻는다.
+export const PC_FOOD_PULL = 0.55; // 만들어 둔 음식이 있을 때, 아직 안 먹은 손님이 부탁할 차례에 음식을 시킬 확률
+// 자리(가구의 pcSeat)마다 이용료에 더하는 코인과, 이용을 마친 손님이 주는 경험치. 부탁을 들어주면 PC_REQUEST_XP를 더 얻고, 음식을 만들 때도 오른다.
 export const PC_SEATS = {
-  any: { price: 0, xp: 1 }, comfort: { price: 5, xp: 2 }, power: { price: 12, xp: 3 },
-  quiet: { price: 8, xp: 4 }, pair: { price: 25, xp: 5 }, premium: { price: 20, xp: 5 },
+  any: { price: 0, xp: 1 }, comfort: { price: 5, xp: 1 }, power: { price: 12, xp: 2 },
+  quiet: { price: 8, xp: 2 }, pair: { price: 25, xp: 3 }, premium: { price: 20, xp: 3 },
 };
 export const PC_REQUEST_XP = 1;
 // 손님이 온 까닭. likes: 좋아하는 자리(없으면 아무 데나), time: 이용 시간에 더하는 초, asks: 이용 시간의 어디쯤에서 부탁하는지, wants: 부탁하는 것
@@ -554,10 +571,12 @@ export const pcSuits = (purpose, kind) => {
   const { likes } = PC_PURPOSES[purpose];
   return !!likes && (kind === likes || (kind === 'premium' && likes !== 'pair'));
 };
-// 이용하다가 하는 부탁. from: 가져오는 곳(desk 관리 데스크, snack 간식 선반, drink 음료 냉장고. 뒤의 둘은 재고를 하나 쓴다), icons: 말풍선 그림
+// 이용하다가 하는 부탁. from: 가져오는 곳(desk 관리 데스크, snack 간식 선반, drink 음료 냉장고, cook 라면 조리기), icons: 말풍선 그림
+// snack과 drink는 재고(pcStock)를 하나 쓰고, food는 만들어 둔 음식(stock)을 하나 쓴다. 음식 그림은 시킨 메뉴의 것이고, 까닭과 상관없이 누구나 시킨다.
 // fix는 컴퓨터가 멈춘 것이라 가져올 것이 없고, 그 자리를 두드려 고친다.
 export const PC_REQUESTS = {
-  snack: { from: 'snack', icons: ['f_chips', 'f_cupnoodle', 'f_samgak'], hint: '간식을 찾아요. 손님을 누르면 가져다줘요' },
+  food: { from: 'cook', icons: [], hint: '손님이 배고파요. 누르면 음식을 가져다줘요' },
+  snack: { from: 'snack', icons: ['f_chips', 'f_chocobar', 'f_samgak'], hint: '간식을 찾아요. 손님을 누르면 가져다줘요' },
   drink: { from: 'drink', icons: ['f_coolpis', 'f_bananamilk', 'f_water'], hint: '음료를 찾아요. 손님을 누르면 가져다줘요' },
   headset: { from: 'desk', icons: ['pi_headset'], hint: '헤드셋을 찾아요. 손님을 누르면 가져다줘요' },
   fix: { from: null, icons: ['pi_fix'], hint: '컴퓨터가 멈췄어요! 톡톡 세 번 눌러 고쳐 주세요' },
@@ -581,7 +600,7 @@ export const furnIn = (shopType, id) => (id === 'stove' ? MAKERS[shopType] : FUR
 // 어디에 놓든 꾸미기만 하는 가구면 null.
 export function worksIn(shopType, id) {
   const f = FURN[id], shop = SHOP_TYPES[shopType];
-  if (id === 'stove') return !!shop.maker;
+  if (id === 'stove') return true;
   if (id === 'stool' || f.table) return !shop.stand && !shop.pc;
   if (f.rack || f.show || f.fit) return !!shop.display;
   if (f.goods || f.till) return !!shop.self;

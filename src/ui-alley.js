@@ -76,9 +76,8 @@ export function createAlleyUI({ icon, coin, toast, news, openSheet, closeSheet, 
           sfx('level');
           closeSheet();
           refresh();
-          toast(`${shopNo(type)}호점을 열었어요! ${SHOP_TYPES[type].maker
-            ? `${josa(furnOf('stove').name, '을', '를')} 눌러 처음 팔 것을 ${shopWords(type).first} 보세요`
-            : '곧 첫 손님이 와요'}`);
+          toast(`${shopNo(type)}호점을 열었어요! ${SHOP_TYPES[type].pc ? '곧 첫 손님이 와요'
+            : `${josa(furnOf('stove').name, '을', '를')} 눌러 처음 팔 것을 ${shopWords(type).first} 보세요`}`);
         },
       },
     });

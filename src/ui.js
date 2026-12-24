@@ -7,12 +7,12 @@ import {
 } from './game.js';
 import {
   PETS, BONDS, MAX_CUSTOM, APP_VERSION, PRIVACY_URL,
-  SONG_CHOICES, TRICKS, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, fmtTime, levelXp, levelOf, shopWords, keepOf,
-  STAY_ROUNDS, PC_REQUEST_BONUS, PC_BASE_PRICE,
+  SONG_CHOICES, TRICKS, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, fmtTime, levelXp, levelOf, shopWords, keepOf, ownWord,
+  STAY_ROUNDS, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_CLEAN_TIP,
 } from './data.js';
 import { $, esc, setText, setHTML, setSrc, copyText } from './dom.js';
 import { share } from './device.js';
-import { sfx, voice } from './sfx.js';
+import { sfx, voice, typing } from './sfx.js';
 import { syncMusic } from './music.js';
 import { createEditUI } from './ui-edit.js';
 import { createPetUI } from './ui-pet.js';
@@ -119,10 +119,10 @@ export function initUI({ atlas, renderer }) {
   const alleyUI = createAlleyUI({ ...kit, openVisit: () => visitUI.openNeighbors() });
 
   // ── 요리 ──
-  function openCook(stoveId = null) {
-    const lv = level(), s = G.state, { make, unit, self } = SHOP_TYPES[s.type]; // 요리·그릇, 만들기·벌처럼 가게마다 다른 말
-    if (SHOP_TYPES[s.type].pc) { pcUI.open(); return; }
-    const words = shopWords(s.type);
+  // stoveId: 누른 만드는 기구(없으면 비어 있는 것에 만든다), at: 열자마자 내려가 보여 줄 칸의 id
+  function openCook(stoveId = null, at = null) {
+    const lv = level(), s = G.state, { make, unit, self, pc } = SHOP_TYPES[s.type]; // 요리·그릇, 만들기·벌처럼 가게마다 다른 말
+    const words = shopWords(s.type), more = pc && pcUI.section(); // PC방에서는 간식과 음료도 여기서 채운다
     const rows = allRecipes().map(r => {
       const locked = r.lv > lv;
       // 진열해 둔 것(옷가게의 마네킹)은 값을 더 받는다. 편의점에서는 어디에 놓이는지(냉장고) 알려 준다.
@@ -138,12 +138,12 @@ export function initUI({ atlas, renderer }) {
         : row;
     }).join('');
     const lines = stoves().map(st => `<div class="stove-line" data-stove="${st.id}"></div>`).join('');
-    const item = SHOP_TYPES[s.type].custom.item; // 메뉴, 옷
+    const item = ownWord(s.type); // 메뉴, 옷, 라면
     const add = s.custom.length < MAX_CUSTOM
       ? `<button type="button" class="btn big" data-act="create">나만의 ${item} 만들기 (${s.custom.length}/${MAX_CUSTOM})</button>`
       : `<p class="muted center">나만의 ${josa(item, '을', '를')} ${MAX_CUSTOM}개 모두 만들었어요</p>`;
     const maker = furnOf('stove').name; // 화구, 커피 머신처럼 가게마다 다르다
-    openSheet(make, `<div>${lines}</div>${rows}${add}`, {
+    openSheet(pc ? '요리와 간식' : make, `<div>${lines}</div>${rows}${add}${more ? more.html : ''}`, {
       live() {
         stoves().forEach((st, i) => {
           const el = document.querySelector(`[data-stove="${st.id}"]`);
@@ -160,12 +160,18 @@ export function initUI({ atlas, renderer }) {
           setText(row.querySelector('[data-cost]'), cost);
           row.classList.toggle('poor', s.coins < cost);
         }
+        if (more) more.live();
       },
       actions: {
+        ...(more && more.actions),
         cook(el) {
           const picked = stoveId != null && itemById(stoveId);
           const target = picked && !picked.cook ? picked : stoves().find(st => !st.cook);
-          if (!target) { toast(`빈 ${josa(maker, '이', '가')} 없어요. 다 될 때까지 기다려 주세요`); sfx('err'); return; }
+          if (!target) {
+            toast(stoves().length ? `빈 ${josa(maker, '이', '가')} 없어요. 다 될 때까지 기다려 주세요` : `꾸미기에서 ${josa(maker, '을', '를')} 먼저 놓아 주세요`);
+            sfx('err');
+            return;
+          }
           if (startCook(target.id, el.dataset.r)) { sfx('cook'); closeSheet(); }
         },
         collect(el) { collect(Number(el.dataset.id)); },
@@ -173,6 +179,7 @@ export function initUI({ atlas, renderer }) {
         edit(el) { sfx('tap'); menuUI.openEditor(el.dataset.r, () => openCook(stoveId)); },
       },
     });
+    if (at) $('sheetBody').scrollTop += $(at).getBoundingClientRect().top - $('sheetBody').getBoundingClientRect().top;
   }
 
   // ── 진열: 마네킹을 누르면 입힐 것을 고른다 ──
@@ -315,7 +322,7 @@ export function initUI({ atlas, renderer }) {
       cafe: '요리해서 재고를 만들고, 머무는 손님에게 여러 번 서빙해요.',
       clothes: '옷을 만들어 진열하고, 손님이 입어 본 뒤 나가요.',
       conv: '상품을 발주하고, 창고에서 진열대에 채운 뒤 계산해요.',
-      pc: '손님을 반짝이는 자리에 앉히고, 말풍선이 뜨면 눌러서 챙겨요.',
+      pc: '손님을 반짝이는 자리에 앉히고, 음식을 만들어 두고, 말풍선이 뜨면 눌러서 챙겨요.',
     }[s.type];
     const issue = layoutIssue();
     const roadmap = Object.entries(SHOP_TYPES).map(([type, cfg]) => {
@@ -342,7 +349,7 @@ export function initUI({ atlas, renderer }) {
         cafe: `분위기 ${STAY_ROUNDS[STAY_ROUNDS.length - 1][0]}점부터 한 손님이 ${STAY_ROUNDS[STAY_ROUNDS.length - 1][1]}번까지 주문해요. 끝까지 챙긴 손님은 단골이 돼요.`,
         clothes: '마네킹에 걸어 둔 옷은 더 잘 팔리고, 입어 본 손님은 입은 채로 나가요.',
         conv: '손님이 상품을 직접 골라 담아요. 진열대와 냉장고를 채우고 계산대에서 계산해요.',
-        pc: `이용료는 ${coin(PC_BASE_PRICE)}부터예요. 좋은 자리일수록 더 받고, 하트를 다 채운 손님은 팁을 줘요.`,
+        pc: `이용료는 ${coin(PC_BASE_PRICE)}부터예요. 좋은 자리일수록 더 받고, 음식값은 따로 받아요. 하트를 다 채운 손님은 팁을 줘요.`,
       }[type];
       return `<div class="guide-shop ${unlocked ? '' : 'locked'}"><b>${shopNo(type)}호점 ${cfg.name}${unlocked ? '' : ' · 잠김'}</b><span>${detail} ${cfg.trait}</span></div>`;
     }).join('');
@@ -361,7 +368,7 @@ export function initUI({ atlas, renderer }) {
           <li>꾸미기에서 손님이 지나갈 길과 자리를 막지 않게 배치해요.</li>
           <li>친구의 친밀도를 ‘친구’ 이상으로 올리면 손님이 더 오래 기다려 줘요. 친구 창에서 같이 놀면 빨리 친해져요.</li>
           <li>친구에게 재주를 가르치면 기다리는 손님에게 보여 줘요. 손님이 조금 더 기다려 주고 재주 값도 받아요.</li>
-          <li>분식·카페는 재고를 미리 만들고, 옷가게는 옷을 진열하고, 편의점은 진열대를 채우고, PC방은 간식·음료 재고를 준비해요.</li>
+          <li>분식·카페는 재고를 미리 만들고, 옷가게는 옷을 진열하고, 편의점은 진열대를 채우고, PC방은 음식을 끓여 두고 자리를 치워요.</li>
         </ul>
       </section>
       <section class="guide-section">
@@ -377,7 +384,7 @@ export function initUI({ atlas, renderer }) {
 ${s.type === 'pc' ? `<section class="guide-section">
         <h3>PC방 하는 법</h3>
         <ul class="guide-list">${PC_STEPS.map(([, text]) => `<li>${text}</li>`).join('')}</ul>
-        <p class="muted">손님을 챙길 때마다 ${coin(PC_REQUEST_BONUS)}개를 받아요. 가만히 두면 친구가 손님을 빈자리로 데려다주고 심부름도 해 줘요. 간식과 음료는 떨어지면 선반과 냉장고를 눌러 채워요.</p>
+        <p class="muted">손님을 챙길 때마다 ${coin(PC_REQUEST_BONUS)}개를, 음식은 음식값까지 받아요. 자리를 직접 치우면 ${coin(PC_CLEAN_TIP)}개를 받아요. 가만히 두면 친구가 손님을 빈자리로 데려다주고, 심부름과 청소도 해 줘요. 간식과 음료는 떨어지면 선반과 냉장고를 눌러 채워요.</p>
       </section>` : ''}
     </div>`);
   }
@@ -556,7 +563,7 @@ ${s.type === 'pc' ? `<section class="guide-section">
       setSrc($('petIcon'), petFace(first));
       setSrc($('shopIcon'), petFace(first));
     }
-    setSrc(cookIcon, icon(SHOP_TYPES[s.type].icon));
+    setSrc(cookIcon, icon(SHOP_TYPES[s.type].navIcon || SHOP_TYPES[s.type].icon));
     setText(cookLabel, SHOP_TYPES[s.type].make);
     setText($('dailyLabel'), dailyUI.label());
     const h = s.started && !play ? hint() : '';
@@ -614,6 +621,8 @@ ${s.type === 'pc' ? `<section class="guide-section">
   on('pcAsk', () => sfx('ask'));
   on('pcTap', () => sfx('land'));
   on('pcHelp', c => { sfx(c.request === 'fix' ? 'done' : 'serve'); refresh(); });
+  on('pcClean', ({ byHand }) => { if (byHand) sfx('clean'); refresh(); });
+  on('pcType', typing);
   on('pcStock', ({ kind, n, cost }) => { sfx('place'); toast(`${PC_STOCK_NAMES[kind]} ${n}개를 채웠어요 (${cost}코인)`); refresh(); });
   on('enter', () => sfx('bell'));
   on('specialRequest', info => {

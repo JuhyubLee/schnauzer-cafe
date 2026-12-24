@@ -52,8 +52,8 @@ export function createEditUI({ icon, coin, renderer, openPhoto }) {
   // 지금 고른 분류의 가구 id들. 보관한 것, 지금 살 수 있는 것, 이 가게에서 일을 하는 것이 앞에 온다.
   function furnIds() {
     const { cat, show } = G.edit, type = G.state.type;
-    // 계산대처럼 처음부터 놓여 있는 것은 팔지 않는다. 만드는 일이 없는 가게(PC방)에는 만드는 기구를 놓지 않는다.
-    const all = Object.keys(FURN).filter(id => !FURN[id].fixed && (id !== 'stove' || SHOP_TYPES[type].maker));
+    // 계산대처럼 처음부터 놓여 있는 것은 팔지 않는다.
+    const all = Object.keys(FURN).filter(id => !FURN[id].fixed);
     const inCat = id => {
       const f = FURN[id];
       if (cat === 'here') return worksIn(type, id) || f.shop === type;

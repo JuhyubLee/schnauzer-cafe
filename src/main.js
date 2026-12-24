@@ -4,7 +4,7 @@ import {
   askPlace, moveItem, canMove, askPaint, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSeats,
 } from './game.js';
 import { playAt, petSpot, playmate } from './play.js';
-import { pcGuest, pcFree, pcPlan, pcSit, pcHelp, pcUseStation } from './pc.js';
+import { pcGuest, pcFree, pcPlan, pcSit, pcHelp, pcUseStation, pcClean, messAt } from './pc.js';
 import { FURN, SHOP_TYPES, PC_PURPOSES, fmtTime } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
 import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect, bubbleLift } from './render.js';
@@ -67,35 +67,41 @@ function pcGuestAt(p) {
   const c = SHOP_TYPES[G.state.type].pc && !G.edit && !G.world.play && pcGuest();
   return c && inRect(p, PAD + c.x * TILE - 4, WALL_H + c.y * TILE - 26, TILE + 8, TILE + 28) ? c : null;
 }
-// 누른 곳의 자리: 책상과 의자를 합친 네모. up은 그 위로 더 눌리는 높이(말풍선). 겹치면 가까운 쪽.
-function pcSeatAt(p, seats, up = 0) {
+// 누른 곳의 자리: 책상과 의자를 합친 네모. 겹치면 가까운 쪽.
+function pcSeatAt(p, seats) {
   let best = null, bestD = Infinity;
   for (const seat of seats) {
     const x = PAD + Math.min(seat.x, seat.tx) * TILE, y = WALL_H + Math.min(seat.y, seat.ty) * TILE;
     const w = (Math.abs(seat.x - seat.tx) + 1) * TILE, h = (Math.abs(seat.y - seat.ty) + 1) * TILE;
-    if (!inRect(p, x - 2, y - 4 - up, w + 4, h + 6 + up)) continue;
-    const d = Math.hypot(p.x - (x + w / 2), p.y - (y - up + (h + up) / 2));
+    if (!inRect(p, x - 2, y - 4, w + 4, h + 6)) continue;
+    const d = Math.hypot(p.x - (x + w / 2), p.y - (y + h / 2));
     if (d < bestD) { best = seat; bestD = d; }
   }
   return best;
 }
-// 기다리는 손님이나 빈자리를 누르면 앉히고, 부탁하는 손님을 누르면 들어준다. 할 일이 있었으면 true.
+// 기다리는 손님이나 빈자리를 누르면 앉히고, 부탁하는 손님을 누르면 들어주고, 어질러진 자리를 누르면 치운다. 할 일이 있었으면 true.
 function pcTap(p, pet) {
   const guest = pcGuest();
   if (pcGuestAt(p)) {
     const { best } = pcPlan(guest);
-    if (best) pcSit(guest, best.id); else ui.toast('지금은 앉을 자리가 없어요. 조금만 기다려 주세요');
+    if (best) pcSit(guest, best.id);
+    else ui.toast(G.world.mess.length ? '그릇이 남은 자리를 치우면 앉을 수 있어요' : '지금은 앉을 자리가 없어요. 조금만 기다려 주세요');
     return true;
   }
+  // 말풍선이 뜬 자리(부탁하는 손님, 치울 자리). 말풍선은 뒷줄 손님 위에 겹쳐 떠서, 몸보다 말풍선을 먼저 본다.
   const users = G.world.customers.filter(c => c.state === 'pc_request' || c.state === 'pc_use');
-  const asking = pcSeatAt(p, users.filter(c => c.state === 'pc_request').map(c => c.seat), 20);
-  if (asking) { pcHelp(users.find(c => c.seat.id === asking.id), true); return true; }
+  const calls = [...users.filter(c => c.state === 'pc_request').map(c => c.seat), ...pcSeats().filter(s => messAt(s.id))];
+  const call = calls.find(s => inRect(p, PAD + s.tx * TILE - 2, WALL_H + s.ty * TILE - 22, TILE + 4, 22)) || pcSeatAt(p, calls);
+  if (call) {
+    if (messAt(call.id)) pcClean(call.id, true); else pcHelp(users.find(c => c.seat.id === call.id), true);
+    return true;
+  }
   const free = guest && pcSeatAt(p, pcFree());
   if (free) { pcSit(guest, free.id); return true; }
   if (pet || G.visit) return false;
   const it = renderer.pickItem(p.x, p.y), f = FURN[it?.type];
   if (f?.pcDesk || f?.pcService) {
-    if (!pcUseStation(it)) { sfx('tap'); ui.openCook(); }
+    if (!pcUseStation(it)) { sfx('tap'); ui.openCook(null, 'pcStock'); }
     return true;
   }
   const seat = pcSeatAt(p, pcSeats()), user = seat && users.find(c => c.seat.id === seat.id);
