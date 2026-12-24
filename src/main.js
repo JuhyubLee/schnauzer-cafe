@@ -1,10 +1,11 @@
 // 시작점: 불러오기, 화면 크기 맞추기, 터치 처리, 매 프레임 갱신.
 import {
   G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf, switchShop,
-  askPlace, moveItem, canMove, askPaint, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSelect, pcAssign, pcServeAt, pcRequestAt, pcCanServe, josa,
+  askPlace, moveItem, canMove, askPaint, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSeats,
 } from './game.js';
 import { playAt, petSpot, playmate } from './play.js';
-import { FURN, SHOP_TYPES, fmtTime, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_PURPOSE_LABELS } from './data.js';
+import { pcGuest, pcFree, pcPlan, pcSit, pcHelp, pcUseStation } from './pc.js';
+import { FURN, SHOP_TYPES, PC_PURPOSES, fmtTime } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
 import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect, bubbleLift } from './render.js';
 import { initUI } from './ui.js';
@@ -48,6 +49,70 @@ const toView = e => {
 };
 const inRect = (p, x, y, w, h) => p.x >= x && p.x < x + w && p.y >= y && p.y < y + h;
 
+// 누른 곳의 동물 친구: 겹쳐 있으면 가까운 쪽. 선물을 물고 있으면 말풍선까지 눌린다.
+function petAt(p) {
+  let pet = null, petD = Infinity;
+  for (const q of G.world.pets) {
+    const at = petSpot(q), x = PAD + at.x * TILE, y = WALL_H + at.y * TILE - at.up, up = q.gift ? 22 : 6;
+    if (!inRect(p, x - 3, y - up, TILE + 6, TILE + up + 2)) continue;
+    const d = Math.hypot(p.x - (x + 8), p.y - (y + 8));
+    if (d < petD) { pet = q; petD = d; }
+  }
+  return pet;
+}
+
+// ── PC방 ──
+// 누른 곳에 서서 자리를 기다리는 손님. 말풍선까지 눌린다.
+function pcGuestAt(p) {
+  const c = SHOP_TYPES[G.state.type].pc && !G.edit && !G.world.play && pcGuest();
+  return c && inRect(p, PAD + c.x * TILE - 4, WALL_H + c.y * TILE - 26, TILE + 8, TILE + 28) ? c : null;
+}
+// 누른 곳의 자리: 책상과 의자를 합친 네모. up은 그 위로 더 눌리는 높이(말풍선). 겹치면 가까운 쪽.
+function pcSeatAt(p, seats, up = 0) {
+  let best = null, bestD = Infinity;
+  for (const seat of seats) {
+    const x = PAD + Math.min(seat.x, seat.tx) * TILE, y = WALL_H + Math.min(seat.y, seat.ty) * TILE;
+    const w = (Math.abs(seat.x - seat.tx) + 1) * TILE, h = (Math.abs(seat.y - seat.ty) + 1) * TILE;
+    if (!inRect(p, x - 2, y - 4 - up, w + 4, h + 6 + up)) continue;
+    const d = Math.hypot(p.x - (x + w / 2), p.y - (y - up + (h + up) / 2));
+    if (d < bestD) { best = seat; bestD = d; }
+  }
+  return best;
+}
+// 기다리는 손님이나 빈자리를 누르면 앉히고, 부탁하는 손님을 누르면 들어준다. 할 일이 있었으면 true.
+function pcTap(p, pet) {
+  const guest = pcGuest();
+  if (pcGuestAt(p)) {
+    const { best } = pcPlan(guest);
+    if (best) pcSit(guest, best.id); else ui.toast('지금은 앉을 자리가 없어요. 조금만 기다려 주세요');
+    return true;
+  }
+  const users = G.world.customers.filter(c => c.state === 'pc_request' || c.state === 'pc_use');
+  const asking = pcSeatAt(p, users.filter(c => c.state === 'pc_request').map(c => c.seat), 20);
+  if (asking) { pcHelp(users.find(c => c.seat.id === asking.id), true); return true; }
+  const free = guest && pcSeatAt(p, pcFree());
+  if (free) { pcSit(guest, free.id); return true; }
+  if (pet || G.visit) return false;
+  const it = renderer.pickItem(p.x, p.y), f = FURN[it?.type];
+  if (f?.pcDesk || f?.pcService) {
+    if (!pcUseStation(it)) { sfx('tap'); ui.openCook(); }
+    return true;
+  }
+  const seat = pcSeatAt(p, pcSeats()), user = seat && users.find(c => c.seat.id === seat.id);
+  if (seat) ui.toast(user ? `${PC_PURPOSES[user.purpose].label}이에요. 다 쓰면 이용료를 내고 가요` : '빈자리예요. 손님이 오면 여기에 앉혀 주세요');
+  return !!seat;
+}
+// 기다리는 손님을 끌고 다닌다. 그사이 친구가 데려갔으면 놓친 것이다.
+function pcHold(p) {
+  const c = pcGuest();
+  G.world.pcHeld = c?.id === press.guest ? { id: c.id, x: p.x, y: p.y, seat: pcSeatAt(p, pcFree())?.id ?? null } : null;
+}
+function pcDrop() {
+  const { seat } = G.world.pcHeld;
+  G.world.pcHeld = null;
+  if (seat != null) pcSit(pcGuest(), seat, true); else ui.toast('반짝이는 자리에 놓으면 앉아요');
+}
+
 function playTap(p) {
   const w = G.world;
   // 친구와 노는 동안에는 바닥을 누른 곳으로 공을 던지거나 낚싯대를 드리운다. 재주를 가르칠 때는 아무 데나 눌러도 된다.
@@ -65,48 +130,8 @@ function playTap(p) {
     }
   }
 
-  // PC방: 손님을 고른 뒤 빈 PC석을 눌러 자리를 배정한다. 이용 중 요청은 손님을 누르면 처리한다.
-  if (SHOP_TYPES[G.state.type].pc) {
-    let bestPc = null, bestPcD = Infinity;
-    for (const c of w.customers) {
-      if (!['pc_wait', 'pc_request'].includes(c.state)) continue;
-      const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE;
-      if (!inRect(p, x - 5, y - 28, TILE + 10, TILE + 30)) continue;
-      const d = Math.hypot(p.x - (x + 8), p.y - (y - 6));
-      if (d < bestPcD) { bestPc = c; bestPcD = d; }
-    }
-    if (bestPc) {
-      if (bestPc.state === 'pc_wait') {
-        pcSelect(bestPc);
-        ui.toast(`${PC_PURPOSE_LABELS[bestPc.purpose] || '손님'} · 빈 PC석을 눌러 자리를 정해 주세요`);
-      } else {
-        const station = PC_REQUEST_STATIONS[bestPc.request];
-        ui.toast(`${PC_REQUEST_LABELS[bestPc.request] || '요청'} → ${josa(PC_STATION_LABELS[station], '을', '를')} 눌러 주세요`);
-      }
-      return;
-    }
-    const it = renderer.pickItem(p.x, p.y);
-    if (G.world.pcPending != null && it && FURN[it.type]?.pcSeat) {
-      if (pcAssign(it.id)) { sfx('place'); ui.toast('자리를 정했어요'); }
-      return;
-    }
-    if (it) {
-      const f = FURN[it.type];
-      const station = f?.pcDesk ? 'desk' : f?.pcService;
-      if (station) {
-        const request = pcRequestAt(station);
-        if (!request) {
-          ui.toast('지금 처리할 요청이 없어요');
-        } else if (!pcCanServe(request)) {
-          ui.toast(`${PC_REQUEST_LABELS[request.request] || '요청'} 재고가 없어요. 운영에서 발주해 주세요`);
-        } else {
-          const served = pcServeAt(station);
-          if (served) ui.toast(`${PC_REQUEST_LABELS[served.request] || '요청'} 처리했어요`);
-        }
-        return;
-      }
-    }
-  }
+  const pet = petAt(p);
+  if (SHOP_TYPES[G.state.type].pc && pcTap(p, pet)) return;
 
   // 기다리는 손님(편의점에서는 계산대 앞에서 계산을 기다리는 손님): 말풍선까지 포함해서 가장 가까운 손님
   let best = null, bestD = Infinity;
@@ -120,14 +145,6 @@ function playTap(p) {
   }
   if (best) { if (best.state === 'pay') checkout(best, true); else serve(best, true); return; }
 
-  // 동물 친구: 겹쳐 있으면 누른 곳에 가까운 쪽을 쓰다듬는다. 선물을 물고 있으면 말풍선까지 눌린다.
-  let pet = null, petD = Infinity;
-  for (const q of w.pets) {
-    const at = petSpot(q), x = PAD + at.x * TILE, y = WALL_H + at.y * TILE - at.up, up = q.gift ? 22 : 6;
-    if (!inRect(p, x - 3, y - up, TILE + 6, TILE + up + 2)) continue;
-    const d = Math.hypot(p.x - (x + 8), p.y - (y + 8));
-    if (d < petD) { pet = q; petD = d; }
-  }
   if (pet) { petPet(pet.id); return; }
 
   if (G.visit) return; // 구경 중에는 남의 화구와 액자를 건드리지 않는다
@@ -203,9 +220,9 @@ let press = null;
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
   const p = toView(e);
-  // 가구를 누른 채 끌거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.
-  const it = renderer.pickItem(p.x, p.y), edit = G.edit;
-  press = { x: e.clientX, y: e.clientY, moved: false, swipe: !edit && !it, item: null, grab: 0 };
+  // 가구나 PC방 손님을 누른 채 끌거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.
+  const it = renderer.pickItem(p.x, p.y), edit = G.edit, guest = pcGuestAt(p)?.id ?? null;
+  press = { x: e.clientX, y: e.clientY, moved: false, swipe: !edit && !it && guest == null, item: null, grab: 0, guest };
   if (edit && it && !edit.floor && !edit.place) Object.assign(press, { item: it, grab: tileAt(p.x, p.y).x - it.x });
   if (edit?.floor) paintAt(e);
 });
@@ -215,11 +232,13 @@ canvas.addEventListener('pointermove', e => {
   if (Math.hypot(dx, dy) > 10) press.moved = true;
   if (G.edit?.floor) paintAt(e);
   else if (press.moved && press.item && G.edit) { G.edit.pending = null; dragTo(toView(e)); }
+  else if (press.moved && press.guest != null) pcHold(toView(e));
 });
 canvas.addEventListener('pointerup', e => {
   if (!press) return;
   const { x, y, moved, swipe, item } = press;
   press = null;
+  if (G.world.pcHeld) { pcDrop(); return; }
   const drag = G.edit?.drag;
   if (drag) {
     G.edit.drag = null;
@@ -243,7 +262,7 @@ canvas.addEventListener('pointerup', e => {
   if (moved || G.edit?.floor) return;
   if (G.edit) editTap(toView(e)); else playTap(toView(e));
 });
-canvas.addEventListener('pointercancel', () => { press = null; if (G.edit) G.edit.drag = null; });
+canvas.addEventListener('pointercancel', () => { press = null; G.world.pcHeld = null; if (G.edit) G.edit.drag = null; });
 
 // ── 소리 장치: 화면을 떠나면 닫고, 돌아오면 새로 만든다 ──
 // 아이폰에서는 화면이 다시 보이고 0.3~0.7초 뒤에야 앱이 켜지는데, 그 전에 만든 장치는 소리가 안 난다(다시 해 주지도 않는다).

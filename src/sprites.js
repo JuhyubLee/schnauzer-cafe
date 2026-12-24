@@ -1312,10 +1312,14 @@ const LEGS = {
   b: ['....jjjjjjjj....', '....jjj..jjj....', '....jjj..KKK....', '....KKK.........', '................'],
   sit: ['....jjjjjjjj....', '....KKK..KKK....', '................'],
 };
-// 뒷모습: 얼굴 줄(4~8)의 피부·눈·볼을 머리카락으로 덮는다.
-const toBack = head => head.map((r, i) => (i >= 4 && i <= 8 ? r.replace(/[sep]/g, 'h') : r));
+// 뒷모습: 얼굴 줄(4~8)의 피부·눈·볼을 머리카락으로 덮고, 뒤통수에 윤기(H)를 준다.
+const SHINE = { 4: [5, 'HHHH'], 5: [4, 'HH'] };
+const toBack = head => head.map((r, i) => {
+  const row = i >= 4 && i <= 8 ? r.replace(/[sep]/g, 'h') : r, [at, shine] = SHINE[i] || [0, ''];
+  return row.slice(0, at) + shine + row.slice(at + shine.length);
+});
 
-const HAIR = ['#4a3328', '#2b2530', '#a9713f', '#e3b04b', '#7a4a6e', '#c2552d'];
+const HAIR = [['#4a3328', '#6b4c3b'], ['#2b2530', '#4b4358'], ['#a9713f', '#c68f59'], ['#e3b04b', '#f5cf7a'], ['#7a4a6e', '#9a668d'], ['#c2552d', '#dd7a50']];
 const SHIRT = [['#6aa0e0', '#3f6fb3'], ['#66ad5c', '#3f7a45'], ['#f7a8a0', '#e07a78'],
   ['#ffd34d', '#e0a520'], ['#fff7ea', '#cfd2d9'], ['#b48be0', '#8560b8']];
 const PANTS = ['#3d4a6b', '#5f626e', '#6b4329'];
@@ -1324,7 +1328,7 @@ export const CUSTOMER_LOOKS = 12;
 for (let i = 0; i < CUSTOMER_LOOKS; i++) {
   const head = i % 2 ? HEAD_LONG : HEAD_SHORT;
   const [v, V] = SHIRT[(i * 5 + 1) % SHIRT.length];
-  const pal = { h: HAIR[(i * 7) % HAIR.length], v, V, j: PANTS[i % PANTS.length] };
+  const [h, H] = HAIR[(i * 7) % HAIR.length], pal = { h, H, v, V, j: PANTS[i % PANTS.length] };
   def(`cust${i}_a`, [...head, ...LEGS.a], { pal });
   def(`cust${i}_b`, [...head, ...LEGS.b], { pal });
   def(`cust${i}_sit`, [...head, ...LEGS.sit], { pal });
@@ -1879,6 +1883,20 @@ def('zzz', [
   '.w...',
   'www..',
 ], { outline: false });
+// 다시 찾아온 손님에게 붙는 별과, 반짝일 때의 별
+const GUEST_STAR = [
+  '.........',
+  '....y....',
+  '...ywy...',
+  '.yywyyyy.',
+  '..yyyyy..',
+  '..yyyyy..',
+  '.yyY.Yyy.',
+  '.Y.....Y.',
+  '.........',
+];
+def('gueststar', GUEST_STAR);
+def('gueststar_b', GUEST_STAR, { pal: { y: PAL.w, Y: PAL.y } });
 def('star', [
   '..y..',
   '.yyy.',

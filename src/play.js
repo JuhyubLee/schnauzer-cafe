@@ -38,7 +38,7 @@ export function startPlay(petId, kind, trick = null) {
   for (const c of w.customers) if (c.claim === petId) c.claim = null; // 챙기러 가던 손님은 다른 친구에게 맡긴다
   const home = nearestFree(Math.floor((G.state.cols - 1) / 2), G.state.rows - 1);
   w.play = { kind, pet: petId, trick, home, toy: null, phase: 'wait', t: 1 + Math.random(), done: 0 };
-  Object.assign(p, { state: 'play', target: null, fill: null, goUse: null, act: null, meet: null, eat: null, path: findPath(Math.round(p.x), Math.round(p.y), (x, y) => x === home.x && y === home.y) || [] });
+  Object.assign(p, { state: 'play', target: null, fill: null, goUse: null, errand: null, carry: null, act: null, meet: null, eat: null, path: findPath(Math.round(p.x), Math.round(p.y), (x, y) => x === home.x && y === home.y) || [] });
   emit('play', { step: 'start' });
   return true;
 }
@@ -129,7 +129,7 @@ function doTrick(p, trick) {
 export function performTrick(petId, trick) {
   const p = body(petId);
   if (!p || G.edit || G.visit || !learned(petById(petId), trick)) return false;
-  if (p.state !== 'serve' && p.state !== 'pcService' && p.state !== 'fill') Object.assign(p, { state: 'idle', path: [], goUse: null, t: 1 });
+  if (!['serve', 'errand', 'fill'].includes(p.state)) Object.assign(p, { state: 'idle', path: [], goUse: null, t: 1 });
   doTrick(p, trick);
   emit('play', { step: 'show' });
   return true;

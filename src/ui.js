@@ -3,12 +3,12 @@
 import {
   G, on, level, hint, charm, seatCount, stoves, cookState, itemById, recipeOf, allRecipes, josa, shopOfType,
   startCook, collect, costOf, save, reset, startGame, exportSave, importSave,
-  furnOf, levelIn, shopNo, rounds, regulars, guestStage, layoutIssue, setShow, displayed, priceOf, shelved, pcOrder as orderPcStock,
+  furnOf, levelIn, shopNo, rounds, regulars, guestStage, layoutIssue, setShow, displayed, priceOf, shelved,
 } from './game.js';
 import {
   PETS, BONDS, MAX_CUSTOM, APP_VERSION, PRIVACY_URL,
-  SONG_CHOICES, TRICKS, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, fmtTime, levelXp, levelOf, shopWords, keepOf, PC_REQUEST_LABELS, PC_REQUEST_STATIONS, PC_STATION_LABELS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
-  STAY_ROUNDS, PC_USE_TIME, PC_REQUEST_DELAY, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE,
+  SONG_CHOICES, TRICKS, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, fmtTime, levelXp, levelOf, shopWords, keepOf,
+  STAY_ROUNDS, PC_REQUEST_BONUS, PC_BASE_PRICE,
 } from './data.js';
 import { $, esc, setText, setHTML, setSrc, copyText } from './dom.js';
 import { share } from './device.js';
@@ -21,6 +21,7 @@ import { createVisitUI } from './ui-visit.js';
 import { createPhotoUI } from './ui-photo.js';
 import { createDailyUI } from './ui-daily.js';
 import { createAlleyUI } from './ui-alley.js';
+import { createPcUI, PC_STEPS, PC_STOCK_NAMES } from './ui-pc.js';
 import { goalText, weeklyText } from './daily.js';
 import { endPlay, playHint } from './play.js';
 import { sharing, stopSharing } from './visit.js';
@@ -114,50 +115,13 @@ export function initUI({ atlas, renderer }) {
   const photoUI = createPhotoUI({ ...kit, onChange: () => editUI.render() });
   const editUI = createEditUI({ ...kit, openPhoto: () => photoUI.open() });
   const dailyUI = createDailyUI(kit);
+  const pcUI = createPcUI(kit);
   const alleyUI = createAlleyUI({ ...kit, openVisit: () => visitUI.openNeighbors() });
 
   // ── 요리 ──
   function openCook(stoveId = null) {
     const lv = level(), s = G.state, { make, unit, self } = SHOP_TYPES[s.type]; // 요리·그릇, 만들기·벌처럼 가게마다 다른 말
-    if (SHOP_TYPES[s.type].pc) {
-      const pcItems = [
-        ['snack', '간식', 'f_chips', 'pcshelf'],
-        ['drink', '음료', 'f_water', 'pcfridge'],
-      ];
-      const rows = pcItems.map(([kind, name, image, fixture]) => {
-        const stock = s.pcStock[kind] || 0;
-        const ready = s.items.some(it => it.type === fixture);
-        return `<div class="row">
-          <img class="px" src="${icon(image)}" alt="">
-          <span class="meta"><b>${name}</b><small>남은 재고 ${stock}/${PC_STOCK_MAX}${ready ? '' : ' · 가구가 필요해요'}</small></span>
-          <button type="button" class="btn" data-act="pcOrder" data-kind="${kind}" ${!ready || stock >= PC_STOCK_MAX ? 'disabled' : ''}>${PC_ORDER_N}개 발주 · ${PC_ORDER_COST[kind]}코인</button>
-        </div>`;
-      }).join('');
-      openSheet('PC방 운영', `<div class="stack">
-        <p>손님을 빈 PC석에 앉히고, 요청에 맞는 곳을 눌러 주세요.</p>
-        <p class="muted">손님을 먼저 누르고 노란 테두리 좌석을 눌러요. 관리 데스크는 문제·헤드셋, 간식 선반은 간식, 음료 냉장고는 음료 요청을 처리해요.</p>
-        <h3>서비스 재고</h3>
-        <div class="stack">${rows}</div>
-      </div>`, {
-        live() {
-          for (const el of document.querySelectorAll('[data-kind]')) {
-            const kind = el.dataset.kind, stock = s.pcStock[kind] || 0;
-            const fixture = kind === 'snack' ? 'pcshelf' : 'pcfridge';
-            const ready = s.items.some(it => it.type === fixture);
-            const row = el.closest('.row');
-            setText(row.querySelector('.meta small'), `남은 재고 ${stock}/${PC_STOCK_MAX}${ready ? '' : ' · 가구가 필요해요'}`);
-            el.disabled = !ready || stock >= PC_STOCK_MAX;
-          }
-        },
-        actions: {
-          pcOrder(el) {
-            const n = orderPcStock(el.dataset.kind);
-            if (n) { sfx('place'); toast(`${el.dataset.kind === 'snack' ? '간식' : '음료'} ${n}개를 발주했어요`); }
-          },
-        },
-      });
-      return;
-    }
+    if (SHOP_TYPES[s.type].pc) { pcUI.open(); return; }
     const words = shopWords(s.type);
     const rows = allRecipes().map(r => {
       const locked = r.lv > lv;
@@ -289,7 +253,7 @@ export function initUI({ atlas, renderer }) {
       const stage = g.visits >= 10 ? '가게 친구' : g.visits >= 6 ? '단골' : g.visits >= 3 ? '다시 온 손님' : '얼굴 익은 손님';
       return `<div class="row guest-row"><span class="meta"><b>${esc(g.name)}</b><small>${stage} · 만난 횟수 ${g.visits || 0}번</small>${favorite ? `<small>자주 찾는 것: ${esc(favorite)}</small>` : ''}${g.lastDay ? `<small>마지막 방문 ${esc(g.lastDay)}</small>` : ''}</span></div>`;
     }).join('') : '<p class="muted">아직 만난 손님이 없어요. 가게를 열고 손님을 맞아 보세요.</p>';
-    openSheet('손님 도감', `<div class="stack"><p class="muted">끝까지 챙겨 드린 손님이 가게별로 기록돼요. 다시 찾아오면 단계가 올라가고 도장을 받아요.</p>${rows}<button type="button" class="btn" data-act="clearGuests" ${guests.length ? '' : 'disabled'}>도감 비우기</button></div>`, { actions: { clearGuests() { s.guestBook = []; save(); openGuestBook(); toast('손님 도감을 비웠어요'); } } });
+    openSheet('손님 도감', `<div class="stack"><p class="muted">끝까지 챙겨 드린 손님이 가게별로 기록돼요. 별이 붙은 손님은 다시 찾아온 손님이에요. 자주 오면 단계가 올라가고 도장을 받아요.</p>${rows}<button type="button" class="btn" data-act="clearGuests" ${guests.length ? '' : 'disabled'}>도감 비우기</button></div>`, { actions: { clearGuests() { s.guestBook = []; save(); openGuestBook(); toast('손님 도감을 비웠어요'); } } });
   }
 
   function openStats() {
@@ -306,7 +270,7 @@ export function initUI({ atlas, renderer }) {
         <img class="px" src="${icon(cfg.icon)}" alt="">
         <span class="meta"><b>${shopNo(shop.type)}호점 ${esc(shop.shopName)}</b>
           <small>손님 ${number(stats.sold || 0)}명 · 번 코인 ${number(stats.earned || 0)}개 · Lv ${levelIn(shop.type)} · 도감 ${shop.guestBook?.length || 0}명</small>
-          ${cfg.pc ? `<small>요청 ${stats.requests || 0}번 · 만족 ${stats.happy || 0}명 · 단골 ${shop.regulars || 0}명</small>` : ''}
+          ${cfg.pc ? `<small>부탁 ${stats.requests || 0}번 · 만족 ${stats.happy || 0}명 · 단골 ${shop.regulars || 0}명</small>` : ''}
         </span>
       </div>`;
     }).join('');
@@ -351,7 +315,7 @@ export function initUI({ atlas, renderer }) {
       cafe: '요리해서 재고를 만들고, 머무는 손님에게 여러 번 서빙해요.',
       clothes: '옷을 만들어 진열하고, 손님이 입어 본 뒤 나가요.',
       conv: '상품을 발주하고, 창고에서 진열대에 채운 뒤 계산해요.',
-      pc: '손님을 빈 PC석에 앉히고, 이용 중 요청을 처리해요.',
+      pc: '손님을 반짝이는 자리에 앉히고, 말풍선이 뜨면 눌러서 챙겨요.',
     }[s.type];
     const issue = layoutIssue();
     const roadmap = Object.entries(SHOP_TYPES).map(([type, cfg]) => {
@@ -371,8 +335,6 @@ export function initUI({ atlas, renderer }) {
         <span>${lvText} · 필요한 코인 ${coinText}</span>
       </div>`;
     }).join('');
-    const pcRequests = Object.entries(PC_REQUEST_LABELS).map(([kind, label]) =>
-      `<li>${label} → ${PC_STATION_LABELS[PC_REQUEST_STATIONS[kind]]}</li>`).join('');
     const shopDetails = Object.entries(SHOP_TYPES).map(([type, cfg]) => {
       const unlocked = !!shopOfType(type);
       const detail = {
@@ -380,7 +342,7 @@ export function initUI({ atlas, renderer }) {
         cafe: `분위기 ${STAY_ROUNDS[STAY_ROUNDS.length - 1][0]}점부터 한 손님이 ${STAY_ROUNDS[STAY_ROUNDS.length - 1][1]}번까지 주문해요. 끝까지 챙긴 손님은 단골이 돼요.`,
         clothes: '마네킹에 걸어 둔 옷은 더 잘 팔리고, 입어 본 손님은 입은 채로 나가요.',
         conv: '손님이 상품을 직접 골라 담아요. 진열대와 냉장고를 채우고 계산대에서 계산해요.',
-        pc: `기본 이용료 ${coin(PC_BASE_PRICE)}부터 시작하고, 약 ${fmtTime(PC_USE_TIME)} 이용해요. ${fmtTime(PC_REQUEST_DELAY)} 뒤 요청이 오고, 요청은 ${fmtTime(PC_REQUEST_TIME)} 동안 기다려 줘요.`,
+        pc: `이용료는 ${coin(PC_BASE_PRICE)}부터예요. 좋은 자리일수록 더 받고, 하트를 다 채운 손님은 팁을 줘요.`,
       }[type];
       return `<div class="guide-shop ${unlocked ? '' : 'locked'}"><b>${shopNo(type)}호점 ${cfg.name}${unlocked ? '' : ' · 잠김'}</b><span>${detail} ${cfg.trait}</span></div>`;
     }).join('');
@@ -412,11 +374,10 @@ export function initUI({ atlas, renderer }) {
         <h3>가게마다 다른 운영</h3>
         <div class="guide-progress">${shopDetails}</div>
       </section>
-      ${s.type === 'pc' ? `<section class="guide-section">
-        <h3>PC방 요청 처리</h3>
-        <p>손님을 먼저 누르고 빈 PC석을 눌러 앉힌 뒤, 요청과 같은 장소를 찾아가요. 요청을 해결하면 ${coin(PC_REQUEST_BONUS)}개를 더 받아요.</p>
-        <ul class="guide-list">${pcRequests}</ul>
-        <p class="muted">간식·음료 요청은 PC방 운영 창에서 각각 5개씩 발주하고, 선반·냉장고에 해당하는 가구가 있어야 해요.</p>
+${s.type === 'pc' ? `<section class="guide-section">
+        <h3>PC방 하는 법</h3>
+        <ul class="guide-list">${PC_STEPS.map(([, text]) => `<li>${text}</li>`).join('')}</ul>
+        <p class="muted">손님을 챙길 때마다 ${coin(PC_REQUEST_BONUS)}개를 받아요. 가만히 두면 친구가 손님을 빈자리로 데려다주고 심부름도 해 줘요. 간식과 음료는 떨어지면 선반과 냉장고를 눌러 채워요.</p>
       </section>` : ''}
     </div>`);
   }
@@ -428,7 +389,7 @@ export function initUI({ atlas, renderer }) {
     const shopStats = `${shop.trait}<br>분위기 ${charm()} · 손님 자리 ${seatCount()}개 · 만든 횟수 ${s.stats.cooked}번${shop.stay
       ? `<br>손님마다 ${rounds()}번 주문 · 단골 ${regulars()}명 (${REGULAR_EVERY - regulars() % REGULAR_EVERY}명 더 생기면 감사 선물)` : ''}${shop.self
       ? `<br>손님마다 진열대 ${rounds()}곳에 들러요 (진열대와 냉장고가 3개, 6개가 되면 한 곳씩 더 들러요)` : ''}${shop.pc
-      ? `<br>PC방 손님 ${s.stats.sold}명 · 요청 ${s.stats.requests}번 · 만족 ${s.stats.happy}명 · 단골 ${regulars()}명` : ''}`;
+      ? `<br>PC방 손님 ${s.stats.sold}명 · 부탁 ${s.stats.requests}번 · 만족 ${s.stats.happy}명 · 단골 ${regulars()}명` : ''}`;
     openSheet('가게 정보와 설정', `<div class="settings-stack">
       <section class="settings-section">
         <h3 class="settings-title">현재 가게</h3>
@@ -649,8 +610,11 @@ export function initUI({ atlas, renderer }) {
   on('toast', msg => { toast(msg); sfx('err'); });
   on('sale', () => sfx('coin'));
   on('serve', () => { sfx('serve'); refresh(); });
-  on('pcStock', refresh);
-  on('pcRequest', c => toast(`${PC_REQUEST_LABELS[c.request] || '손님이 요청했어요'} → ${josa(PC_STATION_LABELS[PC_REQUEST_STATIONS[c.request]], '을', '를')} 눌러 주세요`));
+  on('pcSit', () => { sfx('place'); refresh(); });
+  on('pcAsk', () => sfx('ask'));
+  on('pcTap', () => sfx('land'));
+  on('pcHelp', c => { sfx(c.request === 'fix' ? 'done' : 'serve'); refresh(); });
+  on('pcStock', ({ kind, n, cost }) => { sfx('place'); toast(`${PC_STOCK_NAMES[kind]} ${n}개를 채웠어요 (${cost}코인)`); refresh(); });
   on('enter', () => sfx('bell'));
   on('specialRequest', info => {
     if (info.incoming) {
@@ -667,7 +631,7 @@ export function initUI({ atlas, renderer }) {
   // 단골: 열 명마다 받는 감사 선물과 첫 단골만 알린다(한 명마다 알리면 너무 잦다).
   on('regular', ({ n, gift }) => {
     if (gift) { sfx('level'); news(`단골이 ${n}명이 됐어요! 감사 선물로 코인 ${number(gift)}개를 받았어요`); }
-    else if (n === 1) news('첫 단골이 생겼어요! 시킨 것을 끝까지 챙겨 주면 단골이 돼요');
+    else if (n === 1) news(`첫 단골이 생겼어요! ${SHOP_TYPES[G.state.type].pc ? '하트를 다 채운 손님은' : '시킨 것을 끝까지 챙겨 주면'} 단골이 돼요`);
   });
   on('guest', info => {
     const g = info?.entry || info?.guest || info || {};

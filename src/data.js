@@ -155,14 +155,14 @@ export const FURN = {
   parasol: { name: '파라솔 테이블', sprite: 'parasol', group: 'deco', price: 400, lv: 3, block: true, charm: 6, shop: 'conv' },
   sign24: { name: '24시 간판', sprite: 'sign24', blink: 'sign24_b', group: 'light', price: 600, lv: 5, block: true, charm: 6, light: '#9fe0ff', shop: 'conv' },
   tubeman: { name: '춤추는 풍선 인형', sprite: 'tubeman', blink: 'tubeman_b', group: 'deco', price: 3000, lv: 8, block: true, charm: 12, shop: 'conv' },
-  pcdesk: { name: '관리 데스크', sprite: 'pcdesk', group: 'kitchen', price: 120, lv: 1, block: true, pcDesk: true, shop: 'pc', note: 'PC 문제와 헤드셋 요청을 여기서 해결해요' },
-  pcseat: { name: '일반 PC석', sprite: 'pcseat', group: 'seat', price: 100, lv: 1, block: true, pcSeat: 'any', shop: 'pc', note: '잠깐 이용하는 손님이 좋아해요' },
+  pcdesk: { name: '관리 데스크', sprite: 'pcdesk', group: 'kitchen', price: 120, lv: 1, block: true, pcDesk: true, shop: 'pc', note: '헤드셋을 빌려주는 곳이에요' },
+  pcseat: { name: '일반 PC석', sprite: 'pcseat', group: 'seat', price: 100, lv: 1, block: true, pcSeat: 'any', shop: 'pc', note: '누구나 앉는 기본 자리예요' },
   pcseat_comfort: { name: '편안한 PC석', sprite: 'pcseat_comfort', group: 'seat', price: 180, lv: 2, block: true, pcSeat: 'comfort', charm: 2, shop: 'pc', note: '영상 보는 손님이 좋아해요' },
   pcseat_power: { name: '고성능 PC석', sprite: 'pcseat_power', group: 'seat', price: 300, lv: 4, block: true, pcSeat: 'power', charm: 3, shop: 'pc', note: '게임하는 손님이 좋아해요' },
   pcseat_quiet: { name: '조용한 작업석', sprite: 'pcseat_quiet', group: 'seat', price: 260, lv: 5, block: true, pcSeat: 'quiet', charm: 3, shop: 'pc', note: '작업하는 손님이 좋아해요' },
-  pcseat_pair: { name: '커플 PC석', sprite: 'pcseat_pair', group: 'seat', price: 500, lv: 6, block: true, pcSeat: 'pair', charm: 5, shop: 'pc', note: '함께 온 손님이 좋아해요' },
-  pcshelf: { name: '간식 선반', sprite: 'pcshelf', group: 'deco', price: 100, lv: 1, block: true, pcService: 'snack', shop: 'pc', note: '간식 요청을 여기서 해결해요' },
-  pcfridge: { name: '음료 냉장고', sprite: 'pcfridge', group: 'deco', price: 180, lv: 3, block: true, pcService: 'drink', charm: 2, shop: 'pc', note: '음료 요청을 여기서 해결해요' },
+  pcseat_pair: { name: '커플 PC석', sprite: 'pcseat_pair', group: 'seat', price: 500, lv: 6, block: true, pcSeat: 'pair', charm: 5, shop: 'pc', note: '둘이 온 손님이 앉는 자리예요. 이 자리가 있어야 와요' },
+  pcshelf: { name: '간식 선반', sprite: 'pcshelf', group: 'deco', price: 100, lv: 1, block: true, pcService: 'snack', shop: 'pc', note: '손님이 찾는 간식을 여기에 채워 둬요' },
+  pcfridge: { name: '음료 냉장고', sprite: 'pcfridge', group: 'deco', price: 180, lv: 3, block: true, pcService: 'drink', charm: 2, shop: 'pc', note: '손님이 찾는 음료를 여기에 채워 둬요' },
   pcsofa: { name: '폭신 소파', sprite: 'pcsofa', group: 'seat', price: 220, lv: 2, block: true, charm: 3, shop: 'pc' },
   pcpartition: { name: '방음 파티션', sprite: 'pcpartition', group: 'deco', price: 260, lv: 5, block: true, charm: 3, shop: 'pc' },
 
@@ -324,7 +324,7 @@ export const DAILY = {
   treat: { text: n => `친구에게 간식 ${n}번 주기`, base: 1, perLv: 0 },
   earn: { text: n => `코인 ${n}개 벌기`, base: 150, perLv: 50 },
   pcSell: { text: n => `PC방 손님 ${n}명 받기`, base: 8, perLv: 1, shop: 'pc' },
-  pcRequest: { text: n => `PC방 요청 ${n}번 해결하기`, base: 4, perLv: 0.5, shop: 'pc' },
+  pcRequest: { text: n => `PC방 손님 부탁 ${n}번 들어주기`, base: 4, perLv: 0.5, shop: 'pc' },
   pcHappy: { text: n => `만족한 PC방 손님 ${n}명 만들기`, base: 3, perLv: 0.25, shop: 'pc' },
 };
 export const DAILY_COUNT = 3;
@@ -360,7 +360,7 @@ export const GIFTS_PER_DAY = 3;
 export const MAX_PINNED_FRIENDS = 3;
 
 // 앱 정보. 버전은 스토어에 올릴 때마다 올린다(android/app/build.gradle, ios 프로젝트와 같이).
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.1.0';
 // 웹 버전이 있는 주소. 초대장 링크와 개인정보 처리방침이 여기에 있다. 바꾸면 이미 보낸 초대장이 안 열린다.
 export const SITE_URL = 'https://juhyublee.github.io/schnauzer-cafe/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
@@ -498,8 +498,8 @@ export const SHOP_TYPES = {
     opens: { after: 'clothes', lv: 12, price: 30000 },
   },
   pc: {
-    name: 'PC방', icon: 'pi_pc', make: '운영', unit: '손님', pc: true,
-    trait: '원하는 자리에 앉히고 이용 중 요청을 해결해요.',
+    name: 'PC방', icon: 'pi_pc', make: '운영', unit: '손님', pc: true, look: { wall: 'pcgrid', floor: 'pccarpet' },
+    trait: '손님을 자리에 앉혀요. 말풍선이 뜬 손님을 챙기면 단골이 돼요.',
     custom: { item: '메뉴', sample: '게임 이용권', tiers: FOOD_TIERS, templates: ['blank'] },
     opens: { after: 'conv', lv: 12, price: 40000 },
   },
@@ -523,54 +523,45 @@ export const SHELF_CAP = 8; // 진열대나 냉장고 하나에 놓이는 물건
 export const PICK_TIME = 1.5; // 손님이 진열대 앞에서 하나를 고르는 시간(초)
 export const EMPTY_WAIT = 8; // 빈 진열대 앞에서 채워지기를 기다려 주는 시간(초)
 export const QUEUE_MAX = 4; // 계산대 앞에 서는 줄의 길이
-// PC방 운영
-export const PC_USE_TIME = 22; // 손님 한 명의 기본 이용 시간(초)
-export const PC_REQUEST_DELAY = 7; // 이용을 시작한 뒤 첫 요청까지(초)
-export const PC_REQUEST_TIME = 10; // 요청을 기다려 주는 시간(초)
-export const PC_REQUEST_BONUS = 8; // 요청을 해결했을 때 추가 수입
-export const PC_BASE_PRICE = 35; // 일반 PC석의 기본 이용료
-export const PC_REQUESTS = ['slow', 'headset', 'snack', 'drink'];
-export const PC_PURPOSES = ['game', 'video', 'work', 'pair', 'quick'];
-export const PC_PURPOSE_LABELS = {
-  game: '게임 손님',
-  video: '영상 손님',
-  work: '작업 손님',
-  pair: '함께 온 손님',
-  quick: '잠깐 이용 손님',
-};
-export const PC_PURPOSE_ICONS = { game: 'pi_game', video: 'pi_video', work: 'pi_work', pair: 'pi_pair', quick: 'pi_quick' };
-export const PC_REQUEST_ICONS = { slow: 'pi_slow', headset: 'pi_headset', snack: 'f_chips', drink: 'f_coolpis' };
-export const PC_PURPOSE_TIME = { game: 0, video: 8, work: 5, pair: 6, quick: -5 };
-export const PC_SEAT_PRICE = { any: 0, comfort: 5, power: 12, quiet: 8, pair: 25, premium: 20 };
-// 이용을 마친 손님이 주는 경험치. 다른 가게는 만들 때와 팔 때 오르고, PC방은 여기서만 오른다. 요청을 해결하면 PC_REQUEST_XP를 더 얻는다.
-export const PC_SEAT_XP = { any: 1, comfort: 2, power: 3, quiet: 4, pair: 5, premium: 5 };
-export const PC_REQUEST_XP = 1;
-export const pcSeatPrice = kind => PC_SEAT_PRICE[kind] || 0;
-export const pcSeatMatch = (purpose, kind) => {
-  const preferred = { game: 'power', video: 'comfort', work: 'quiet', pair: 'pair', quick: 'any' }[purpose];
-  if (kind === preferred || (kind === 'premium' && purpose !== 'pair' && purpose !== 'quick')) return 2;
-  return kind === 'any' || purpose === 'quick' ? 1 : 0;
-};
-export const PC_REQUEST_LABELS = {
-  slow: 'PC가 느려요',
-  headset: '헤드셋이 필요해요',
-  snack: '간식 주세요',
-  drink: '음료 주세요',
-};
-export const PC_REQUEST_STATIONS = {
-  slow: 'desk',
-  headset: 'desk',
-  snack: 'snack',
-  drink: 'drink',
-};
-export const PC_STATION_LABELS = {
-  desk: '관리 데스크',
-  snack: '간식 선반',
-  drink: '음료 냉장고',
-};
+// PC방 운영(pc.js)
+export const PC_USE_TIME = 44; // 손님 한 명의 기본 이용 시간(초). 부탁을 기다리는 동안에는 시간이 멈춘다
+export const PC_FIRST_TIME = 26; // 처음 배우는 동안에는 짧게 쓰고 가서, 이용료를 받는 것까지 금방 보여 준다
+export const PC_REQUEST_TIME = 25; // 부탁을 들어줄 때까지 기다려 주는 시간(초)
+export const PC_REQUEST_BONUS = 8; // 부탁을 들어줬을 때 받는 코인
+export const PC_BASE_PRICE = 35; // 일반 PC석의 이용료
+export const PC_HEARTS = 2; // 하트를 이만큼 채우고 나가는 손님은 팁을 주고 단골이 된다
+export const PC_FIX_TAPS = 3; // 멈춘 컴퓨터를 고칠 때 두드리는 횟수
 export const PC_STOCK_MAX = 20;
 export const PC_ORDER_N = 5;
 export const PC_ORDER_COST = { snack: 10, drink: 12 };
+// 자리(가구의 pcSeat)마다 이용료에 더하는 코인과, 이용을 마친 손님이 주는 경험치.
+// 다른 가게는 만들 때와 팔 때 경험치가 오르고, PC방은 여기서만 오른다. 부탁을 들어주면 PC_REQUEST_XP를 더 얻는다.
+export const PC_SEATS = {
+  any: { price: 0, xp: 1 }, comfort: { price: 5, xp: 2 }, power: { price: 12, xp: 3 },
+  quiet: { price: 8, xp: 4 }, pair: { price: 25, xp: 5 }, premium: { price: 20, xp: 5 },
+};
+export const PC_REQUEST_XP = 1;
+// 손님이 온 까닭. likes: 좋아하는 자리(없으면 아무 데나), time: 이용 시간에 더하는 초, asks: 이용 시간의 어디쯤에서 부탁하는지, wants: 부탁하는 것
+export const PC_PURPOSES = {
+  quick: { label: '잠깐 들른 손님', likes: null, time: -14, asks: [0.45], wants: ['snack', 'drink', 'fix'] },
+  video: { label: '영상 보러 온 손님', likes: 'comfort', time: 6, asks: [0.3, 0.7], wants: ['snack', 'drink', 'headset'] },
+  game: { label: '게임하러 온 손님', likes: 'power', time: 0, asks: [0.3, 0.7], wants: ['fix', 'headset', 'snack', 'drink'] },
+  work: { label: '작업하러 온 손님', likes: 'quiet', time: 4, asks: [0.3, 0.7], wants: ['drink', 'fix', 'headset'] },
+  pair: { label: '둘이 온 손님', likes: 'pair', time: 6, asks: [0.3, 0.7], wants: ['snack', 'drink', 'fix'] },
+};
+// 프리미엄 PC석은 혼자 온 손님의 까닭을 모두 맞춰 준다.
+export const pcSuits = (purpose, kind) => {
+  const { likes } = PC_PURPOSES[purpose];
+  return !!likes && (kind === likes || (kind === 'premium' && likes !== 'pair'));
+};
+// 이용하다가 하는 부탁. from: 가져오는 곳(desk 관리 데스크, snack 간식 선반, drink 음료 냉장고. 뒤의 둘은 재고를 하나 쓴다), icons: 말풍선 그림
+// fix는 컴퓨터가 멈춘 것이라 가져올 것이 없고, 그 자리를 두드려 고친다.
+export const PC_REQUESTS = {
+  snack: { from: 'snack', icons: ['f_chips', 'f_cupnoodle', 'f_samgak'], hint: '간식을 찾아요. 손님을 누르면 가져다줘요' },
+  drink: { from: 'drink', icons: ['f_coolpis', 'f_bananamilk', 'f_water'], hint: '음료를 찾아요. 손님을 누르면 가져다줘요' },
+  headset: { from: 'desk', icons: ['pi_headset'], hint: '헤드셋을 찾아요. 손님을 누르면 가져다줘요' },
+  fix: { from: null, icons: ['pi_fix'], hint: '컴퓨터가 멈췄어요! 톡톡 세 번 눌러 고쳐 주세요' },
+};
 // 손님 한 명이 들르는 진열대 수: [진열대·냉장고 수, 들르는 곳]. 들르는 곳마다 하나씩 담는다.
 export const BASKET_STOPS = [[0, 1], [3, 2], [6, 3]];
 export const basketStops = fixtures => BASKET_STOPS.reduce((n, [need, stops]) => (fixtures >= need ? stops : n), 1);

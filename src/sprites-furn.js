@@ -678,13 +678,16 @@ add('pcdesk', [
   'VVVVVVVVVVVVVV',
 ], { pal: NAVY });
 
-// PC석: 모니터가 달린 책상. 손님이 쓰는 동안에는 이름 뒤에 _on이 붙은, 화면이 켜진 그림을 쓴다.
-const OFF = 'SSSSSSSSSS', DESK_TOP = '#46546f';
-const PCSEAT = (screen, { side = '.' } = {}) => [
-  `${side}KKKKKKKKKKKK${side}`,
-  ...screen.map(row => `${side}K${row}K${side}`),
-  `${side}KKKKKKKKKKKK${side}`,
-  `${side}.....GG.....${side}`,
+// PC석: 모니터가 달린 책상. 손님이 쓰는 동안에는 render.js가 모니터에 아래의 화면(pcscr_…)을 겹쳐 그린다.
+const PCSEAT = side => [
+  'KKKKKKKKKKKK',
+  'KSSSSSSSSSSK',
+  'KSsSSSSSSSSK',
+  'KSSSSSSSSSSK',
+  'KSSSSSSSSSSK',
+  'KKKKKKKKKKKK',
+  '.....GG.....',
+].map(row => side + row + side).concat([
   'tttttttttttttt',
   'ttwwwwwwwwttKt',
   'ttwlwlwlwwtttt',
@@ -693,36 +696,96 @@ const PCSEAT = (screen, { side = '.' } = {}) => [
   'T..........KKT',
   'T..........KyT',
   'T............T',
-];
-const PC_LOOKS = {
-  pcseat: [['uuuuuuuuuu', 'uwwwuuuyuu', 'uwwwuuuuuu', 'nnnnnnnnnn'], {}, {}],
-  pcseat_comfort: [['uuuuuuuuuu', 'uuurwuuuuu', 'uuurwwuuuu', 'pppppppppp'], { t: '#ffcf96', T: '#cf6410' }, {}],
-  pcseat_power: [['KKKrrKKyKK', 'KuKKKKrrKK', 'uuuKKnnKKK', 'nnnnnnnnnn'], { t: '#5f626e', T: '#3a3542', w: '#ff8a7a', l: '#8ce0ff' }, {}],
-  pcseat_quiet: [['wwwwwwwwww', 'wGGGGGGwww', 'wwwwwwwwww', 'wGGGGwwwww'], { t: '#cfe7c8', T: '#66ad5c' }, { side: 'M' }],
-  pcseat_pair: [['uuuuKKpppp', 'uwuuKKpwpp', 'uuyuKKppyp', 'nnnnKKPPPP'], { t: '#fbd0dc', T: '#e07a78' }, {}],
-  pcseat_premium: [['KUUUUUUyUK', 'UUwUUUUUUU', 'UUUUrrUUwU', 'UnnnnnnnnU'], { t: '#3a3542', T: '#e0a520', K: '#262229', w: '#ffe58a', l: '#ffd34d' }, {}],
-};
-for (const [name, [screen, pal, opts]] of Object.entries(PC_LOOKS)) {
-  add(name, PCSEAT([OFF, 'SsSSSSSSSS', 'SSSSSSSSSS', OFF], opts), { pal: { ...pal, S: DESK_TOP, s: '#6b7a99' } });
-  add(`${name}_on`, PCSEAT(screen, opts), { pal });
-}
-// PC석 앞 칸에 저절로 놓이는 의자(뒷모습). 자리 종류마다 색이 다르다.
+]);
+for (const [name, pal] of Object.entries({
+  pcseat: {}, pcseat_comfort: { t: '#ffcf96', T: '#cf6410' }, pcseat_power: { t: '#5f626e', T: '#3a3542', w: '#ff8a7a', l: '#8ce0ff' },
+  pcseat_quiet: { t: '#cfe7c8', T: '#66ad5c' }, pcseat_pair: { t: '#fbd0dc', T: '#e07a78' }, pcseat_premium: { t: '#3a3542', T: '#e0a520', K: '#262229', w: '#ffe58a', l: '#ffd34d' },
+})) add(name, PCSEAT(name === 'pcseat_quiet' ? 'M' : '.'), { pal: { ...pal, S: '#46546f', s: '#6b7a99' } }); // 조용한 작업석에는 양옆에 칸막이가 있다
+// PC석 앞 칸에 저절로 놓이는 의자(뒷모습). 자리 종류마다 색이 다르다. 커플 PC석은 둘이 앉는 긴 의자다.
 const CHAIR = [
-  '..oooooo..',
-  '.ooaaaaoo.',
-  '.oaaaaaao.',
-  '.oaaaaaao.',
-  '.ooaaaaoo.',
-  'K.oooooo.K',
-  'KKOOOOOOKK',
-  '....GG....',
-  '..GGGGGG..',
-  '..K.KK.K..',
+  '..oooooooo..',
+  '.oaaaaaaaao.',
+  '.oaaaaaaaao.',
+  '.oaaaaaaaao.',
+  '.oOOOOOOOOo.',
+  '.oaaaaaaaao.',
+  '.oaaaaaaaao.',
+  '..oooooooo..',
+  '..OOOOOOOO..',
+  '.....GG.....',
+  '..KKKKKKKK..',
 ];
-for (const [kind, [a, o, O]] of Object.entries({
-  any: ['#a9adb8', '#8f929c', '#5f626e'], comfort: ['#ffb35c', '#f58a1f', '#cf6410'], power: ['#5f626e', '#e2432c', '#a82a1c'],
-  quiet: ['#a9d39b', '#66ad5c', '#3f7a45'], pair: ['#fbd0dc', '#f7a8a0', '#e07a78'], premium: ['#3a3542', '#ffd34d', '#e0a520'],
-})) add(`pcchair_${kind}`, CHAIR, { pal: { a, o, O } });
+const LOVESEAT = [
+  '.ooooo..ooooo.',
+  'oaaaaaooaaaaao',
+  'oaaaaaooaaaaao',
+  'oaaaaaooaaaaao',
+  'oOOOOOooOOOOOo',
+  'oaaaaaooaaaaao',
+  'oaaaaaooaaaaao',
+  'oooooooooooooo',
+  'OOOOOOOOOOOOOO',
+  '..GG......GG..',
+  '.KKKKK..KKKKK.',
+];
+const CHAIR_PALS = Object.entries({
+  any: ['#a9c1ea', '#7f9bd0', '#5b74aa'], comfort: ['#ffb35c', '#f58a1f', '#cf6410'], power: ['#6b6f7d', '#e2432c', '#a82a1c'],
+  quiet: ['#a9d39b', '#66ad5c', '#3f7a45'], pair: ['#fbd0dc', '#f7a8a0', '#e07a78'], premium: ['#4a4552', '#ffd34d', '#e0a520'],
+}).map(([kind, [a, o, O]]) => [kind, { a, o, O }]);
+for (const [kind, pal] of CHAIR_PALS) add(`pcchair_${kind}`, kind === 'pair' ? LOVESEAT : CHAIR, { pal });
+
+// 말풍선에 넣는 자리 그림: 켜진 모니터와 그 자리의 의자. 의자 색을 보고 가게에서 같은 자리를 찾는다.
+const SEAT_ICON = {
+  one: ['tttoooooottt', 'ttoaaaaaaott', '..oaaaaaao..', '..oOOOOOOo..', '..oooooooo..'],
+  two: ['oooooooooooo', 'oaaaaooaaaao', 'oaaaaooaaaao', 'oOOOOooOOOOo', 'oooooooooooo'],
+};
+for (const [kind, pal] of CHAIR_PALS) {
+  addIcon(`pi_seat_${kind}`, ['KKKKKKKKKKKK', 'KuuuuuuuuuuK', 'KuwwuuuuyuuK', 'KuwwuuuuuuuK', 'KnnnnnnnnnnK', 'KKKKKKKKKKKK',
+    ...SEAT_ICON[kind === 'pair' ? 'two' : 'one']], { pal });
+}
+// 멈춘 컴퓨터를 톡톡 두드리라고 아래를 가리키는 손. 오른쪽에는 두드린 횟수를 점으로 그릴 자리를 비워 둔다(render.js).
+addIcon('pi_fix', [
+  '..oooooo....',
+  '.ssssssss...',
+  '.ssssssss...',
+  '.ssPsPsPs...',
+  '.ssPsPsP....',
+  '.ss.PPP.....',
+  '.ss.........',
+  '.ss.........',
+  '.ss.........',
+]);
+// 어느 자리에 앉힐지 가리키는 화살표
+add('here', [
+  '..yyyyyy..',
+  '..yyyyyy..',
+  '..yyyyyy..',
+  'yyyyyyyyyy',
+  '.yyyyyyyy.',
+  '..yyyyyy..',
+  '...yyyy...',
+  '....yy....',
+], {}, { w: 12 });
+// 손님이 보는 화면(모니터 안쪽 10×4). 온 까닭마다 두 장을 번갈아 보여 준다. fix는 멈춰서 지지직거리는 화면이다.
+for (const [name, frames] of Object.entries({
+  game: [['uuuuuuuuuu', 'uuuuuyuuuu', 'urruuuuNuu', 'nnnnnnnnnn'], ['uuuuuuuuuu', 'urruuyuuuu', 'uuuuuNuuuu', 'nnnnnnnnnn']],
+  video: [['PPPPPPPPPP', 'PPPwPPPPPP', 'PPwwwPPPPP', 'rrrwwwwwww'], ['PPPPPPPPPP', 'PPPPPwPPPP', 'PPPPwwwPPP', 'rrrrrrwwww']],
+  work: [['wwwwwwwwww', 'wGGGGGGGww', 'wGGGKwwwww', 'wwwwwwwwww'], ['wwwwwwwwww', 'wGGGGGGGww', 'wGGGGGGKww', 'wwwwwwwwww']],
+  pair: [['uuuuKKpppp', 'uruuKKpppp', 'uuuuKKppyp', 'nnnnKKPPPP'], ['uuuuKKpppp', 'uuuuKKppyp', 'uruuKKpppp', 'nnnnKKPPPP']],
+  quick: [['UUUUUUUUUU', 'wwGGGGGwww', 'wuuwGGGGww', 'wuuwGGGwww'], ['UUUUUUUUUU', 'wuuwGGGGww', 'wuuwGGGwww', 'wwwwwwwwww']],
+  fix: [['wKGwlKGwKl', 'KlwGKwGKlw', 'GwKlGlKwGK', 'lKGwKGwlKw'], ['KGwlKwKGlK', 'wKGKlGwKwG', 'lGwKwKGlKw', 'GwKlGwKKGl']],
+})) frames.forEach((rows, i) => ART.push([`pcscr_${name}_${i}`, rows, { outline: false }]));
+// 받은 헤드셋: 손님 그림 위에 같은 자리로 겹쳐 그린다.
+ART.push(['pcheadset', [
+  '.....KKKKKK.....',
+  '....K......K....',
+  '...K........K...',
+  '..K..........K..',
+  '..K..........K..',
+  '.rrK........Krr.',
+  '.rrK........Krr.',
+  '.RRK........KRR.',
+], { outline: false }]);
 
 add('pcshelf', [
   'KKKKKKKKKKKKKK',
@@ -1018,58 +1081,6 @@ addIcon('pi_pc', [
   '.....GG.....',
   '...GGGGGG...',
 ]);
-addIcon('pi_game', [
-  '..UUUUUUUU..',
-  '.UUwUUUUrUU.',
-  'UUwwwUUyUnUU',
-  'UUUwUUUUoUUU',
-  'UUUUUUUUUUUU',
-  'UUUUUUUUUUUU',
-  'UUU......UUU',
-  '.U........U.',
-]);
-addIcon('pi_video', [
-  'KKKKKKKKKKKK',
-  'KrrrrrrrrrrK',
-  'KrrrwwrrrrrK',
-  'KrrrwwwwrrrK',
-  'KrrrwwwwrrrK',
-  'KrrrwwrrrrrK',
-  'KrrrrrrrrrrK',
-  'KKKKKKKKKKKK',
-]);
-addIcon('pi_work', [
-  '.GGGGGGGGGG.',
-  '.GwwwwwwwwG.',
-  '.GwKKKKwwwG.',
-  '.GwwwwwwwwG.',
-  '.GwKKKKKwwG.',
-  '.GwwwwwwwwG.',
-  '.GGGGGGGGGG.',
-  'llllllllllll',
-  'lGlGlGlGlGll',
-  'llllllllllll',
-]);
-addIcon('pi_pair', [
-  '..rrr..rrr..',
-  '.rprrrrrrrr.',
-  '.rprrrrrrrr.',
-  '.rrrrrrrrrr.',
-  '..rrrrrrrr..',
-  '...rrrrrr...',
-  '....rrrr....',
-  '.....rr.....',
-]);
-addIcon('pi_quick', [
-  '...oooooo...',
-  '..owwwwwwo..',
-  '.owwwKwwwwo.',
-  '.owwwKwwwwo.',
-  '.owwwKKKwwo.',
-  '.owwwwwwwwo.',
-  '..owwwwwwo..',
-  '...oooooo...',
-]);
 addIcon('pi_headset', [
   '...KKKKKK...',
   '..K......K..',
@@ -1080,17 +1091,6 @@ addIcon('pi_headset', [
   'RR........RR',
   '..........K.',
   '......KKKK..',
-]);
-addIcon('pi_slow', [
-  'KKKKKKKKKKKK',
-  'KUUUUyyUUUUK',
-  'KUUUUyyUUUUK',
-  'KUUUUyyUUUUK',
-  'KUUUUUUUUUUK',
-  'KUUUUyyUUUUK',
-  'KKKKKKKKKKKK',
-  '.....GG.....',
-  '...GGGGGG...',
 ]);
 addIcon('undo', [
   '....oo......',
