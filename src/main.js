@@ -32,10 +32,13 @@ const renderer = createRenderer(canvas, atlas);
 const ui = initUI({ atlas, renderer });
 
 // ── 화면 크기: 픽셀이 뭉개지지 않게 기기 픽셀 기준 정수배로 맞춘다 ──
+// 꾸미기에서는 도구 줄이 아래 단추보다 조금 높아서, 정수배로 내리면 한 단계 작아지는 가게가 있다. 그때는 평소 크기(playScale)를 넘지 않는 데까지 채운다.
+let playScale = 0;
 function fit() {
   const w = viewW(G.state.cols), h = viewH(G.state.rows), dpr = window.devicePixelRatio || 1;
-  let scale = Math.min((stage.clientWidth - 6) * dpr / w, (stage.clientHeight - 6) * dpr / h); // 6: 테두리 두께
-  if (scale >= 2) scale = Math.floor(scale);
+  const room = Math.min((stage.clientWidth - 6) * dpr / w, (stage.clientHeight - 6) * dpr / h); // 6: 테두리 두께
+  let scale = room >= 2 ? Math.floor(room) : room;
+  if (G.edit) scale = Math.max(scale, Math.min(room, playScale)); else playScale = scale;
   canvas.style.width = `${(w * scale) / dpr}px`;
   canvas.style.height = `${(h * scale) / dpr}px`;
 }
@@ -253,20 +256,21 @@ function paintAt(e) {
 }
 
 // 꾸미는 동안에는 가게 밖의 빈 곳(stage)에서 시작한 누르기도 받는다.
+// 손가락은 하나만 따라간다. 끄는 중에 닿은 다른 손가락(폰을 쥔 엄지)은 모른 척한다. isPrimary면 앞의 손가락은 이미 다 떨어진 것이다.
 let press = null;
 stage.addEventListener('pointerdown', e => {
   const edit = G.edit;
-  if (!edit && e.target !== canvas) return;
+  if ((!edit && e.target !== canvas) || (press?.moved && !e.isPrimary)) return;
   stage.setPointerCapture(e.pointerId);
   const p = toView(e);
   // 가구나 PC방 손님을 누른 채 끌거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.
   const it = renderer.pickItem(p.x, p.y), guest = pcGuestAt(p)?.id ?? null, grab = edit ? grabAt(p) : null;
-  press = { x: e.clientX, y: e.clientY, moved: false, swipe: !edit && !it && guest == null, guest, at: p, grab, from: grab && { x: grab.x, y: grab.y } };
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, swipe: !edit && !it && guest == null, guest, at: p, grab, from: grab && { x: grab.x, y: grab.y } };
   if (edit) edit.hot = grab?.id ?? null;
   if (edit?.floor) paintAt(e);
 });
 stage.addEventListener('pointermove', e => {
-  if (!press) return;
+  if (press?.id !== e.pointerId) return;
   const dx = e.clientX - press.x, dy = e.clientY - press.y;
   if (Math.hypot(dx, dy) > 10) press.moved = true;
   if (G.edit?.floor) paintAt(e);
@@ -274,7 +278,7 @@ stage.addEventListener('pointermove', e => {
   else if (press.moved && press.guest != null) pcHold(toView(e));
 });
 stage.addEventListener('pointerup', e => {
-  if (!press) return;
+  if (press?.id !== e.pointerId) return;
   const { x, y, moved, swipe, grab } = press, edit = G.edit;
   press = null;
   if (G.world.pcHeld) { pcDrop(); return; }
@@ -303,7 +307,14 @@ stage.addEventListener('pointerup', e => {
   if (moved || G.edit?.floor) return;
   if (G.edit) editTap(toView(e)); else playTap(toView(e));
 });
-stage.addEventListener('pointercancel', () => { press = null; G.world.pcHeld = null; if (G.edit) G.edit.drag = G.edit.hot = null; });
+stage.addEventListener('pointercancel', e => {
+  if (press?.id !== e.pointerId) return;
+  press = null;
+  G.world.pcHeld = null;
+  if (G.edit) G.edit.drag = G.edit.hot = null;
+});
+// 안드로이드는 손을 뗀 뒤 그 자리에 click을 한 번 더 보낸다. 방금 열린 창이 그 click을 받아 바로 닫히거나 엉뚱한 것이 골라지지 않게 막는다.
+stage.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); });
 
 // ── 소리 장치: 화면을 떠나면 닫고, 돌아오면 새로 만든다 ──
 // 아이폰에서는 화면이 다시 보이고 0.3~0.7초 뒤에야 앱이 켜지는데, 그 전에 만든 장치는 소리가 안 난다(다시 해 주지도 않는다).

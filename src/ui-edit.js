@@ -1,7 +1,7 @@
 // 꾸미기 화면: 가구·바닥·벽지·확장 목록과, 고른 것을 놓고 옮기고 파는 단추. 가게 화면을 누르는 일은 main.js가 맡는다.
 import {
   G, level, charm, seatCount, blockedSeats, stoves, itemById, enterEdit, exitEdit, undoEdit, storeItem, upgradeCost, expandCfg, suggestSpot, nudge,
-  askPlace, askPaintAll, askWall, askExpand, askUpgrade, askSell, furnSellPrice, pendingInfo, confirmPending, furnOf, levelIn, shopNo, rounds, layoutIssue, themeCount,
+  askPlace, askPaintAll, askWall, askExpand, askUpgrade, askSell, furnSellPrice, pendingInfo, confirmPending, furnOf, levelIn, shopNo, rounds, layoutIssue, themeCount, josa,
 } from './game.js';
 import {
   FURN, FURN_CATS, THEMES, THEME_INFO, THEME_NEED, THEME_STAMPS, FLOORS, WALLS, SEASONS, EXPAND_DIRS, SHOP_TYPES, stoveLimit, onSale, shopOf, widthOf, worksIn,
@@ -277,7 +277,7 @@ export function createEditUI({ icon, coin, toast, renderer, refresh, openPhoto }
     const e = G.edit;
     ({
       list: showList,
-      nudge: () => sfx(nudge(...ARROWS[el.dataset.dir].slice(2)) ? 'tap' : 'err'),
+      nudge: () => { if (!ev.detail) step(el.dataset.dir); }, // 손가락은 아래에서 닿는 순간 옮긴다. 여기는 키보드로 누른 것(detail이 0)
       store: () => storeItem(e.sel) && sfx('place'),
       sell: () => askSell(e.sel != null ? { id: e.sel } : { type: e.place }),
       upgrade: () => askUpgrade(e.sel),
@@ -286,16 +286,29 @@ export function createEditUI({ icon, coin, toast, renderer, refresh, openPhoto }
       buy: () => {
         const { kind, type } = e.pending;
         // 보관함에서 꺼낸 것은 남은 것을 이어서 놓는다. 산 것은 '하나 더'를 눌러야 또 산다(연달아 눌러 두 번 사지 않게).
-        if (confirmPending() && kind === 'furn' && kept(type)) tryOut(type);
+        if (confirmPending() && kind === 'furn' && kept(type) && tryOut(type)) e.pending.next = { ...e.pending };
       },
       cancel: () => { if (e.pending.kind === 'furn') letGo(); else e.pending = null; },
     })[el.dataset.act]();
     render();
   });
+  // 화살표는 닿는 순간 옮긴다. 아이폰은 빠르게 이어 누르면 click을 빠뜨린다.
+  const step = dir => sfx(nudge(...ARROWS[dir].slice(2)) ? 'tap' : 'err');
+  $('editInfo').addEventListener('pointerdown', ev => {
+    const el = ev.target.closest('[data-act="nudge"]');
+    if (el && !el.disabled) { step(el.dataset.dir); render(); }
+  });
   $('editOpen').addEventListener('click', () => { showList(); render(); });
   $('editFold').addEventListener('click', () => { G.edit.open = false; sfx('tap'); render(); });
   $('editUndo').addEventListener('click', () => { undoEdit(); render(); });
-  $('editDone').addEventListener('click', () => { sfx('tap'); close(); });
+  // 자리에 올려 둔 채로 마치면 놓이지도 사지지도 않는다. 말없이 사라진 것처럼 보이지 않게 알려 준다.
+  // next는 이어서 놓으라고 저절로 올라온 것의 처음 자리다. 손대지 않았으면 알리지 않는다.
+  $('editDone').addEventListener('click', () => {
+    sfx('tap');
+    const p = G.edit.pending, info = pendingInfo(), untouched = p?.next && p.next.x === p.x && p.next.y === p.y;
+    if (info && info.gain == null && !untouched) toast(info.cost ? '구매 확정을 누르지 않아서 사지 않았어요' : `${josa(info.name, '은', '는')} 놓지 않아서 보관함에 그대로 있어요`);
+    close();
+  });
 
   return { open, close, back, render };
 }
