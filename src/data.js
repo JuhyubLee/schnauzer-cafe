@@ -100,6 +100,14 @@ export const FURN_CATS = {
 };
 // 어울리는 가구 모음(가구의 theme)
 export const THEMES = { pets: '친구가 써요', garden: '정원', sea: '바다', night: '별밤', retro: '레트로', hanok: '한옥', cozy: '포근한 집' };
+// 테마 완성: 한 가게에 같은 테마의 가구를 THEME_NEED가지 놓으면 그 테마의 효과(fx, render.js가 그린다)가 보인다.
+// 테마마다 처음 완성했을 때 한 번 도장을 THEME_STAMPS개 받는다. title: 완성을 알릴 때의 이름
+export const THEME_NEED = 5;
+export const THEME_STAMPS = 3;
+export const THEME_INFO = {
+  pets: { title: '친구 놀이터', fx: '발자국이 총총 찍혀요' }, garden: { title: '정원', fx: '나비가 날아와요' }, sea: { title: '바다', fx: '물방울이 떠올라요' },
+  night: { title: '별밤', fx: '별똥별이 떨어져요' }, retro: { title: '레트로', fx: '음표가 춤춰요' }, hanok: { title: '한옥', fx: '꽃잎이 흩날려요' }, cozy: { title: '포근한 집', fx: '따뜻한 빛이 감돌아요' },
+};
 
 // group: 위의 분류, block: 지나갈 수 없음, charm: 분위기 점수(손님이 더 자주 오고 팁을 준다)
 // table: 옆에 스툴을 붙이면 손님 자리가 되는 가구, light: 밤에 둘레를 밝히는 빛의 색

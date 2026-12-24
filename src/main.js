@@ -1,11 +1,11 @@
 // 시작점: 불러오기, 화면 크기 맞추기, 터치 처리, 매 프레임 갱신.
 import {
   G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf, switchShop,
-  askPlace, moveItem, canMove, askPaint, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSeats,
+  askPlace, moveItem, canMove, askPaint, itemById, rugAt, nearSpot, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSeats,
 } from './game.js';
 import { playAt, petSpot, playmate } from './play.js';
 import { pcGuest, pcFree, pcPlan, pcSit, pcHelp, pcUseStation, pcClean, messAt } from './pc.js';
-import { FURN, SHOP_TYPES, PC_PURPOSES, fmtTime } from './data.js';
+import { FURN, SHOP_TYPES, PC_PURPOSES, fmtTime, widthOf } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
 import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect, bubbleLift } from './render.js';
 import { initUI } from './ui.js';
@@ -34,7 +34,7 @@ const ui = initUI({ atlas, renderer });
 // ── 화면 크기: 픽셀이 뭉개지지 않게 기기 픽셀 기준 정수배로 맞춘다 ──
 function fit() {
   const w = viewW(G.state.cols), h = viewH(G.state.rows), dpr = window.devicePixelRatio || 1;
-  let scale = Math.min((stage.clientWidth - 12) * dpr / w, (stage.clientHeight - 12) * dpr / h);
+  let scale = Math.min((stage.clientWidth - 6) * dpr / w, (stage.clientHeight - 6) * dpr / h); // 6: 테두리 두께
   if (scale >= 2) scale = Math.floor(scale);
   canvas.style.width = `${(w * scale) / dpr}px`;
   canvas.style.height = `${(h * scale) / dpr}px`;
@@ -149,7 +149,11 @@ function playTap(p) {
     const d = Math.hypot(p.x - (x + 8), p.y - (y - 6 - lift));
     if (d < bestD) { best = c; bestD = d; }
   }
-  if (best) { if (best.state === 'pay') checkout(best, true); else serve(best, true); return; }
+  if (best) {
+    // 시킨 것이 아직 없는 손님의 말풍선이 만드는 기구를 덮고 있으면 기구를 누른 것으로 친다(새 가게의 첫 화구가 그 자리다).
+    const behind = best.state === 'wait' && !(G.state.stock[best.order] > 0) && renderer.pickItem(p.x, p.y);
+    if (behind?.type !== 'stove') { if (best.state === 'pay') checkout(best, true); else serve(best, true); return; }
+  }
 
   if (pet) { petPet(pet.id); return; }
 
@@ -185,36 +189,62 @@ function playTap(p) {
   else ui.toast(`${recipeOf(it.cook.r).name} · ${fmtTime((it.cook.end - Date.now()) / 1000)} 남았어요`);
 }
 
-// 누른 곳의 칸. 벽에 거는 것(hung)이면 벽 자리의 칸
-function spotAt(p, hung) {
-  const slot = hung && p.y < WALL_H ? renderer.slotAt(p.x) : null;
-  return slot ? { x: slot.x, y: WALL_ROW } : tileAt(p.x, p.y);
+// ── 꾸미기 ──
+// 손가락은 한 칸보다 두꺼워서, 조금 빗나가도 되게 한다: 가구 둘레까지 눌린 것으로 치고, 놓을 때는 가까운 빈칸에 붙인다.
+// 끌면 손가락이 움직인 만큼만 움직인다. 그래서 가구를 고른 뒤에는 가게 밖의 빈 곳을 문질러도 옮길 수 있다(손가락에 안 가린다).
+const SLACK = 7; // 가구 둘레의 누를 수 있는 폭(px, 확대하기 전)
+const onStage = p => p.x >= 0 && p.y >= 0 && p.x < canvas.width && p.y < canvas.height;
+const ghost = () => (G.edit.pending?.kind === 'furn' ? G.edit.pending : null); // 놓기 전에 자리를 보고 있는 가구
+
+// 벽 장식은 화면 가로 좌표에서 가장 가까운 자리에 건다.
+const hangAt = (px, kind) => { const slot = renderer.slotNear(px, kind); return slot && { x: slot.x, y: WALL_ROW }; };
+// 누른 곳(p)이 가운데가 되게 놓을 때 가장 가까운 놓을 수 있는 자리. 없으면 null. self: 옮기는 가구
+const spotAt = (type, p, self = null) => (FURN[type].wall ? hangAt(p.x, FURN[type].wall)
+  : nearSpot(type, (p.x - PAD) / TILE - widthOf(type) / 2, (p.y - WALL_H) / TILE - 0.5, self));
+
+// 눌렀을 때 잡히는 것: 놓기 전의 가구, 이미 고른 가구(그 칸을 눌렀을 때), 누른 가구, 아무것도 안 눌렀으면 이미 고른 가구
+function grabAt(p) {
+  const e = G.edit, sel = itemById(e.sel), t = tileAt(p.x, p.y);
+  if (e.floor) return null;
+  if (ghost()) return ghost();
+  if (sel && sel.y === t.y && t.x >= sel.x && t.x < sel.x + widthOf(sel.type)) return sel;
+  return (onStage(p) && renderer.pickItem(p.x, p.y, SLACK)) || sel || null;
 }
 
 function editTap(p) {
   const e = G.edit;
-  if (e.place) {
-    const t = spotAt(p, FURN[e.place].wall);
-    askPlace(e.place, t.x, t.y);
+  if (e.open) { // 목록이 펴져 있으면 접는다. 가구를 눌렀으면 그것을 고른다(벽지처럼 미리 보던 것은 그대로 둔다).
+    const it = onStage(p) && renderer.pickItem(p.x, p.y, SLACK);
+    Object.assign(e, { open: false, ...(it && { sel: it.id, pending: null }) });
+  } else if (e.place) {
+    // 하나 놓고 난 뒤에 놓여 있는 가구를 누르면 그것을 고른다. 아니면 누른 칸에 놓아 본다.
+    const it = !ghost() && onStage(p) && renderer.pickItem(p.x, p.y), t = onStage(p) && spotAt(e.place, p);
+    if (it && !FURN[it.type].under) Object.assign(e, { place: null, sel: it.id });
+    else if (t) askPlace(e.place, t.x, t.y);
   } else {
     e.pending = null;
-    const it = renderer.pickItem(p.x, p.y), sel = G.state.items.find(i => i.id === e.sel);
-    const t = sel && spotAt(p, FURN[sel.type].wall);
-    // 고른 것을 옮길 수 있는 자리면 옮긴다(러그는 다른 가구가 있는 칸에도 깔 수 있다). 아니면 누른 가구를 고른다.
-    if (sel && it !== sel && canMove(sel.id, t.x, t.y)) moveItem(sel.id, t.x, t.y);
-    else if (it) { e.sel = it === sel ? null : it.id; e.open = false; }
-    else if (sel) moveItem(sel.id, t.x, t.y);
+    const sel = itemById(e.sel), it = onStage(p) ? renderer.pickItem(p.x, p.y, sel ? SLACK / 2 : SLACK) : null, t = tileAt(p.x, p.y);
+    const under = o => FURN[o.type].under;
+    // 고른 것을 누른 빈칸으로 옮긴다(러그와 다른 가구는 한 칸에 같이 놓인다). 다른 가구를 누르면 그것을 고른다.
+    if (sel && it !== sel && onStage(p) && (!it || under(it) || under(sel)) && canMove(sel.id, t.x, t.y)) moveItem(sel.id, t.x, t.y);
+    else if (it && it !== sel) e.sel = it.id;
+    // 고른 것을 다시 누르면 그 아래 깔린 러그를 고르고, 러그가 없거나 가게 밖을 누르면 그만 고른다.
+    else if (it) { const rug = it.y !== WALL_ROW && rugAt(t.x, t.y); e.sel = rug && rug !== it ? rug.id : null; }
+    else if (!onStage(p)) e.sel = null;
+    else if (sel) { const near = spotAt(sel.type, p, sel); if (near) moveItem(sel.id, near.x, near.y); }
   }
   ui.renderEdit();
 }
 
-// 가구를 누른 채 끌면 손가락을 따라 자리가 바뀌고, 떼면 그 자리로 옮긴다.
+// 끄는 동안 놓일 자리를 보여 준다. 놓기 전의 가구는 그대로 자리를 옮기고, 놓여 있던 가구는 손을 뗄 때 옮긴다.
 function dragTo(p) {
-  const e = G.edit, it = press.item;
-  const t = spotAt(p, FURN[it.type].wall);
-  const x = t.y === WALL_ROW ? t.x : t.x - press.grab;
-  if (e.drag?.x === x && e.drag.y === t.y) return;
-  e.drag = { id: it.id, x, y: t.y, ok: canMove(it.id, x, t.y) || (x === it.x && t.y === it.y) };
+  const e = G.edit, { grab, from, at } = press, dx = p.x - at.x, dy = p.y - at.y, { wall } = FURN[grab.type];
+  const spot = wall ? hangAt(renderer.slotMid({ x: from.x, kind: wall }) + dx, wall)
+    : nearSpot(grab.type, from.x + dx / TILE, from.y + dy / TILE, grab.id == null ? null : grab);
+  if (grab === ghost()) { if (spot) Object.assign(grab, spot); return; }
+  e.pending = null;
+  e.drag = spot ? { id: grab.id, ...spot, ok: true }
+    : { id: grab.id, x: from.x + Math.round(dx / TILE), y: from.y + Math.round(dy / TILE), ok: false };
 }
 
 function paintAt(e) {
@@ -222,37 +252,42 @@ function paintAt(e) {
   if (askPaint(t.x, t.y, G.edit.floor)) { sfx('tap'); ui.renderEdit(); }
 }
 
+// 꾸미는 동안에는 가게 밖의 빈 곳(stage)에서 시작한 누르기도 받는다.
 let press = null;
-canvas.addEventListener('pointerdown', e => {
-  canvas.setPointerCapture(e.pointerId);
+stage.addEventListener('pointerdown', e => {
+  const edit = G.edit;
+  if (!edit && e.target !== canvas) return;
+  stage.setPointerCapture(e.pointerId);
   const p = toView(e);
   // 가구나 PC방 손님을 누른 채 끌거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.
-  const it = renderer.pickItem(p.x, p.y), edit = G.edit, guest = pcGuestAt(p)?.id ?? null;
-  press = { x: e.clientX, y: e.clientY, moved: false, swipe: !edit && !it && guest == null, item: null, grab: 0, guest };
-  if (edit && it && !edit.floor && !edit.place) Object.assign(press, { item: it, grab: tileAt(p.x, p.y).x - it.x });
+  const it = renderer.pickItem(p.x, p.y), guest = pcGuestAt(p)?.id ?? null, grab = edit ? grabAt(p) : null;
+  press = { x: e.clientX, y: e.clientY, moved: false, swipe: !edit && !it && guest == null, guest, at: p, grab, from: grab && { x: grab.x, y: grab.y } };
+  if (edit) edit.hot = grab?.id ?? null;
   if (edit?.floor) paintAt(e);
 });
-canvas.addEventListener('pointermove', e => {
+stage.addEventListener('pointermove', e => {
   if (!press) return;
   const dx = e.clientX - press.x, dy = e.clientY - press.y;
   if (Math.hypot(dx, dy) > 10) press.moved = true;
   if (G.edit?.floor) paintAt(e);
-  else if (press.moved && press.item && G.edit) { G.edit.pending = null; dragTo(toView(e)); }
+  else if (press.moved && press.grab && G.edit) dragTo(toView(e));
   else if (press.moved && press.guest != null) pcHold(toView(e));
 });
-canvas.addEventListener('pointerup', e => {
+stage.addEventListener('pointerup', e => {
   if (!press) return;
-  const { x, y, moved, swipe, item } = press;
+  const { x, y, moved, swipe, grab } = press, edit = G.edit;
   press = null;
   if (G.world.pcHeld) { pcDrop(); return; }
-  const drag = G.edit?.drag;
+  if (edit) edit.hot = null;
+  const drag = edit?.drag;
   if (drag) {
-    G.edit.drag = null;
-    G.edit.sel = null;
-    if (item.x !== drag.x || item.y !== drag.y) moveItem(drag.id, drag.x, drag.y);
+    // 끌어다 놓은 가구는 고른 채로 둔다. 한 칸 어긋났으면 화살표로 바로 고칠 수 있다.
+    Object.assign(edit, { drag: null, sel: grab.id, place: null, open: false });
+    if (drag.ok) moveItem(drag.id, drag.x, drag.y); else ui.toast('거기에는 놓을 수 없어요');
     ui.renderEdit();
     return;
   }
+  if (edit && moved && grab === edit.pending) { ui.renderEdit(); return; }
   const dx = e.clientX - x, dy = e.clientY - y;
   // 세로 움직임보다 충분히 큰 가로 움직임만 한 칸 넘김으로 본다.
   if (swipe && G.state.started && !G.edit && !G.visit && !G.world.play
@@ -268,7 +303,7 @@ canvas.addEventListener('pointerup', e => {
   if (moved || G.edit?.floor) return;
   if (G.edit) editTap(toView(e)); else playTap(toView(e));
 });
-canvas.addEventListener('pointercancel', () => { press = null; G.world.pcHeld = null; if (G.edit) G.edit.drag = null; });
+stage.addEventListener('pointercancel', () => { press = null; G.world.pcHeld = null; if (G.edit) G.edit.drag = G.edit.hot = null; });
 
 // ── 소리 장치: 화면을 떠나면 닫고, 돌아오면 새로 만든다 ──
 // 아이폰에서는 화면이 다시 보이고 0.3~0.7초 뒤에야 앱이 켜지는데, 그 전에 만든 장치는 소리가 안 난다(다시 해 주지도 않는다).

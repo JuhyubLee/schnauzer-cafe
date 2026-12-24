@@ -3,12 +3,12 @@
 import {
   G, on, level, hint, charm, seatCount, stoves, cookState, itemById, recipeOf, allRecipes, josa, shopOfType,
   startCook, collect, costOf, save, reset, startGame, exportSave, importSave,
-  furnOf, levelIn, shopNo, rounds, regulars, guestStage, layoutIssue, setShow, displayed, priceOf, shelved,
+  furnOf, levelIn, shopNo, rounds, regulars, layoutIssue, setShow, displayed, priceOf, shelved,
 } from './game.js';
 import {
   PETS, BONDS, MAX_CUSTOM, APP_VERSION, PRIVACY_URL,
   SONG_CHOICES, TRICKS, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, fmtTime, levelXp, levelOf, shopWords, keepOf, ownWord,
-  STAY_ROUNDS, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_CLEAN_TIP,
+  STAY_ROUNDS, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_CLEAN_TIP, THEME_INFO, THEME_NEED, THEME_STAMPS, GUEST_BOOK_MAX,
 } from './data.js';
 import { $, esc, setText, setHTML, setSrc, copyText } from './dom.js';
 import { share } from './device.js';
@@ -172,7 +172,11 @@ export function initUI({ atlas, renderer }) {
             sfx('err');
             return;
           }
-          if (startCook(target.id, el.dataset.r)) { sfx('cook'); closeSheet(); }
+          if (!startCook(target.id, el.dataset.r)) return;
+          sfx('cook');
+          // 빈 기구가 남아 있으면 창을 그대로 두고 이어서 올린다.
+          const left = stoves().filter(st => !st.cook).length;
+          if (left) toast(`빈 ${josa(maker, '이', '가')} ${left}개 남았어요`); else closeSheet();
         },
         collect(el) { collect(Number(el.dataset.id)); },
         create() { sfx('tap'); menuUI.openEditor(null, () => openCook(stoveId)); },
@@ -265,7 +269,7 @@ export function initUI({ atlas, renderer }) {
 
   function openStats() {
     const s = G.state;
-    const shops = [s, ...s.others].filter(shop => SHOP_TYPES[shop.type]);
+    const shops = [s, ...s.others].filter(shop => SHOP_TYPES[shop.type]).sort((a, b) => shopNo(a.type) - shopNo(b.type));
     const pc = shops.find(shop => shop.type === 'pc');
     const furniture = new Set([
       ...Object.keys(s.inv).filter(id => s.inv[id] > 0),
@@ -369,6 +373,15 @@ export function initUI({ atlas, renderer }) {
           <li>친구의 친밀도를 ‘친구’ 이상으로 올리면 손님이 더 오래 기다려 줘요. 친구 창에서 같이 놀면 빨리 친해져요.</li>
           <li>친구에게 재주를 가르치면 기다리는 손님에게 보여 줘요. 손님이 조금 더 기다려 주고 재주 값도 받아요.</li>
           <li>분식·카페는 재고를 미리 만들고, 옷가게는 옷을 진열하고, 편의점은 진열대를 채우고, PC방은 음식을 끓여 두고 자리를 치워요.</li>
+        </ul>
+      </section>
+      <section class="guide-section">
+        <h3>꾸미기</h3>
+        <ul class="guide-list">
+          <li>가구를 누른 채 끌면 옮겨져요. 앉아 있는 손님도 같이 옮겨져요.</li>
+          <li>한 칸씩은 화살표로 옮겨요. 가구를 고른 뒤에는 가게 밖 빈 곳을 문질러도 움직여요.</li>
+          <li>가구 아래에 깔린 러그는 그 자리를 한 번 더 누르면 잡혀요.</li>
+          <li>같은 테마의 가구를 ${THEME_NEED}가지 놓으면 가게에 테마 효과가 생겨요. 테마마다 처음 완성하면 도장 ${THEME_STAMPS}개를 받아요.</li>
         </ul>
       </section>
       <section class="guide-section">
@@ -514,7 +527,7 @@ ${s.type === 'pc' ? `<section class="guide-section">
   // 안드로이드 뒤로 가기 버튼: 열린 것부터 하나씩 닫는다. 닫을 게 없으면 false.
   function back() {
     if (sheetOpen()) { closeSheet(); return true; }
-    if (G.edit) { editUI.close(); return true; }
+    if (G.edit) { if (!editUI.back()) editUI.close(); return true; }
     if (G.world.play) { endPlay(); refresh(); return true; }
     if (G.visit) { $('visitLeave').click(); return true; }
     return false;
@@ -625,14 +638,12 @@ ${s.type === 'pc' ? `<section class="guide-section">
   on('pcType', typing);
   on('pcStock', ({ kind, n, cost }) => { sfx('place'); toast(`${PC_STOCK_NAMES[kind]} ${n}개를 채웠어요 (${cost}코인)`); refresh(); });
   on('enter', () => sfx('bell'));
-  on('specialRequest', info => {
-    if (info.incoming) {
-      toast(`${subject(info.guest || '다시 온 손님')} 부탁했어요${info.request?.label ? `: ${info.request.label}` : ''}`);
-      return;
-    }
-    sfx('coin');
-    toast(`다시 온 손님의 부탁을 챙겨 코인 ${number(info.bonus)}개를 받았어요`);
+  // 다시 온 손님은 별, 말풍선, 떠오르는 코인으로 보인다. 글로는 그 가게에 처음 다시 온 손님일 때만 알려 준다.
+  on('specialRequest', ({ first, incoming, guest, bonus }) => {
+    if (!first) return;
+    toast(incoming ? `${subject(guest)} 다시 왔어요! 별이 붙은 손님의 부탁을 들어주면 코인을 더 받아요` : `부탁을 들어줘서 코인 ${number(bonus)}개를 더 받았어요`);
   });
+  on('theme', theme => { sfx('level'); news(`${THEME_INFO[theme].title} 테마를 완성했어요! ${THEME_INFO[theme].fx}. 도장 ${THEME_STAMPS}개를 받았어요`); });
   on('miss', () => sfx('miss'));
   on('sell', ({ name, coins }) => { sfx('coin'); toast(`${josa(name, '을', '를')} 팔아서 코인 ${number(coins)}개를 받았어요`); });
   on('collect', r => { sfx('done'); toast(`${r.name} ${r.n}${josa(SHOP_TYPES[G.state.type].unit, '을', '를')} ${shopWords(G.state.type).stocked}`); });
@@ -642,18 +653,13 @@ ${s.type === 'pc' ? `<section class="guide-section">
     if (gift) { sfx('level'); news(`단골이 ${n}명이 됐어요! 감사 선물로 코인 ${number(gift)}개를 받았어요`); }
     else if (n === 1) news(`첫 단골이 생겼어요! ${SHOP_TYPES[G.state.type].pc ? '하트를 다 채운 손님은' : '시킨 것을 끝까지 챙겨 주면'} 단골이 돼요`);
   });
-  on('guest', info => {
-    const g = info?.entry || info?.guest || info || {};
-    const reward = info?.reward || 0;
-    const stage = info?.stage || guestStage(g);
+  // 손님 도감: 단계가 올라 도장을 받을 때와, 첫 손님이 적혔을 때, 다 채웠을 때만 알린다(met: 그 가게 도감의 손님 수).
+  on('guest', ({ entry, stage, reward, met }) => {
     if (reward) {
       sfx('level');
-      news(`${subject(g.name)} ${josa(stage || '새 단계', '이', '가')} 됐어요! 도장 ${reward}개를 받았어요`);
-    } else if (info?.returning) {
-      news(`${subject(g.name)} 다시 찾아왔어요`);
-    } else if ((g.visits || 0) <= 1) {
-      toast(`${subject(g.name || '새 손님')} 손님 도감에 등록됐어요`);
-    }
+      news(`${subject(entry.name)} ${josa(stage, '이', '가')} 됐어요! 도장 ${reward}개를 받았어요`);
+    } else if (entry.visits === 1 && met === 1) toast(`${subject(entry.name)} 손님 도감에 적혔어요. 가게 이름을 누르면 볼 수 있어요`);
+    else if (entry.visits === 1 && met === GUEST_BOOK_MAX) news(`손님 도감에 ${met}명이 다 모였어요!`);
   });
   on('pet', pet => voice(pet.species));
   // 간식: 먼저 먹는 소리가 나고, 다 먹으면(cheer) 그 종의 목소리로 운다.

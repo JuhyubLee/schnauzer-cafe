@@ -169,11 +169,13 @@ small { font-size: 14px; }
 #visitText, #playText {
   flex: 1;
   min-width: 0;
-  min-height: 44px;
-  padding: 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 4px 10px;
+  line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   background: var(--paper);
   border: var(--edge);
 }
@@ -196,20 +198,36 @@ small { font-size: 14px; }
 .warn { color: var(--red); font-weight: 700; }
 
 /* ── 꾸미기 패널 ── */
-/* 고를 때는 목록을 펴고(open), 놓을 때는 접어서 가게를 크게 보여 준다. 목록만 세로로 스크롤한다. */
+/* 가게는 평소 크기 그대로 두고, 아래 단추 자리에 도구 줄(--edit-h)만 놓는다. 목록(listing)은 가게 위로 겹쳐 올라오고, 그동안 가게는 위쪽에 붙어 벽이 보인다. */
 #editPanel {
+  position: absolute;
+  inset: auto 0 0;
   display: flex;
   flex-direction: column;
+  min-height: calc(var(--edit-h) + env(safe-area-inset-bottom));
   max-height: 64%;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
   background: var(--paper);
   border-top: var(--edge);
 }
+.decorating { --edit-h: 117px; }
+.decorating #stage { margin-bottom: calc(var(--edit-h) + env(safe-area-inset-bottom)); touch-action: none; }
+.listing #stage { place-items: start center; padding-top: 6px; }
 #editPanel > * { flex: none; }
-#editPanel .edit-top .btn { padding: 6px 10px 9px; }
-#editUndo img { display: block; width: 24px; height: 24px; }
+#editPanel .edit-top .btn { padding: 6px 8px 9px; }
+#editUndo img, #editFold img { display: block; width: 24px; height: 24px; }
 #editUndo:disabled { opacity: 0.4; }
-.edit-top { display: flex; gap: 8px; align-items: center; }
+.edit-top { display: flex; gap: 6px; align-items: center; }
+#editHead { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 44px; overflow: hidden; font-size: 14px; line-height: 1.3; word-break: keep-all; }
+#editHead > img { flex: none; width: 36px; height: 36px; object-fit: contain; }
+#editHead > span { min-width: 0; }
+#editHead > span > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrows { display: flex; flex: none; }
+.arrows button { width: 44px; height: 48px; margin-right: -3px; padding: 0; background: var(--cream); border: var(--edge); }
+.arrows button:last-child { margin-right: 0; }
+.arrows button:active { background: var(--orange-l); }
+.arrows button:disabled { opacity: 0.35; }
+.arrows img { display: block; margin: auto; width: 24px; height: 24px; }
 .tabs { display: flex; flex: 1; min-width: 0; }
 .tabs button {
   flex: 1;
@@ -223,15 +241,16 @@ small { font-size: 14px; }
 #editInfo {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 52px;
-  padding: 4px 0;
+  gap: 6px;
+  min-height: 54px;
+  padding-top: 6px;
   font-size: 14px;
   word-break: keep-all;
 }
 #editInfo .grow { flex: 1; min-width: 0; }
-#editInfo .btn { padding: 6px 10px 9px; }
-#editInfo .pick { width: 40px; height: 40px; object-fit: contain; flex: none; }
+#editInfo .btn { min-height: 48px; padding: 6px 9px 9px; }
+#editInfo .btn > img { width: 22px; height: 22px; vertical-align: -5px; }
+.listing #editInfo .btn.grow { flex: none; }
 /* 분류: 그림과 짧은 이름을 한 줄에 다 보여 준다(옆으로 밀지 않는다) */
 #editCats { display: grid; grid-template-columns: repeat(8, 1fr); margin-bottom: 6px; }
 .cat {
@@ -455,6 +474,7 @@ small { font-size: 14px; }
 .settings-section + .settings-section { padding-top: 12px; }
 .settings-section:last-child { border-bottom: 0; padding-bottom: 0; }
 .settings-title { margin: 0 0 7px; font-size: 17px; }
+.settings-section > .field, .settings-section > .btn, .settings-note + .settings-actions { margin-top: 8px; }
 .settings-summary {
   display: grid;
   gap: 3px;
@@ -530,6 +550,7 @@ hr { border: 0; border-top: var(--edge); margin: 12px 0; }
   transition: opacity 0.15s;
 }
 #toast.show { opacity: 1; }
+#sheetWrap:not([hidden]) ~ #toast { top: calc(8px + env(safe-area-inset-top)); } /* 창이 열려 있으면 창 제목을 가리지 않게 위쪽 정보 줄에 띄운다 */
 
 /* ── 요리 창의 나만의 메뉴 ── */
 .row-pair { display: flex; gap: 8px; align-items: stretch; }

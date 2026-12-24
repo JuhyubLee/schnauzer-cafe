@@ -1,10 +1,10 @@
 // 꾸미기 화면: 가구·바닥·벽지·확장 목록과, 고른 것을 놓고 옮기고 파는 단추. 가게 화면을 누르는 일은 main.js가 맡는다.
 import {
-  G, level, charm, seatCount, stoves, itemById, enterEdit, exitEdit, undoEdit, storeItem, upgradeCost, expandCfg,
-  askWall, askExpand, askUpgrade, askSell, furnSellPrice, pendingInfo, confirmPending, furnOf, levelIn, shopNo, rounds, layoutIssue,
+  G, level, charm, seatCount, blockedSeats, stoves, itemById, enterEdit, exitEdit, undoEdit, storeItem, upgradeCost, expandCfg, suggestSpot, nudge,
+  askPlace, askPaintAll, askWall, askExpand, askUpgrade, askSell, furnSellPrice, pendingInfo, confirmPending, furnOf, levelIn, shopNo, rounds, layoutIssue, themeCount,
 } from './game.js';
 import {
-  FURN, FURN_CATS, THEMES, FLOORS, WALLS, SEASONS, EXPAND_DIRS, SHOP_TYPES, stoveLimit, onSale, shopOf, widthOf, worksIn,
+  FURN, FURN_CATS, THEMES, THEME_INFO, THEME_NEED, THEME_STAMPS, FLOORS, WALLS, SEASONS, EXPAND_DIRS, SHOP_TYPES, stoveLimit, onSale, shopOf, widthOf, worksIn,
 } from './data.js';
 import { $, esc, setHTML } from './dom.js';
 import { sfx } from './sfx.js';
@@ -12,22 +12,37 @@ import { sfx } from './sfx.js';
 // 목록 위의 네 단추. kept와 new는 분류와 상관없이 모아 보여 주고, can은 고른 분류 안에서 거른다.
 const SHOWS = { all: '전체', can: '살 수 있음', kept: '보관함', new: '새로 열림' };
 
-export function createEditUI({ icon, coin, renderer, openPhoto }) {
+export function createEditUI({ icon, coin, toast, renderer, refresh, openPhoto }) {
   $('editUndo').querySelector('img').src = icon('undo');
+  $('editFold').querySelector('img').src = icon('arrow_down');
 
-  function open(cat = 'here') {
+  // cat을 주면 그 분류의 목록을 편 채로 들어간다. 안 주면 목록을 접고 가게를 평소 크기 그대로 보여 준다.
+  function open(cat) {
     enterEdit();
-    G.edit.cat = cat;
+    if (cat) Object.assign(G.edit, { cat, open: true });
     $('bar').hidden = true;
     $('editPanel').hidden = false;
-    $('editList').scrollTop = 0;
+    $('app').classList.add('decorating');
     render();
+    refresh(); // 위쪽 안내 줄이 숨는 것까지 한 번에 바꿔서 가게가 뒤늦게 움직이지 않게 한다
   }
   function close() {
     exitEdit();
     $('editPanel').hidden = true;
+    $('app').classList.remove('decorating', 'listing');
     $('bar').hidden = false;
+    refresh();
   }
+  // 하나씩 닫는다: 펴 둔 목록, 고른 것. 닫을 것이 없으면 false.
+  function back() {
+    const e = G.edit;
+    if (e.open) e.open = false;
+    else if (e.sel != null || e.place || e.floor || e.pending) letGo();
+    else return false;
+    render();
+    return true;
+  }
+  const letGo = () => Object.assign(G.edit, { place: null, floor: null, sel: null, pending: null });
 
   // ── 목록에 나오는 것 ──
   // 가구·바닥·벽지는 그것이 딸린 가게의 레벨로 열린다. 다른 가게 것이면 몇 호점 것인지 같이 적는다.
@@ -76,7 +91,8 @@ export function createEditUI({ icon, coin, renderer, openPhoto }) {
 
   function furnCard(id) {
     const { f, have, off, works } = furnState(id);
-    const badge = have ? `<span class="badge">${have}개</span>` : fresh(f) && !f.season && !f.stamps ? '<span class="badge new">NEW</span>' : '';
+    const placed = G.edit.cat === 'theme' && f.theme && G.state.items.some(i => i.type === id); // 테마를 볼 때는 이 가게에 놓은 것을 표시한다
+    const badge = have ? `<span class="badge">${have}개</span>` : placed ? '<span class="badge">놓음</span>' : fresh(f) && !f.season && !f.stamps ? '<span class="badge new">NEW</span>' : '';
     const notes = [f.charm && `분위기 ${f.charm}`, widthOf(id) > 1 && `${widthOf(id)}칸`, works === false && '장식용'].filter(Boolean).join(' · ');
     return card({
       act: 'furn', id, img: icon(f.sprite), name: f.name, off, on: G.edit.place === id, badge,
@@ -94,8 +110,9 @@ export function createEditUI({ icon, coin, renderer, openPhoto }) {
     }
     if (cat === 'theme' && (show === 'all' || show === 'can')) {
       return Object.entries(THEMES).map(([theme, name]) => {
-        const list = open.filter(id => FURN[id].theme === theme);
-        return list.length ? `<h4>${name}</h4>${list.map(furnCard).join('')}` : '';
+        const list = open.filter(id => FURN[id].theme === theme), n = themeCount(theme), { fx } = THEME_INFO[theme];
+        const gift = G.state.themes.includes(theme) ? '' : ` · 도장 ${THEME_STAMPS}개`;
+        return list.length ? `<h4>${name} <small class="muted">${n >= THEME_NEED ? `완성! ${fx}` : `${n}/${THEME_NEED}가지 · 다 놓으면 ${fx}${gift}`}</small></h4>${list.map(furnCard).join('')}` : '';
       }).join('');
     }
     return open.map(furnCard).join('') + later;
@@ -131,53 +148,76 @@ export function createEditUI({ icon, coin, renderer, openPhoto }) {
     }).join('');
   }
 
-  // ── 가운데 줄: 고른 것과 할 일 ──
-  const btn = (act, text, main = false) => `<button type="button" class="btn ${main ? 'primary' : ''}" data-act="${act}">${text}</button>`;
-  function info() {
-    const e = G.edit;
-    // 돈이 드는 일과 파는 일은 여기서 확정을 눌러야 이루어진다.
-    const pending = pendingInfo();
-    if (pending) {
-      const sell = pending.gain != null;
-      return `<span class="grow"><b>${pending.name}</b><br>${sell ? '+' : ''}${coin(sell ? pending.gain : pending.cost)}</span>
-        ${btn('buy', sell ? '판매 확정' : '구매 확정', true)}${btn('cancel', '취소')}`;
+  // ── 도구 줄: 위에는 고른 것과 상태, 아래에는 할 일 ──
+  const btn = (act, text, main = false) => `<button type="button" class="btn ${main ? 'primary grow' : ''}" data-act="${act}">${text}</button>`;
+  const pic = name => `<img class="px" src="${icon(name)}" alt="">`;
+  // 한 칸씩 옮기는 화살표: 방향 → [그림, 읽어 줄 이름, dx, dy]. 벽 장식(wall)은 옆으로만 옮긴다.
+  const ARROWS = { left: ['arrow_right~', '왼쪽', -1, 0], up: ['arrow_up', '위', 0, -1], down: ['arrow_down', '아래', 0, 1], right: ['arrow_right', '오른쪽', 1, 0] };
+  const arrows = wall => `<span class="arrows">${Object.entries(ARROWS).map(([dir, [img, name, , dy]]) =>
+    `<button type="button" data-act="nudge" data-dir="${dir}" aria-label="${name}으로 한 칸" ${wall && dy ? 'disabled' : ''}>${pic(img)}</button>`).join('')}</span>`;
+
+  // 지금 고른 것: { img, name, sub, acts }. sub는 이름 아래의 한 줄, acts는 할 일 단추들
+  function status() {
+    const e = G.edit, p = e.pending, info = pendingInfo();
+    // 돈이 드는 일과 파는 일은 확정을 눌러야 이루어진다.
+    if (p) {
+      const free = info.cost === 0, sell = info.gain != null, furn = p.kind === 'furn';
+      const img = furn ? icon(furnOf(p.type).sprite) : p.kind === 'floor' ? renderer.floorURL(p.id) : p.kind === 'wall' ? renderer.wallURL(p.id) : null;
+      return {
+        img, name: info.name, sub: free ? '보관해 둔 것이에요' : `${sell ? '+' : ''}${coin(sell ? info.gain : info.cost)}`,
+        acts: `${furn ? arrows(FURN[p.type].wall) : ''}${btn('buy', sell ? '판매 확정' : free ? '여기에 놓기' : '구매 확정', true)}${btn('cancel', '취소')}`,
+      };
     }
-    // 팔 수 있는 가구(코인으로 산 것)에는 팔기 단추가 붙는다.
-    const sellBtn = type => (furnSellPrice(type) ? btn('sell', `팔기 ${coin(furnSellPrice(type))}`) : '');
-    const pic = src => `<img class="px pick" src="${src}" alt="">`;
     if (e.sel != null) {
-      const it = itemById(e.sel), f = furnOf(it.type);
-      const cost = it.type === 'stove' ? upgradeCost(it) : null;
-      const buttons = it.type === 'stove' ? (cost != null ? btn('upgrade', `강화 ${coin(cost)}`) : '')
-        : FURN[it.type].fixed ? '' : `${btn('store', '보관')}${sellBtn(it.type)}`;
-      return `${pic(icon(f.sprite))}<span class="grow"><b>${f.name}${it.type === 'stove' ? ` ${it.lv}단계` : ''}</b><br>끌거나 칸을 눌러 옮겨요</span>${buttons}`;
+      const it = itemById(e.sel), f = furnOf(it.type), stove = it.type === 'stove', cost = stove ? upgradeCost(it) : null, price = furnSellPrice(it.type);
+      return {
+        img: icon(f.sprite), name: `${f.name}${stove ? ` ${it.lv}단계` : ''}`, sub: f.till ? '파란 칸에 줄 서요' : '끌어서 옮겨요',
+        acts: arrows(f.wall) + (stove ? (cost != null ? btn('upgrade', `강화 ${coin(cost)}`) : '')
+          : f.fixed ? '' : `${btn('store', '보관')}${price ? btn('sell', `팔기 ${coin(price)}`) : ''}`),
+      };
     }
     if (e.place) {
-      // 보관해 둔 것이 있으면 놓지 않고 바로 팔 수도 있다.
-      const f = furnOf(e.place);
-      return `${pic(icon(f.sprite))}<span class="grow"><b>${f.name}</b><br>${f.note || (f.wall ? '걸 자리를 누르세요' : '놓을 칸을 누르세요')}</span>
-        ${kept(e.place) > 0 ? sellBtn(e.place) : ''}${btn('list', '목록')}`;
+      const f = furnOf(e.place), n = kept(e.place), price = furnSellPrice(e.place);
+      return {
+        img: icon(f.sprite), name: f.name, sub: f.wall ? '걸 자리를 눌러요' : '놓을 칸을 눌러요',
+        acts: n ? btn('more', `하나 더 놓기 · ${n}개 남음`, true) + (price ? btn('sell', `팔기 ${coin(price)}`) : '')
+          : f.price && onSale(f) ? btn('more', `하나 더 놓기 ${coin(f.price)}`, true) : '<span class="muted">보관해 둔 것을 다 놓았어요</span>',
+      };
     }
-    if (e.floor) return `${pic(renderer.floorURL(e.floor))}<span class="grow"><b>${FLOORS[e.floor].name}</b><br>칠할 칸을 누르거나 문질러요</span>${btn('list', '목록')}`;
-    if (!e.open) return `<span class="grow">가구를 끌거나 눌러서 옮길 수 있어요</span>${btn('list', '목록')}`;
-    if (e.tab === 'expand') return `<span class="grow">넓힐 쪽을 골라 주세요</span><span>가로 ${G.state.cols}칸 · 세로 ${G.state.rows}줄</span>`;
+    if (e.floor) {
+      const f = FLOORS[e.floor], n = G.state.floor.filter(id => id !== e.floor).length;
+      return {
+        img: renderer.floorURL(e.floor), name: f.name, sub: '바꿀 칸을 문질러요',
+        acts: n ? btn('fill', `바닥 모두 바꾸기 ${f.price ? coin(f.price * n) : ''}`, true) : '<span class="muted">바닥이 모두 바뀌었어요</span>',
+      };
+    }
     // 머무는 가게(카페)에서는 분위기가 손님이 시키는 횟수를 정하므로 같이 보여 준다.
-    const { stay, self } = SHOP_TYPES[G.state.type], issue = layoutIssue();
+    const { stay, self } = SHOP_TYPES[G.state.type], issue = layoutIssue(), blocked = blockedSeats();
     const extra = stay ? ` · 주문 ${rounds()}번` : self ? ` · ${rounds()}곳에 들름` : '';
-    return issue ? `<span class="grow warn">${esc(issue)}</span>`
-      : `<span class="grow">${self ? '파란 칸은 손님이 줄 서는 곳' : '놓은 가구는 끌어서 옮겨요'}</span><span>분위기 ${charm()} · 자리 ${seatCount()}개${extra}</span>`;
+    return {
+      name: '가구를 끌어서 옮겨요',
+      sub: issue || blocked ? `<span class="warn">${esc(issue || `자리 ${blocked}개는 길이 막혀 있어요`)}</span>` : `분위기 ${charm()} · 자리 ${seatCount()}개${extra}`,
+      acts: btn('list', `${pic('hammer')} 가구 · 벽지 고르기`, true),
+    };
   }
 
   function render() {
     const e = G.edit;
     if (!e) return;
-    // 놓을 것이나 옮길 것을 골랐으면 목록을 접는다. 벽지와 넓히기는 목록을 편 채로 미리 보며 고른다.
-    const listing = e.open && !e.place && !e.floor && e.sel == null, furn = listing && e.tab === 'furn';
+    // 목록은 가게 위에 겹쳐 펴고, 무엇을 고르면 접는다. 벽지와 넓히기는 목록을 편 채로 미리 보며 고른다.
+    const listing = e.open, furn = listing && e.tab === 'furn', { img, name, sub, acts } = status();
+    const opening = listing && !$('app').classList.contains('listing');
+    $('app').classList.toggle('listing', listing);
     for (const tab of document.querySelectorAll('.tabs button')) tab.setAttribute('aria-selected', tab.dataset.tab === e.tab);
+    document.querySelector('.tabs').hidden = $('editFold').hidden = !listing;
+    $('editHead').hidden = $('editUndo').hidden = listing;
+    $('editOpen').hidden = listing || !(e.sel != null || e.place || e.floor || e.pending);
     $('editUndo').disabled = !e.undo.length;
     $('editCats').hidden = $('editShow').hidden = !furn;
     $('editList').hidden = !listing;
-    setHTML($('editInfo'), info());
+    $('editInfo').hidden = listing && !e.pending;
+    setHTML($('editHead'), `${img ? `<img class="px" src="${img}" alt="">` : ''}<span><b>${name}</b><span>${sub}</span></span>`);
+    setHTML($('editInfo'), listing ? `<span class="grow"><b>${name}</b><br>${sub}</span>${acts}` : acts);
     if (furn) {
       const across = e.show === 'kept' || e.show === 'new'; // 분류를 가리지 않고 모아 보는 중
       setHTML($('editCats'), Object.entries(FURN_CATS).map(([id, [name, img]]) =>
@@ -188,14 +228,24 @@ export function createEditUI({ icon, coin, renderer, openPhoto }) {
         `<button type="button" class="${e.show === id ? 'on' : ''}" data-show="${id}">${name}${id === 'kept' && n ? ` ${n}` : ''}</button>`).join(''));
     }
     if (listing) setHTML($('editList'), { furn: furnCards, floor: floorCards, wall: wallCards, expand: expandCards }[e.tab]());
+    if (opening) $('editList').scrollTop = e.top; // 접었다 펴면 보던 곳부터
   }
+  $('editList').addEventListener('scroll', () => { if (G.edit?.open) G.edit.top = $('editList').scrollTop; });
 
   // 고른 것을 모두 내려놓고 바꾼다.
   function turn(change) {
-    Object.assign(G.edit, { place: null, floor: null, sel: null, pending: null, open: true, ...change });
+    letGo();
+    Object.assign(G.edit, { open: true, ...change });
     sfx('tap');
     render();
     $('editList').scrollTop = 0;
+  }
+  const showList = () => { letGo(); G.edit.open = true; sfx('tap'); };
+  // 가구를 놓아 볼 자리를 골라 보여 준다. 놓을 수 없으면(코인이 모자람, 자리가 없음) 까닭을 알리고 false.
+  function tryOut(type) {
+    const spot = suggestSpot(type);
+    if (!spot) { toast('놓을 빈자리가 없어요'); sfx('err'); return false; }
+    return askPlace(type, spot.x, spot.y);
   }
   document.querySelector('.tabs').addEventListener('click', ev => {
     const tab = ev.target.closest('[data-tab]');
@@ -213,8 +263,8 @@ export function createEditUI({ icon, coin, renderer, openPhoto }) {
     const el = ev.target.closest('[data-act]');
     if (!el || el.disabled) return;
     const e = G.edit, id = el.dataset.id;
-    if (el.dataset.act === 'furn') Object.assign(e, { place: id, pending: null });
-    else if (el.dataset.act === 'floor') Object.assign(e, { floor: id, pending: null });
+    if (el.dataset.act === 'furn') { letGo(); if (tryOut(id)) Object.assign(e, { place: id, open: false }); else return; }
+    else if (el.dataset.act === 'floor') { letGo(); Object.assign(e, { floor: id, open: false }); }
     else if (el.dataset.act === 'wall') askWall(id);
     else if (el.dataset.act === 'expand') askExpand(id);
     else if (el.dataset.act === 'photo') { e.pending = null; openPhoto(); }
@@ -226,19 +276,26 @@ export function createEditUI({ icon, coin, renderer, openPhoto }) {
     if (!el) return;
     const e = G.edit;
     ({
-      list: () => { Object.assign(e, { place: null, floor: null, sel: null, open: true }); sfx('tap'); },
+      list: showList,
+      nudge: () => sfx(nudge(...ARROWS[el.dataset.dir].slice(2)) ? 'tap' : 'err'),
       store: () => storeItem(e.sel) && sfx('place'),
       sell: () => askSell(e.sel != null ? { id: e.sel } : { type: e.place }),
       upgrade: () => askUpgrade(e.sel),
-      buy: confirmPending,
-      cancel: () => { e.pending = null; },
+      more: () => tryOut(e.place) && sfx('tap'),
+      fill: () => askPaintAll(e.floor),
+      buy: () => {
+        const { kind, type } = e.pending;
+        // 보관함에서 꺼낸 것은 남은 것을 이어서 놓는다. 산 것은 '하나 더'를 눌러야 또 산다(연달아 눌러 두 번 사지 않게).
+        if (confirmPending() && kind === 'furn' && kept(type)) tryOut(type);
+      },
+      cancel: () => { if (e.pending.kind === 'furn') letGo(); else e.pending = null; },
     })[el.dataset.act]();
-    // 고른 것이 없어지면(보관, 판매, 다 놓음) 목록으로 돌아간다.
-    if (e.sel == null && !e.place && !e.floor) e.open = true;
     render();
   });
+  $('editOpen').addEventListener('click', () => { showList(); render(); });
+  $('editFold').addEventListener('click', () => { G.edit.open = false; sfx('tap'); render(); });
   $('editUndo').addEventListener('click', () => { undoEdit(); render(); });
   $('editDone').addEventListener('click', () => { sfx('tap'); close(); });
 
-  return { open, close, render };
+  return { open, close, back, render };
 }

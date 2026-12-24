@@ -54,11 +54,11 @@ export function pcLanes() {
   for (const s of pcSeats()) grid[s.y * G.state.cols + s.x] = 1;
   return grid;
 }
-// 문 밖(y가 -1)에서 들어오는 중이면 문 앞 칸부터 걷는다. 길이 없으면 null.
+// 문 밖(y가 -1)에서 들어오는 중이면 문 앞 칸부터 걷고, 칸 사이를 걷던 중이면 마지막 칸까지 마저 걷는다. 길이 없으면 null.
 function walkTo(c, x, y) {
   const from = { x: Math.round(c.x), y: Math.max(0, Math.round(c.y)) }, goal = (gx, gy) => gx === x && gy === y;
   const path = findPath(from.x, from.y, goal, pcLanes()) || findPath(from.x, from.y, goal);
-  return path && (c.y < 0 ? [from, ...path] : path);
+  return path && (c.y < 0 ? [from, ...path] : path.length ? path : [{ x, y }]);
 }
 // 자리를 기다리며 서는 칸: 말풍선이 문을 가리지 않게 안쪽에 선다. 바로 아래에 PC석이 있으면 그 말풍선에 가려서 피한다. 다 막혔으면 문 앞에 선다.
 function waitSpot() {
