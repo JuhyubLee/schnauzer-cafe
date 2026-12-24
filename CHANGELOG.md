@@ -2,11 +2,11 @@
 
 [App Store](https://apps.apple.com/kr/app/id6834828359) · [웹에서 플레이](https://juhyublee.github.io/schnauzer-cafe/) · [GitHub Releases](https://github.com/JuhyubLee/schnauzer-cafe/releases)
 
-출시일은 한국 시간 기준이에요. 웹과 TestFlight에서 먼저 선보인 최신 모습 공유(1.2.0), 친밀도와 오늘의 주문(1.3.0)은 App Store에 처음 공개된 1.4.0에 모았어요.
+출시일은 한국 시간 기준이에요. 웹과 TestFlight에서 먼저 선보인 최신 모습 공유(1.2.0), 친밀도와 오늘의 주문(1.3.0)은 App Store에 처음 공개된 1.4.0에 모았어요. PC방 고침(1.8.2)과 꾸미기 새 단장(1.9.0)은 2.0.0에 모았어요.
 
-## 2.0.0 · 친구와 놀기
+## [2.0.0](https://github.com/JuhyubLee/schnauzer-cafe/releases/tag/app-2.0.0-build30) · 친구와 놀기
 
-**2026-12-22 웹에 먼저 반영** · iOS 빌드 30
+**2026-12-23 출시** · iOS 빌드 30
 
 - 강아지에게 **공을 던지면** 달려가서 물어 와요. 고양이는 **낚싯대**를 노리다가 덮쳐요. 같이 놀면 친밀도가 올라요.
 - 앉아, 손, 돌아, 빵야, 춤추기 **재주**를 가르칠 수 있어요. 느낌표가 떴을 때 눌러 주세요. 배운 재주는 기다리는 손님에게 보여 줘요.
