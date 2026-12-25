@@ -119,8 +119,8 @@
 
 | 파일 | 용도 |
 |---|---|
-| `store/shots/play-*.png` | Google Play 휴대전화 화면 (1080×1920). 2.1.0 그림 열 장: 분식, 공놀이, 친구, 꾸미기, 카페, 옷가게, 편의점, PC방, 골목, 밤 |
-| `store/shots/ios63-*.png` | App Store iPhone 화면 (1206×2622). 지금 App Store Connect가 받는 크기. 2.1.0 그림 열 장(위와 같은 차례) |
+| `store/shots/play-*.png` | Google Play 휴대전화 화면 (1080×1920). 2.2.0 그림 열 장: 분식, 공놀이, 친구, 꾸미기, 카페, 옷가게, 편의점, PC방, 나만의 라면, 밤 |
+| `store/shots/ios63-*.png` | App Store iPhone 화면 (1206×2622). 지금 App Store Connect가 받는 크기. 2.2.0 그림 열 장(위와 같은 차례) |
 | `store/shots/ios69-*.png` | App Store 6.9형 화면 (1290×2796). 1.0.0 때 그림 |
 | `store/shots/ios65-*.png` | App Store 6.5형 화면 (1284×2778). 1.0.0 때 그림 |
 | `store/feature.jpg` | Google Play 대표 이미지 (1024×500) |
