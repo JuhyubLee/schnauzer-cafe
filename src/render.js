@@ -468,13 +468,8 @@ export function createRenderer(canvas, atlas) {
     }
   }
 
-  // 작은 음표: 쉬고 있는 손님 머리 옆에서 떠오른다.
-  function note(x, y, alpha) {
-    g.globalAlpha = alpha;
-    g.fillStyle = INK;
-    g.fillRect(x + 2, y, 3, 1); g.fillRect(x + 2, y + 1, 1, 4); g.fillRect(x, y + 4, 3, 2);
-    g.globalAlpha = 1;
-  }
+  // 작은 음표: 쉬고 있는 손님 머리 옆이나 레트로 테마의 가구 위에서 떠오른다.
+  const note = (x, y, alpha) => bits('note', x - 1, y - 1, '#fff7ea', alpha);
 
   function drawRoom(s, time) {
     const W = canvas.width, h = canvas.height, shift = wallShift(s);
@@ -575,11 +570,14 @@ export function createRenderer(canvas, atlas) {
   const spread = i => (i * 0.618034) % 1; // i번째 것을 고르게 흩어 놓는다
   const dot = (x, y, w, h, color, alpha) => { g.globalAlpha = Math.max(0, Math.min(1, alpha)); g.fillStyle = color; g.fillRect(Math.round(x), Math.round(y), w, h); g.globalAlpha = 1; };
   // 글자 한 칸이 픽셀 하나인 작은 그림. 찍을 픽셀 [dx, dy, 색(없으면 그때그때 정하는 색)]만 미리 뽑아 둔다.
-  const parseBits = (...rows) => rows.flatMap((row, dy) => [...row].flatMap((ch, dx) => (ch === '.' ? [] : [[dx, dy, { '#': INK, w: '#ffffff' }[ch]]])));
+  // 벽과 바닥은 밝은 것도 어두운 것도 있다. 어두운 음표에는 밝은 테두리를, 밝은 별과 별똥별에는 남색 테두리를 둘러서 어디서나 보이게 한다.
+  const NIGHT = '#4a5ab8';
+  const parseBits = (...rows) => rows.flatMap((row, dy) => [...row].flatMap((ch, dx) => (ch === '.' ? [] : [[dx, dy, { '#': INK, w: '#ffffff', n: NIGHT }[ch]]])));
   const BITS = {
     wings: parseBits('oo...oo', 'ooo#ooo', '.oo#oo.', '.o.#.o.'), folded: parseBits('.o.o.', '.o#o.', '.o#o.', '..#..'),
     bubble: parseBits('.oo.', 'ow.o', 'o..o', '.oo.'), big: parseBits('..oo..', '.ow.o.', 'ow...o', 'o....o', '.o..o.', '..oo..'),
     petal: parseBits('.oo', 'ooo', 'oo.'), petal2: parseBits('oo..', '.ooo', '..oo'), paw: parseBits('.o.o.', 'o...o', '.ooo.', '.ooo.'),
+    note: parseBits('..ooooo', '..o###o', '..o#ooo', '..o#o..', 'ooo#o..', 'o###o..', 'o###o..', 'ooooo..'), star: parseBits('..n..', '.non.', 'nooon', '.non.', '..n..'),
   };
   function bits(name, x, y, color, alpha) {
     const left = Math.round(x), top = Math.round(y);
@@ -610,10 +608,13 @@ export function createRenderer(canvas, atlas) {
     if (fx.includes('night')) {
       for (let i = 0; i < 12; i++) {
         const a = Math.sin(time * 1.3 + i * 1.9), x = PAD + 4 + (W - 8) * spread(i * 2 + 1), y = WALL_H + 4 + (H - 8) * spread(i * 5 + 2);
-        dot(x - 1, y, 3, 1, '#fff0a8', a); dot(x, y - 1, 1, 3, '#fff0a8', a);
+        bits('star', x - 2, y - 2, '#ffe06a', a);
       }
       const k = (time % 5) / 1.1, from = PAD + W * (0.1 + 0.5 * spread(Math.floor(time / 5))); // 5초마다 별똥별 하나가 비스듬히 떨어진다
-      if (k < 1) for (let j = 11; j >= 0; j--) dot(from + k * W * 0.45 - j * 1.6, 4 + k * H * 0.7 - j * 1.2, j < 3 ? 3 : 2, j < 3 ? 2 : 1, j < 3 ? '#ffffff' : '#ffe06a', (1 - j / 12) * (1.4 - k));
+      if (k < 1) for (const edge of [1, 0]) for (let j = 11; j >= 0; j--) {
+        const x = from + k * W * 0.45 - j * 1.6, y = 4 + k * H * 0.7 - j * 1.2, head = j < 3;
+        dot(x - edge, y - edge, (head ? 3 : 2) + edge * 2, (head ? 2 : 1) + edge * 2, edge ? NIGHT : head ? '#ffffff' : '#ffe06a', (1 - j / 12) * (1.4 - k));
+      }
     }
     if (fx.includes('retro')) s.items.filter(it => FURN[it.type].theme === 'retro').forEach((it, i) => {
       const k = (time * 0.35 + spread(i)) % 1, wall = it.y === WALL_ROW;
