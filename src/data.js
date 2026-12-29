@@ -5,7 +5,7 @@
 // 이름은 실제 상표와 겹치지 않는 흔한 말로 쓴다.
 // id는 저장 데이터에 들어가므로 이름을 바꿔도 id는 그대로 둔다. 가게끼리도 겹치지 않게 짓는다.
 // hot: 매운 정도(1 매움, 2 아주 매움). 분식 손님이 먹다가 불을 뿜는다(care.js). pan: 떡볶이 철판에서 끓는 것
-// steam: 식탁 위에서 김이 나는 것, noodle: 면(가닥이 늘어진다), drink: 마시는 것(다 마시면 빈 접시가 아니라 빈 잔이 남는다)
+// steam: 식탁 위에서 김이 나는 것, noodle: 면(가닥이 늘어진다), drink: 마시는 것(다 마시면 빈 접시가 아니라 빈 잔이 남는다), foam: 목욕탕의 샴푸로 나는 거품의 색(sprites-bath.js의 FOAMS)
 export const RECIPES = [
   { id: 'americano', name: '아이스 아메리카노', icon: 'f_americano', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3, drink: true },
   { id: 'riceball', name: '참치 주먹밥', icon: 'f_riceball', lv: 1, cost: 20, time: 40, n: 5, price: 9, xp: 5 },
@@ -61,6 +61,17 @@ export const RECIPES = [
   { id: 'katsudon', name: '돈가스 덮밥', icon: 'f_katsudon', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70, shop: 'pc' },
   { id: 'chicken', name: '양념 치킨', icon: 'f_chicken', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110, shop: 'pc' },
   { id: 'pizza', name: '치즈 피자', icon: 'f_pizza', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, shop: 'pc' },
+  // 목욕탕(6호점, 2.4.0). 하나로 한 마리를 씻긴다. 손님이 다른 가게의 절반쯤 와서 오래 머무르므로, 한 번에 절반만 나오고 값은 1.7배쯤이다(나만의 샴푸는 tierIn).
+  { id: 'purebar', name: '순한 비누', icon: 'f_purebar', lv: 1, cost: 8, time: 15, n: 2, price: 10, xp: 3, shop: 'bath', foam: 'white' },
+  { id: 'barley', name: '보리 샴푸', icon: 'f_barley', lv: 1, cost: 20, time: 40, n: 3, price: 14, xp: 5, shop: 'bath', foam: 'honey' },
+  { id: 'berryshampoo', name: '딸기 샴푸', icon: 'f_berryshampoo', lv: 2, cost: 55, time: 120, n: 4, price: 26, xp: 12, shop: 'bath', foam: 'pink' },
+  { id: 'lemonbar', name: '레몬 비누', icon: 'f_lemonbar', lv: 2, cost: 12, time: 30, n: 3, price: 9, xp: 4, shop: 'bath', foam: 'lemon' },
+  { id: 'teashampoo', name: '녹차 샴푸', icon: 'f_teashampoo', lv: 3, cost: 90, time: 300, n: 4, price: 42, xp: 22, shop: 'bath', foam: 'mint' },
+  { id: 'milkrinse', name: '우유 린스', icon: 'f_milkrinse', lv: 4, cost: 70, time: 480, n: 3, price: 48, xp: 26, shop: 'bath', foam: 'white' },
+  { id: 'lavender', name: '라벤더 샴푸', icon: 'f_lavender', lv: 5, cost: 160, time: 900, n: 5, price: 62, xp: 45, shop: 'bath', foam: 'purple' },
+  { id: 'mudpack', name: '진흙 팩', icon: 'f_mudpack', lv: 6, cost: 220, time: 1800, n: 6, price: 72, xp: 70, shop: 'bath', foam: 'choco' },
+  { id: 'honeyshampoo', name: '꿀 샴푸', icon: 'f_honeyshampoo', lv: 7, cost: 300, time: 3600, n: 7, price: 86, xp: 110, shop: 'bath', foam: 'honey' },
+  { id: 'starfoam', name: '별빛 거품', icon: 'f_starfoam', lv: 8, cost: 420, time: 10800, n: 8, price: 110, xp: 200, shop: 'bath', foam: 'star' },
 ];
 export const RECIPE = Object.fromEntries(RECIPES.map(r => [r.id, r]));
 
@@ -71,6 +82,9 @@ export const CUSTOM_TIERS = {
   meal: { lv: 3, cost: 90, time: 300, n: 8, price: 24, xp: 22 },
   special: { lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70 },
 };
+// 그 가게에서 쓰는 등급의 수치. 목욕탕은 기본 샴푸처럼 절반만 나오고 값이 1.7배다.
+const BATH_TIERS = Object.fromEntries(Object.entries(CUSTOM_TIERS).map(([id, t]) => [id, { ...t, n: Math.ceil(t.n / 2), price: Math.round(t.price * 1.7) }]));
+export const tierIn = (shopType, tier) => (SHOP_TYPES[shopType].bath ? BATH_TIERS : CUSTOM_TIERS)[tier];
 export const MAX_CUSTOM = 6;
 export const CUSTOM_NAME_MAX = 10;
 
@@ -122,6 +136,8 @@ export const THEME_INFO = {
 // w: 가로로 차지하는 칸 수(안 적으면 1). under: 러그처럼 바닥에 깔려서 다른 가구가 그 위에 올라갈 수 있는 것.
 // wall: 벽에 거는 것. 'hang'은 벽의 빈 자리와 작은 액자 자리에, 'window'는 창문 자리에 건다. 저장에는 y가 -1인 가구로 들어간다.
 // use: 동물 친구가 다가가서 쓰는 가구. in 안에서 낮잠, top 위에 올라앉기, eat 밥 먹기, toy 장난감 놀이, swim 물놀이. who: 쓰는 친구(cat 고양이만, dog 개만)
+// station: 목욕탕에서 손님 동물이 들어가는 곳. 'tub' 욕조, 'basin' 고양이 대야, 'spa' 온천탕, 'dryer' 드라이룸, 'brush' 빗질, 'ribbon' 리본, 'photo' 사진(bath.js). 한 번에 한 마리씩 쓴다.
+// rest: 목욕탕에서 주인이 앉아 기다리는 자리 수(sits인 의자는 하나로 친다)
 // note: 고르면 나오는 설명. theme: 어울리는 모음(THEMES).
 // like: 1.9.0부터 더한 것에 꼭 적는다(벽에 거는 것은 빼고). 이 가구를 모르는 예전 앱이 내 가게를 구경할 때 대신 보여 줄 닮은 예전 가구다(visit.js).
 export const FURN = {
@@ -194,7 +210,7 @@ export const FURN = {
   pcseat_pair: { name: '커플 PC석', sprite: 'pcseat_pair', group: 'seat', price: 500, lv: 6, block: true, pcSeat: 'pair', charm: 5, shop: 'pc', note: '둘이 온 손님이 앉는 자리예요. 이 자리가 있어야 와요' },
   pcshelf: { name: '간식 선반', sprite: 'pcshelf', group: 'deco', price: 100, lv: 1, block: true, pcService: 'snack', shop: 'pc', note: '손님이 찾는 간식을 여기에 채워 둬요' },
   pcfridge: { name: '음료 냉장고', sprite: 'pcfridge', group: 'deco', price: 180, lv: 3, block: true, pcService: 'drink', charm: 2, shop: 'pc', note: '손님이 찾는 음료를 여기에 채워 둬요' },
-  pcsofa: { name: '폭신 소파', sprite: 'pcsofa', group: 'seat', price: 220, lv: 2, block: true, charm: 3, shop: 'pc' },
+  pcsofa: { name: '폭신 소파', sprite: 'pcsofa', group: 'seat', price: 220, lv: 2, block: true, charm: 3, rest: 1, shop: 'pc' },
   pcpartition: { name: '방음 파티션', sprite: 'pcpartition', group: 'deco', price: 260, lv: 5, block: true, charm: 3, shop: 'pc' },
 
   // ── 1.9.0에서 더한 것 ──
@@ -218,9 +234,27 @@ export const FURN = {
   locker: { name: '택배 보관함', sprite: 'locker', group: 'deco', price: 4200, lv: 11, block: true, charm: 11, shop: 'conv', like: 'shelf' },
   statue_samgak: { name: '황금 삼각김밥', sprite: 'statue_samgak', blink: 'statue_samgak_b', group: 'deco', price: 8000, lv: 12, block: true, charm: 15, shop: 'conv', like: 'statue' },
 
+  // 목욕탕(6호점, 2.4.0)
+  bathtub: { name: '욕조', sprite: 'bathtub', group: 'kitchen', price: 100, lv: 1, block: true, station: 'tub', shop: 'bath', like: 'aquarium', note: '손님 동물을 한 마리씩 씻겨요' },
+  dryroom: { name: '드라이룸', sprite: 'dryroom', group: 'kitchen', price: 150, lv: 1, block: true, station: 'dryer', shop: 'bath', like: 'vending', note: '젖은 털을 말려요. 욕조 두 개에 하나가 알맞아요' },
+  towelrack: { name: '수건장', sprite: 'towelrack', group: 'kitchen', price: 90, lv: 2, block: true, charm: 1, role: 'towel', shop: 'bath', like: 'shelf', note: '젖은 손님에게 수건을 씌워 줘요' },
+  bathsign: { name: '목욕탕 간판', sprite: 'bathsign', group: 'wall', wall: 'hang', price: 80, lv: 2, charm: 2, shop: 'bath' },
+  duckbasket: { name: '오리 바구니', sprite: 'duckbasket', group: 'kitchen', price: 120, lv: 3, block: true, charm: 2, role: 'duck', shop: 'bath', like: 'plant', note: '물이 무서운 손님이 와요. 고무 오리를 띄워 주면 안심해요' },
+  shampooshelf: { name: '샴푸 진열장', sprite: 'shampooshelf', group: 'deco', price: 200, lv: 3, block: true, charm: 4, role: 'shampoo', shop: 'bath', like: 'shelf', note: '만들어 둔 샴푸를 놓아둬요' },
+  brushtable: { name: '빗질 테이블', sprite: 'brushtable', group: 'kitchen', price: 300, lv: 4, block: true, charm: 2, station: 'brush', shop: 'bath', like: 'shelf', note: '털이 엉킨 손님이 와요. 누르면 빗겨 줘요' },
+  ribbondesk: { name: '리본대', sprite: 'ribbondesk', group: 'kitchen', price: 350, lv: 5, block: true, charm: 3, station: 'ribbon', shop: 'bath', like: 'shelf', note: '약속 있는 손님이 와요. 누르면 리본을 달아 줘요' },
+  catbasin: { name: '고양이 대야', sprite: 'catbasin', group: 'kitchen', price: 400, lv: 6, block: true, charm: 2, station: 'basin', shop: 'bath', like: 'plant', note: '목욕이 싫은 고양이가 와요. 도망치면 눌러서 잡아요' },
+  milkfridge: { name: '바나나 우유 냉장고', sprite: 'milkfridge', group: 'deco', price: 450, lv: 6, block: true, charm: 4, role: 'milk', shop: 'bath', like: 'vending', note: '나가는 손님이 가끔 하나씩 사 가요' },
+  hotspring: { name: '온천탕', sprite: 'hotspring', group: 'kitchen', price: 1200, lv: 7, block: true, w: 2, charm: 6, station: 'spa', shop: 'bath', like: 'fountain', note: '온천 손님이 와요. 오래 머물고 많이 내요' },
+  photozone: { name: '포토존', sprite: 'photozone', group: 'kitchen', price: 900, lv: 8, block: true, w: 2, charm: 6, station: 'photo', shop: 'bath', like: 'shelf', note: '뽀송해진 모습을 찍고 가는 손님이 와요' },
+  bubbler: { name: '비눗방울 기계', sprite: 'bubbler', blink: 'bubbler_b', group: 'deco', price: 1500, lv: 9, block: true, charm: 8, role: 'bubble', shop: 'bath', like: 'musicbox', note: '목욕탕에 비눗방울이 떠다녀요' },
+  whale: { name: '고래 분수', sprite: 'whale', blink: 'whale_b', group: 'deco', price: 2800, lv: 10, block: true, charm: 9, shop: 'bath', like: 'fountain' },
+  stonelamp: { name: '달빛 석등', sprite: 'stonelamp', group: 'light', price: 4500, lv: 11, block: true, charm: 11, light: '#ffe9a0', shop: 'bath', like: 'lamp' },
+  statue_duck: { name: '황금 오리', sprite: 'statue_duck', blink: 'statue_duck_b', group: 'deco', price: 8000, lv: 12, block: true, charm: 15, shop: 'bath', like: 'statue' },
+
   cactus: { name: '꼬마 선인장', sprite: 'cactus', group: 'deco', price: 60, lv: 1, block: true, charm: 2, like: 'plant' },
   sunflower: { name: '해바라기 화분', sprite: 'sunflower', group: 'deco', price: 110, lv: 3, block: true, charm: 3, theme: 'garden', like: 'flower' },
-  bench: { name: '나무 벤치', sprite: 'bench', group: 'deco', price: 260, lv: 4, block: true, w: 2, charm: 5, theme: 'garden', like: 'plant' },
+  bench: { name: '나무 벤치', sprite: 'bench', group: 'deco', price: 260, lv: 4, block: true, w: 2, charm: 5, theme: 'garden', rest: 2, like: 'plant' },
   birdcage: { name: '파랑새 새장', sprite: 'birdcage', blink: 'birdcage_b', group: 'deco', price: 520, lv: 6, block: true, charm: 5, theme: 'garden', like: 'flower' },
   pond: { name: '잉어 연못', sprite: 'pond', blink: 'pond_b', group: 'deco', price: 3200, lv: 10, block: true, w: 2, charm: 12, theme: 'garden', like: 'fountain' },
   palm: { name: '야자수', sprite: 'palm', group: 'deco', price: 240, lv: 4, block: true, charm: 4, theme: 'sea', like: 'plant' },
@@ -237,7 +271,7 @@ export const FURN = {
   moonjar: { name: '달항아리', sprite: 'moonjar', group: 'deco', price: 600, lv: 6, block: true, charm: 6, theme: 'hanok', like: 'flower' },
   screen_fold: { name: '네 폭 병풍', sprite: 'screen_fold', group: 'deco', price: 900, lv: 7, block: true, w: 2, charm: 8, theme: 'hanok', like: 'shelf' },
   table_long: { name: '긴 식탁', sprite: 'table_long', group: 'seat', price: 180, lv: 4, block: true, w: 2, table: true, charm: 2, theme: 'cozy', like: 'table', note: '두 칸짜리 식탁이라 스툴을 더 많이 붙일 수 있어요' },
-  sofa: { name: '초록 소파', sprite: 'sofa', group: 'deco', price: 420, lv: 6, block: true, w: 2, charm: 7, theme: 'cozy', like: 'plant' },
+  sofa: { name: '초록 소파', sprite: 'sofa', group: 'deco', price: 420, lv: 6, block: true, w: 2, charm: 7, theme: 'cozy', rest: 2, like: 'plant' },
 
   doghouse: { name: '빨간 지붕 개집', sprite: 'doghouse', group: 'deco', price: 350, lv: 3, block: true, charm: 4, theme: 'pets', use: 'in', who: 'dog', like: 'plant', note: '강아지가 들어가서 낮잠을 자요' },
   cattower: { name: '캣타워', sprite: 'cattower', group: 'deco', price: 480, lv: 4, block: true, charm: 5, theme: 'pets', use: 'top', who: 'cat', like: 'shelf', note: '고양이가 꼭대기에 올라앉아요' },
@@ -357,6 +391,9 @@ export const DAILY = {
   pcSell: { text: n => `PC방 손님 ${n}명 받기`, base: 8, perLv: 1, shop: 'pc' },
   pcRequest: { text: n => `PC방 손님 부탁 ${n}번 들어주기`, base: 4, perLv: 0.5, shop: 'pc' },
   pcHappy: { text: n => `만족한 PC방 손님 ${n}명 만들기`, base: 3, perLv: 0.25, shop: 'pc' },
+  bathWash: { text: n => `목욕탕 손님 ${n}마리 씻기기`, base: 6, perLv: 0.75, shop: 'bath' },
+  bathHelp: { text: n => `목욕탕 손님 부탁 ${n}번 들어주기`, base: 6, perLv: 0.75, shop: 'bath' },
+  bathFoam: { text: n => `거품을 문질러 왕관 ${n}번 만들기`, base: 2, perLv: 0.2, shop: 'bath' },
 };
 export const DAILY_COUNT = 3;
 
@@ -391,7 +428,7 @@ export const GIFTS_PER_DAY = 3;
 export const MAX_PINNED_FRIENDS = 3;
 
 // 앱 정보. 버전은 스토어에 올릴 때마다 올린다(android/app/build.gradle, ios 프로젝트와 같이).
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.4.0';
 // 웹 버전이 있는 주소. 초대장 링크와 개인정보 처리방침이 여기에 있다. 바꾸면 이미 보낸 초대장이 안 열린다.
 export const SITE_URL = 'https://juhyublee.github.io/schnauzer-cafe/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
@@ -459,6 +496,7 @@ export const FLOORS = {
   maru: { name: '대청마루', price: 7, lv: 5, like: 'wood' },
   marble: { name: '대리석 바닥', price: 9, lv: 8, like: 'tile' },
   pccarpet: { name: '남색 카펫', price: 6, lv: 2, shop: 'pc', like: 'carpet' },
+  bathtile: { name: '목욕탕 타일', price: 6, lv: 2, shop: 'bath', like: 'tile' },
 };
 
 export const WALLS = {
@@ -482,6 +520,8 @@ export const WALLS = {
   cherry: { name: '벚꽃 벽지', price: 700, lv: 8, like: 'flower' },
   pcgrid: { name: '네온 격자', price: 600, lv: 3, shop: 'pc', like: 'navy' },
   galaxy: { name: '은하수 벽지', price: 2500, lv: 12, shop: 'pc', like: 'navy' },
+  bathwall: { name: '욕실 타일 벽', price: 400, lv: 3, shop: 'bath', like: 'mint' },
+  bubbles: { name: '비눗방울 벽지', price: 1200, lv: 10, shop: 'bath', like: 'mint' },
 };
 
 // 벽 액자에 거는 사진의 크기(픽셀). 고른 사진을 이 크기로 줄여서 저장한다.
@@ -493,7 +533,7 @@ export const PHOTO_MAX_CHARS = 12000;
 // 다른 가게의 값은 저장의 others에 들어간다(game.js의 '가게 여러 개').
 // icon: 골목 화면에서 가게를 나타내는 그림, navIcon: 아래 첫 단추의 그림(안 적으면 icon)
 // maker: 만드는 기구의 이름과 그림. 이름 뒤에 _on이 붙은 것은 만드는 중(_on_b가 있으면 번갈아), _done은 다 만든 모습이다.
-//   pan: 기구 위에 만드는 음식이 보인다(render.js의 panFood), cloth: 만드는 옷의 색으로 물들인다
+//   pan: 기구 위에 만드는 음식이 보인다(render.js의 panFood), cloth: 만드는 옷의 색으로 물들인다, foam: 만드는 샴푸의 거품 색으로 물들인다
 // look: 처음 벽지와 바닥, eat: 한 그릇을 먹는 시간(초, 안 적으면 game.js의 EAT_TIME), roles: 이 가게에서 일하는 가구의 role
 // make: 만드는 일을 부르는 말, unit: 물건을 세는 말
 // stand: 손님이 앉지 않고 옷걸이(rack) 옆에 서서 고르는 가게. 처음에 테이블 대신 옷걸이가 놓인다.
@@ -501,6 +541,7 @@ export const PHOTO_MAX_CHARS = 12000;
 // self: 손님이 진열대와 냉장고(goods인 가구)를 돌며 직접 골라 담고, 계산대(till) 앞에 줄을 서는 가게(아래 '편의점').
 //   만든 것(발주한 것)은 창고(stock)에 들어가고, 진열대에 채워야(가구의 hold) 손님이 집는다.
 // words: 만드는 일을 그 가게에서 부르는 말. 안 적으면 { done: '완성', take: '꺼내기', stocked: '진열했어요', first: '만들어' }
+// bath: 손님이 맡긴 동물을 씻기는 가게(bath.js). 손님(주인)은 의자에 앉아 기다린다.
 // trait: 그 가게만의 재미를 골목 화면에서 알려 주는 글. 카드의 좁은 칸에 두 줄로 들어가게 짧게 쓴다.
 // opens: 여는 조건. after 가게가 lv 레벨이 되면 그 가게의 지갑에서 price를 내고 연다.
 // custom: 나만의 메뉴를 그 가게에서 부르는 말. item: 파는 것을 부르는 말, own: 직접 만드는 것을 부르는 말(안 적으면 item), sample: 이름 예시,
@@ -541,6 +582,14 @@ export const SHOP_TYPES = {
     custom: { item: '메뉴', own: '라면', tiers: { quick: '간단 라면', meal: '든든 라면', special: '특별 라면' }, mix: 'ramen' },
     opens: { after: 'conv', lv: 12, price: 40000 },
   },
+  bath: {
+    name: '목욕탕', icon: 'bi_bath', navIcon: 'f_berryshampoo', make: '만들기', unit: '개', bath: true, look: { wall: 'bathwall', floor: 'bathtile' },
+    maker: { name: '샴푸 솥', sprite: 'soappot', foam: true }, roles: ['towel', 'duck', 'shampoo', 'milk', 'bubble'],
+    trait: '흙투성이 손님을 씻기고 말려요. 뽀송하게 부풀면 데려가요.',
+    words: { stocked: '만들어 뒀어요' },
+    custom: { item: '샴푸', tiers: { quick: '간단 샴푸', meal: '고운 샴푸', special: '특별 샴푸' }, mix: 'shampoo' },
+    opens: { after: 'pc', lv: 12, price: 50000 },
+  },
 };
 export const shopWords = type => ({ done: '완성', take: '꺼내기', stocked: '진열했어요', first: '만들어', ...SHOP_TYPES[type].words });
 // 직접 만드는 것을 그 가게에서 부르는 말(메뉴, 옷, 라면)
@@ -552,7 +601,8 @@ export const stayRounds = charm => STAY_ROUNDS.reduce((n, [need, rounds]) => (ch
 export const STAY_REST = 8; // 다 먹고 다음 것을 시킬 때까지 쉬는 시간(초)
 // 단골: 시킨 것을 끝까지 다 받고 나간 손님. REGULAR_EVERY명마다 감사 선물(코인)을 받는다.
 export const REGULAR_EVERY = 10;
-export const regularGift = lv => 20 + 10 * lv;
+// 목욕탕에서는 단골이 빨리 늘어서(한 번에 한 마리씩 다 챙기면 단골이다) 선물을 절반만 받는다.
+export const regularGift = (lv, shopType) => Math.round((20 + 10 * lv) * (SHOP_TYPES[shopType].bath ? 0.5 : 1));
 // 진열하는 가게(display): 마네킹(show인 가구)에 걸어 둔 것은 손님이 더 자주 찾고(DISPLAY_PULL의 확률로 그 가운데서 고른다) 값을 더 받는다.
 export const DISPLAY_PULL = 0.5;
 export const DISPLAY_BONUS = 1.15;
@@ -561,6 +611,7 @@ export const POSE_TIME = 1.5; // 새 옷을 입고 나와 탈의실 앞에서 �
 // 손님이 온 까닭(care.js). 가게 종류마다 따로 있고, 여기에 없는 가게의 손님은 모두 같다. PC방은 PC_PURPOSES를 쓴다.
 // seat: 앉거나 서는 자리의 종류(의자의 sits나, 곁에 서는 가구의 role), needs: 놓여 있어야 오는 가구의 role, weight: 오는 비율
 // again: 한 그릇 더 시킨다, two: 둘이 같이 온다. 가구를 놓을 때마다 손님이 한 종류씩 는다.
+// 목욕탕(bath)에서는 needs가 가구의 role이나 station이고, course가 그 손님의 동물이 차례로 들르는 곳(station)이다.
 export const GUESTS = {
   bunsik: {
     meal: { label: '한 끼 먹으러 온 손님', seat: 'stool', weight: 4 },
@@ -570,6 +621,15 @@ export const GUESTS = {
     solo: { label: '혼자 와서 TV 보는 손님', seat: 'stool', needs: 'tv', weight: 2, again: true },
     togo: { label: '포장하러 온 손님', seat: 'togo', weight: 1.2 },
   },
+  bath: {
+    walk: { label: '산책하고 온 손님', weight: 4, course: ['tub', 'dryer'] },
+    scared: { label: '물이 무서운 손님', needs: 'duck', weight: 2, course: ['tub', 'dryer'] },
+    tangle: { label: '털이 엉킨 손님', needs: 'brush', weight: 2, course: ['tub', 'dryer', 'brush'] },
+    date: { label: '약속 있는 손님', needs: 'ribbon', weight: 2, course: ['tub', 'dryer', 'ribbon'] },
+    cat: { label: '목욕이 싫은 고양이', needs: 'basin', weight: 1.8, course: ['basin', 'dryer'] },
+    spa: { label: '온천 하러 온 손님', needs: 'spa', weight: 1.2, course: ['spa', 'dryer'] },
+    photo: { label: '사진 남기는 손님', needs: 'photo', weight: 1.8, course: ['tub', 'dryer', 'photo'] },
+  },
 };
 // 손님이 먹다가 하는 부탁. from: 가져오는 가구의 role(없으면 그 자리에서 해 준다), icon: 말풍선 그림, hint: 처음 배울 때 보여 주는 글
 export const REQUESTS = {
@@ -578,7 +638,7 @@ export const REQUESTS = {
   bill: { from: null, icon: 'pay', hint: '다 먹었대요. 손님을 누르면 꼬치를 세고 돈을 받아요' },
 };
 // 그 가게에 놓으면 새로운 손님이 오는 가구인지(누구나 앉는 스툴은 빼고)
-export const bringsGuest = (shopType, { role, sits }) => Object.values(GUESTS[shopType] || {}).some(k => [k.seat, k.needs].some(x => x && x !== 'stool' && (x === role || x === sits)));
+export const bringsGuest = (shopType, { role, sits, station }) => Object.values(GUESTS[shopType] || {}).some(k => [k.seat, k.needs].some(x => x && x !== 'stool' && (x === role || x === sits || x === station)));
 export const ASK_TIME = 18; // 부탁을 들어줄 때까지 기다려 주는 시간(초). 못 들어줘도 하던 것을 마저 한다
 export const ASK_TIP = 0.15; // 부탁을 들어주면 음식값의 이만큼을 더 받는다
 export const EOMUK_PRICE = 2; // 어묵 꼬치 하나의 값
@@ -597,6 +657,12 @@ export const SCENES = {
   idea: { shop: 'pc', name: '번뜩!', icon: 'rx_idea', how: '작업하는 손님을 지켜보세요' },
   duo: { shop: 'pc', name: '둘이 나란히', icon: 'pi_seat_pair', how: '커플 PC석을 놓아 보세요' },
   noodles: { shop: 'pc', name: '자리에서 라면', icon: 'f_ramen', how: '라면을 끓여 두고 손님에게 가져다주세요' },
+  crown: { shop: 'bath', name: '거품 왕관', icon: 'bathtub', how: '거품이 난 손님을 끝까지 문질러 보세요' },
+  pop: { shop: 'bath', name: '뽀송 펑!', icon: 'dryroom', how: '드라이룸의 문을 열어 보세요' },
+  furball: { shop: 'bath', name: '털 뭉치', icon: 'brushtable', how: '빗질 테이블을 놓아 보세요' },
+  foamcat: { shop: 'bath', name: '거품 고양이', icon: 'catbasin', how: '고양이 대야를 놓아 보세요' },
+  sheep: { shop: 'bath', name: '양머리 온천', icon: 'hotspring', how: '온천탕과 수건장을 놓아 보세요' },
+  portrait: { shop: 'bath', name: '포토존 찰칵', icon: 'photozone', how: '포토존을 놓아 보세요' },
 };
 // 편의점(self인 가게)
 export const SHELF_CAP = 8; // 진열대나 냉장고 하나에 놓이는 물건 수
@@ -645,6 +711,30 @@ export const PC_REQUESTS = {
   headset: { from: 'desk', icons: ['pi_headset'], hint: '헤드셋을 찾아요. 손님을 누르면 가져다줘요' },
   fix: { from: null, icons: ['pi_fix'], hint: '컴퓨터가 멈췄어요! 톡톡 세 번 눌러 고쳐 주세요' },
 };
+// 목욕탕 운영(bath.js). 시간은 모두 초
+export const BATH_WASHERS = ['tub', 'basin', 'spa']; // 씻는 가구(station)
+export const BATH_WASH_TIME = 12; // 거품을 내고 헹굴 때까지
+export const BATH_SOAK_TIME = 20; // 온천에 몸을 담그는 시간
+export const BATH_DRY_TIME = 13; // 드라이룸에서 부푸는 시간
+export const BATH_ASK_TIME = 16; // 부탁을 들어줄 때까지 기다려 주는 시간. 못 들어줘도 다음으로 넘어간다
+export const BATH_RUBS = [40, 110, 210]; // 거품이 모자, 뿔, 왕관이 될 때까지 문지른 거리(가게의 픽셀)
+export const BATH_FOAM_BONUS = 0.04; // 거품이 한 단계 커질 때마다 값에 더하는 비율
+export const BATH_WATER_PRICE = 4; // 샴푸 없이 맹물로 씻었을 때의 값
+export const BATH_SPA_PRICE = 70; // 온천 손님이 내는 값
+export const BATH_MILK_PRICE = 8; // 나가면서 사 가는 바나나 우유
+export const BATH_XP = [1, 2, 2, 3]; // 한 마리를 보낼 때 오르는 경험치(거품의 단계마다)
+export const BATH_OWN_LOVE = 5; // 우리 친구를 씻기면 오르는 친밀도(하루 한 번)
+// 손님 동물이 하는 부탁. from: 가져오는 가구('stove' 샴푸 솥이나 role), icon: 말풍선 그림(샴푸는 그 샴푸의 그림), tip: 들어주면 바로 받는 비율(그 손님이 내는 값의)
+export const BATH_REQUESTS = {
+  duck: { from: 'duck', icon: 'i_duck', tip: 0.06, hint: '물이 무섭대요. 누르면 고무 오리를 띄워 줘요' },
+  soap: { from: 'stove', icon: null, tip: 0, hint: '말풍선이 뜬 손님을 누르면 샴푸를 줘요' },
+  towel: { from: 'towel', icon: 'i_towel', tip: 0, hint: '누르면 수건을 씌워 줘요' },
+  catch: { from: null, icon: 'pi_fix', tip: 0.12, hint: '고양이가 도망쳤어요! 눌러서 잡아 주세요' },
+  door: { from: null, icon: 'i_fluff', tip: 0, hint: '다 말랐어요! 드라이룸을 누르면 문이 열려요' },
+  brush: { from: null, icon: 'i_comb', tip: 0.1, hint: '누르면 엉킨 털을 빗겨 줘요' },
+  ribbon: { from: null, icon: 'i_bow', tip: 0.1, hint: '누르면 리본을 달아 줘요' },
+  photo: { from: null, icon: 'i_oneshot', tip: 0.12, hint: '누르면 사진을 찍어 줘요' },
+};
 // 손님 한 명이 들르는 진열대 수: [진열대·냉장고 수, 들르는 곳]. 들르는 곳마다 하나씩 담는다.
 export const BASKET_STOPS = [[0, 1], [3, 2], [6, 3]];
 export const basketStops = fixtures => BASKET_STOPS.reduce((n, [need, stops]) => (fixtures >= need ? stops : n), 1);
@@ -665,13 +755,20 @@ export const furnIn = (shopType, id) => (id === 'stove' ? MAKERS[shopType] : FUR
 export function worksIn(shopType, id) {
   const f = FURN[id], shop = SHOP_TYPES[shopType];
   if (id === 'stove') return true;
+  if (f.station) return !!shop.bath;
+  if (shop.bath && restsOf(id)) return true;
   if (f.role) return !!shop.roles?.includes(f.role);
-  if (f.sits || f.table) return !shop.stand && !shop.pc;
+  if (f.sits || f.table) return !shop.stand && !shop.pc && !shop.bath;
   if (f.rack || f.show || f.fit) return !!shop.display;
   if (f.goods || f.till) return !!shop.self;
   if (f.pcSeat || f.pcDesk || f.pcService) return !!shop.pc;
   return null;
 }
+
+// 목욕탕에서 그 가구에 앉아 기다릴 수 있는 주인의 수
+export const restsOf = id => FURN[id].rest || (FURN[id].sits ? 1 : 0);
+// 고르면 나오는 설명. 의자는 목욕탕에서 하는 일이 다르다(다른 가게에서는 테이블 옆에 붙여야 자리가 된다).
+export const noteOf = (shopType, id) => (SHOP_TYPES[shopType].bath && restsOf(id) ? `주인이 앉아서 기다리는 자리예요${restsOf(id) > 1 ? `. ${restsOf(id)}명이 앉아요` : ''}` : FURN[id].note);
 
 // 처음 가게의 크기와 문 자리(왼쪽에서 0부터 센 칸)
 export const START_ROWS = 6;

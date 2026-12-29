@@ -4,7 +4,7 @@ import {
   askPlace, askPaintAll, askWall, askExpand, askUpgrade, askSell, furnSellPrice, pendingInfo, confirmPending, furnOf, levelIn, shopNo, rounds, layoutIssue, themeCount, josa,
 } from './game.js';
 import {
-  FURN, FURN_CATS, THEMES, THEME_INFO, THEME_NEED, THEME_STAMPS, FLOORS, WALLS, SEASONS, EXPAND_DIRS, SHOP_TYPES, stoveLimit, onSale, shopOf, widthOf, worksIn,
+  FURN, FURN_CATS, THEMES, THEME_INFO, THEME_NEED, THEME_STAMPS, FLOORS, WALLS, SEASONS, EXPAND_DIRS, SHOP_TYPES, stoveLimit, onSale, shopOf, widthOf, worksIn, noteOf,
 } from './data.js';
 import { $, esc, setHTML } from './dom.js';
 import { sfx } from './sfx.js';
@@ -267,7 +267,8 @@ export function createEditUI({ icon, coin, toast, renderer, refresh, openPhoto }
       letGo();
       if (!tryOut(id)) return;
       Object.assign(e, { place: id, open: false });
-      if (FURN[id].note) toast(FURN[id].note, 3000); // 하는 일이 있는 가구는 무엇을 하는지 알려 준다
+      const note = noteOf(G.state.type, id);
+      if (note) toast(note, 3000); // 하는 일이 있는 가구는 무엇을 하는지 알려 준다
     }
     else if (el.dataset.act === 'floor') { letGo(); Object.assign(e, { floor: id, open: false }); }
     else if (el.dataset.act === 'wall') askWall(id);

@@ -8,11 +8,11 @@ import {
 import {
   PETS, BONDS, MAX_CUSTOM, APP_VERSION, PRIVACY_URL,
   SONG_CHOICES, TRICKS, SHOP_TYPES, REGULAR_EVERY, DISPLAY_BONUS, fmtTime, levelXp, levelOf, shopWords, keepOf, ownWord,
-  STAY_ROUNDS, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_CLEAN_TIP, THEME_INFO, THEME_NEED, THEME_STAMPS, GUEST_BOOK_MAX, GUESTS, SCENES, SCENE_STAMPS,
+  BATH_OWN_LOVE, STAY_ROUNDS, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_CLEAN_TIP, THEME_INFO, THEME_NEED, THEME_STAMPS, GUEST_BOOK_MAX, GUESTS, SCENES, SCENE_STAMPS,
 } from './data.js';
 import { $, esc, setText, setHTML, setSrc, copyText } from './dom.js';
 import { share } from './device.js';
-import { sfx, noise, counting, voice, typing } from './sfx.js';
+import { sfx, noise, counting, voice, typing, bathSound } from './sfx.js';
 import { syncMusic } from './music.js';
 import { createEditUI } from './ui-edit.js';
 import { createPetUI } from './ui-pet.js';
@@ -114,7 +114,7 @@ export function initUI({ atlas, renderer }) {
   const kit = { icon, coin, toast, news, openSheet, closeSheet, renderer, refresh };
   const petUI = createPetUI({ ...kit, openFurniture: () => editUI.open('theme') });
   const menuUI = createMenuUI(kit);
-  const visitUI = createVisitUI(kit);
+  const visitUI = createVisitUI({ ...kit, closeEdit: () => { if (G.edit) editUI.close(); } });
   const photoUI = createPhotoUI({ ...kit, onChange: () => editUI.render() });
   const editUI = createEditUI({ ...kit, openPhoto: () => photoUI.open() });
   const dailyUI = createDailyUI(kit);
@@ -286,7 +286,7 @@ export function initUI({ atlas, renderer }) {
         <img class="px" src="${icon(cfg.icon)}" alt="">
         <span class="meta"><b>${shopNo(shop.type)}호점 ${esc(shop.shopName)}</b>
           <small>손님 ${number(stats.sold || 0)}명 · 번 코인 ${number(stats.earned || 0)}개 · Lv ${levelIn(shop.type)} · 도감 ${shop.guestBook?.length || 0}명</small>
-          ${cfg.pc ? `<small>부탁 ${stats.requests || 0}번 · 만족 ${stats.happy || 0}명 · 단골 ${shop.regulars || 0}명</small>` : ''}
+          ${cfg.pc || cfg.bath ? `<small>부탁 ${stats.requests || 0}번 · 만족 ${stats.happy || 0}명 · 단골 ${shop.regulars || 0}명</small>` : ''}
         </span>
       </div>`;
     }).join('');
@@ -319,7 +319,7 @@ export function initUI({ atlas, renderer }) {
         <div class="level-detail-bar" role="progressbar" aria-label="다음 레벨까지 경험치" aria-valuemin="0" aria-valuemax="${next - start}" aria-valuenow="${Math.max(0, current - start)}"><i style="width:${percent}%"></i></div>
         <p class="muted">${remaining ? `다음 레벨까지 ${number(remaining)} 경험치가 더 필요해요` : '다음 레벨에 도달했어요'}</p>
       </div>
-      <p>경험치는 만들기, 손님에게 직접 가져다주기, 판매와 PC방 운영으로 올라가요.</p>
+      <p>경험치는 만들기, 손님에게 직접 가져다주기, 장사로 올라가요.</p>
       <p class="muted">레벨 12까지 새 메뉴·가구·확장이 열리고, 13레벨부터는 새 항목 대신 레벨 선물을 받아요.</p>
     </div>`);
   }
@@ -332,6 +332,7 @@ export function initUI({ atlas, renderer }) {
       clothes: '옷을 만들어 진열하고, 손님이 입어 본 뒤 나가요.',
       conv: '상품을 발주하고, 창고에서 진열대에 채운 뒤 계산해요.',
       pc: '손님을 반짝이는 자리에 앉히고, 음식을 만들어 두고, 말풍선이 뜨면 눌러서 챙겨요.',
+      bath: '샴푸를 만들어 두고, 말풍선이 뜬 손님을 눌러 씻기고, 거품을 문질러요. 다 마르면 드라이룸 문을 열어 줘요.',
     }[s.type];
     const issue = layoutIssue();
     const roadmap = Object.entries(SHOP_TYPES).map(([type, cfg]) => {
@@ -359,6 +360,7 @@ export function initUI({ atlas, renderer }) {
         clothes: '마네킹에 걸어 둔 옷은 더 잘 팔리고, 입어 본 손님은 입은 채로 나가요.',
         conv: '손님이 상품을 직접 골라 담아요. 진열대와 냉장고를 채우고 계산대에서 계산해요.',
         pc: `이용료는 ${coin(PC_BASE_PRICE)}부터예요. 좋은 자리일수록 더 받고, 음식값은 따로 받아요. 하트를 다 채운 손님은 팁을 줘요.`,
+        bath: '손님은 의자에서 기다려요. 욕조 두 개에 드라이룸 하나가 알맞아요. 거품을 왕관까지 키우고 부탁을 다 들어주면 단골이 돼요.',
       }[type];
       return `<div class="guide-shop ${unlocked ? '' : 'locked'}"><b>${shopNo(type)}호점 ${cfg.name}${unlocked ? '' : ' · 잠김'}</b><span>${detail} ${cfg.trait}</span></div>`;
     }).join('');
@@ -377,7 +379,7 @@ export function initUI({ atlas, renderer }) {
           <li>꾸미기에서 손님이 지나갈 길과 자리를 막지 않게 배치해요.</li>
           <li>친구의 친밀도를 ‘친구’ 이상으로 올리면 손님이 더 오래 기다려 줘요. 친구 창에서 같이 놀면 빨리 친해져요.</li>
           <li>친구에게 재주를 가르치면 기다리는 손님에게 보여 줘요. 손님이 조금 더 기다려 주고 재주 값도 받아요.</li>
-          <li>분식·카페는 재고를 미리 만들고, 옷가게는 옷을 진열하고, 편의점은 진열대를 채우고, PC방은 음식을 끓여 두고 자리를 치워요.</li>
+          <li>분식·카페는 재고를 미리 만들고, 옷가게는 옷을 진열하고, 편의점은 진열대를 채우고, PC방은 음식을 끓여 두고 자리를 치우고, 목욕탕은 샴푸를 만들어 두고 욕조와 드라이룸을 늘려요.</li>
         </ul>
       </section>
       <section class="guide-section">
@@ -418,7 +420,8 @@ ${s.type === 'pc' ? `<section class="guide-section">
     const shopStats = `${shop.trait}<br>분위기 ${charm()} · 손님 자리 ${seatCount()}개 · 만든 횟수 ${s.stats.cooked}번${shop.stay
       ? `<br>손님마다 ${rounds()}번 주문 · 단골 ${regulars()}명 (${REGULAR_EVERY - regulars() % REGULAR_EVERY}명 더 생기면 감사 선물)` : ''}${shop.self
       ? `<br>손님마다 진열대 ${rounds()}곳에 들러요 (진열대와 냉장고가 3개, 6개가 되면 한 곳씩 더 들러요)` : ''}${shop.pc
-      ? `<br>PC방 손님 ${s.stats.sold}명 · 부탁 ${s.stats.requests}번 · 만족 ${s.stats.happy}명 · 단골 ${regulars()}명` : ''}${GUESTS[s.type]
+      ? `<br>PC방 손님 ${s.stats.sold}명 · 부탁 ${s.stats.requests}번 · 만족 ${s.stats.happy}명 · 단골 ${regulars()}명` : ''}${shop.bath
+      ? `<br>다녀간 손님 ${s.stats.sold}마리 · 부탁 ${s.stats.requests}번 · 단골 ${regulars()}명` : GUESTS[s.type]
       ? `<br>들어준 부탁 ${s.stats.requests}번` : ''}`;
     openSheet('가게 정보와 설정', `<div class="settings-stack">
       <section class="settings-section">
@@ -567,21 +570,35 @@ ${s.type === 'pc' ? `<section class="guide-section">
   }
 
   // ── 새 소식 ── 예전 버전에서 키우던 가게가 새 버전에 맞춰졌을 때(game.js의 refit) 무엇이 달라졌는지 한 번만 알려 준다.
+  // 분식 소식(2.3.0)과 목욕탕 소식(2.4.0)이 다 있으면 분식 소식을 먼저 보여 준다.
   function showNotice() {
     const s = G.state;
     if (!s.notice || sheetOpen() || G.edit || G.visit || G.world.play) return;
-    const { look } = s.notice, stored = s.inv.waterer > 0;
-    const lines = [
+    const { look, only, bath } = s.notice, stored = s.inv.waterer > 0, pc = shopOfType('pc');
+    const done = next => () => { if (next) s.notice = next; else delete s.notice; save(); closeSheet(); };
+    if (only === 'bath') {
+      const { after, lv, price } = SHOP_TYPES.bath.opens, ready = pc && levelOf(pc.xp) >= lv;
+      notice(`${shopNo('bath')}호점 목욕탕이 생겼어요`, [
+        ['bathtub', '흙투성이 손님을 욕조에서 씻겨요. 거품은 손가락으로 문지르면 왕관이 돼요'],
+        ['dryroom', '드라이룸에서 말리면 털이 뽀송하게 부풀어요'],
+        ['heart', `우리 친구도 하루 한 번 씻길 수 있어요. 친밀도가 ${BATH_OWN_LOVE} 올라요`],
+        ['door', `${ready ? '이제' : `${SHOP_TYPES[after].name} 레벨이 ${lv}가 되면`} 문을 눌러 골목에서 열 수 있어요. 개업 비용은 ${number(price)}코인이에요`],
+      ], done(null));
+      return;
+    }
+    notice('분식이 새로워졌어요', [
       ['i_water', `1호점 분식에 정수기를 ${stored ? '넣어 뒀어요. 꾸미기의 보관함에 있어요' : '놓아 뒀어요'}. 매워하는 손님을 누르면 물을 가져다줘요`],
       ['longstool', '새 가구를 놓을 때마다 새로운 손님이 와요. 긴 의자, 어묵 통, 벽걸이 TV, 포장 선반을 찾아보세요'],
       ['f_cheesetteok', '소스와 맵기와 토핑을 골라 나만의 떡볶이를 만들 수 있어요'],
       ['i_oneshot', '처음 보는 장면은 사진으로 남고 도장도 받아요. 가게 이름을 누르면 장면 앨범이 있어요'],
       ...(look.length ? [['hammer', `벽지와 바닥을 안 바꾼 ${josa(look.map(type => SHOP_TYPES[type].name).join(', '), '은', '는')} 그 가게다운 모습으로 바꿔 뒀어요`]] : []),
-    ];
-    openSheet('분식이 새로워졌어요', `<div class="stack">
+    ], done(bath && { look: [], only: 'bath' }));
+  }
+  function notice(title, lines, ok) {
+    openSheet(title, `<div class="stack">
         <ul class="list">${lines.map(([img, text]) => `<li><img class="px" src="${icon(img)}" alt=""><span>${text}</span></li>`).join('')}</ul>
         <button type="button" class="btn primary big" data-act="ok">좋아요</button>
-      </div>`, { hold: true, actions: { ok() { delete s.notice; save(); closeSheet(); } } });
+      </div>`, { hold: true, actions: { ok } });
   }
 
   // ── 위쪽 정보 ──
@@ -675,7 +692,14 @@ ${s.type === 'pc' ? `<section class="guide-section">
   on('slurp', () => noise('slurp'));
   on('sizzle', () => noise('sizzle'));
   on('help', ({ request, sticks }) => { if (request === 'bill') counting(sticks, COUNT_STEP); else sfx('serve'); refresh(); });
-  on('scene', id => { sfx('snap'); news(`새 장면을 찍었어요: ${SCENES[id].name}! 도장 ${SCENE_STAMPS}개를 받았어요${G.state.album.length === 1 ? '. 가게 이름을 누르면 앨범이 있어요' : ''}`); });
+  // 목욕탕(bath.js)
+  on('bath', what => bathSound(what));
+  on('bathAsk', () => sfx('ask'));
+  on('bathHelp', ({ kind }) => { if (kind === 'catch') sfx('land'); else if (kind !== 'door') sfx('serve'); refresh(); });
+  on('bathFoam', n => sfx(`foam${n}`));
+  on('bathOwn', pet => { voice(pet.species, true); news(`${josa(pet.name, '이', '가')} 뽀송뽀송해졌어요! 친밀도가 ${BATH_OWN_LOVE} 올랐어요`); });
+  on('bathLesson', () => news('첫 손님을 뽀송하게 씻겼어요! 우리 친구도 친구 창에서 씻겨 보세요'));
+  on('scene', id => { sfx('snap'); news(`새 장면을 찍었어요: ${SCENES[id].name.replace('!', '')}! 도장 ${SCENE_STAMPS}개를 받았어요${G.state.album.length === 1 ? '. 가게 이름을 누르면 앨범이 있어요' : ''}`); });
   on('enter', () => sfx('bell'));
   // 다시 온 손님은 별, 말풍선, 떠오르는 코인으로 보인다. 글로는 그 가게에 처음 다시 온 손님일 때만 알려 준다.
   on('specialRequest', ({ first, incoming, guest, bonus }) => {
@@ -690,7 +714,7 @@ ${s.type === 'pc' ? `<section class="guide-section">
   // 단골: 열 명마다 받는 감사 선물과 첫 단골만 알린다(한 명마다 알리면 너무 잦다).
   on('regular', ({ n, gift }) => {
     if (gift) { sfx('level'); news(`단골이 ${n}명이 됐어요! 감사 선물로 코인 ${number(gift)}개를 받았어요`); }
-    else if (n === 1) news(`첫 단골이 생겼어요! ${SHOP_TYPES[G.state.type].pc ? '하트를 다 채운 손님은' : '시킨 것을 끝까지 챙겨 주면'} 단골이 돼요`);
+    else if (n === 1) news(`첫 단골이 생겼어요! ${SHOP_TYPES[G.state.type].pc ? '하트를 다 채운 손님은' : SHOP_TYPES[G.state.type].bath ? '거품을 왕관까지 키우고 부탁을 다 들어주면' : '시킨 것을 끝까지 챙겨 주면'} 단골이 돼요`);
   });
   // 손님 도감: 단계가 올라 도장을 받을 때와, 첫 손님이 적혔을 때, 다 채웠을 때만 알린다(met: 그 가게 도감의 손님 수).
   on('guest', ({ entry, stage, reward, met }) => {

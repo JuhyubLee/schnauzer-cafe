@@ -1,8 +1,9 @@
 // 픽셀 스프라이트. 글자 하나가 픽셀 하나이고, PAL이 글자를 색으로 바꾼다.
 // 새 그림을 추가할 때는 def()로 등록하면 된다. outline 기본값은 true(바깥선 자동 추가).
-// 1.9.0에서 더한 가구와 벽 장식은 sprites-furn.js에, 2.3.0에서 더한 앞 가게 그림은 sprites-shops.js에 있다.
+// 1.9.0에서 더한 가구와 벽 장식은 sprites-furn.js에, 2.3.0에서 더한 앞 가게 그림은 sprites-shops.js에, 목욕탕 그림은 sprites-bath.js에 있다.
 import { FURN_ART } from './sprites-furn.js';
 import { SHOP_ART } from './sprites-shops.js';
+import { BATH_ART, MORE_FUR, dirty, wet, fluff, headOf } from './sprites-bath.js';
 import { MIXES } from './mix.js';
 
 export const PAL = {
@@ -2640,7 +2641,7 @@ export function validIcon(rows) {
 
 // ───── 래스터화 ─────
 
-for (const [name, rows, opts] of [...FURN_ART, ...SHOP_ART]) def(name, rows, opts);
+for (const [name, rows, opts] of [...FURN_ART, ...SHOP_ART, ...BATH_ART]) def(name, rows, opts);
 // PC방 레벨 12 기념: 헤드셋을 쓴 황금 슈나우저 동상
 const HEADSET = [[1, 8, 'KKKKK'], [2, 7, 'K'], [2, 13, 'K'], [3, 6, 'K'], [3, 14, 'K'], [4, 6, 'rr'], [5, 6, 'rr'], [4, 13, 'rr'], [5, 13, 'rr'], [6, 14, 'K']];
 const GOLD_PC = { ...GOLD, K: '#5f626e', r: PAL.r };
@@ -2741,7 +2742,23 @@ export function facedSprite(atlas, base, face) {
   return name;
 }
 
-// 1과 2로 칠한 칸을 color(#rrggbb)와 그보다 어두운 색으로 물들인 그림(재봉틀을 지나가는 천)
+// 목욕탕의 손님 동물 그림을 atlas에 만들어 두고 그 이름을 돌려준다.
+// look: dirty 흙투성이, wet 젖음, fluff 뽀송. '' 보통 모습(머리만 쓴다). 뒤에 h가 붙으면 웃는 얼굴이다. legs: 다리 그림(a, b)이거나, head면 머리만(욕조와 드라이룸 안)
+const blend = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+export function bathSprite(atlas, species, look, legs) {
+  const name = `bath_${species}_${look}_${legs}`;
+  if (!atlas[name]) {
+    const [body, basePal] = PET_PAL[species], happy = look.endsWith('h'), kind = happy ? look.slice(0, -1) : look;
+    const rows = happy ? patch(PET_ROWS[body], PET_HAPPY[body]) : PET_ROWS[body], feet = PET_LEGS[legs === 'b' ? 'b' : 'a'], pal = { ...basePal, z: smileEyes(species) };
+    // 젖은 털은 어둡고 푸르스름하다. 흙(b, B)은 종의 색과 상관없이 갈색이다.
+    if (kind === 'wet') for (const ch of 'gGlswfFq') pal[ch] = blend(basePal[ch], '#3f4a6e', 0.3);
+    const full = { dirty: () => dirty(rows, feet), wet: () => wet(rows, feet), fluff: () => fluff(rows, feet, MORE_FUR.includes(species)), '': () => [...rows, ...feet] }[kind]();
+    put(atlas, name, paint(withOutline(legs === 'head' ? headOf(full) : full), pal, name));
+  }
+  return name;
+}
+
+// 1과 2로 칠한 칸을 color(#rrggbb)와 그보다 어두운 색으로 물들인 그림(재봉틀을 지나가는 천, 샴푸 솥의 거품)
 export function tintedSprite(atlas, base, color) {
   const name = `${base}|${color}`;
   if (!atlas[name]) {

@@ -1,7 +1,7 @@
 // 나만의 메뉴 만들기: 이름과 등급을 정하고, 16×16 아이콘을 직접 그린다.
-// 라면(PC방)과 떡볶이(분식)는 고르기만 하면 이름과 그림이 저절로 나온다(mix.js). 그 위에 더 그려도 된다. 분식에서는 다른 메뉴를 처음부터 직접 그릴 수도 있다.
+// 라면(PC방)과 떡볶이(분식)와 샴푸(목욕탕)는 고르기만 하면 이름과 그림이 저절로 나온다(mix.js). 그 위에 더 그려도 된다. 분식에서는 다른 메뉴를 처음부터 직접 그릴 수도 있다.
 import { G, level, saveCustom, deleteCustom, save, josa, basePrice } from './game.js';
-import { CUSTOM_TIERS, CUSTOM_NAME_MAX, SHOP_TYPES, fmtTime, ownWord } from './data.js';
+import { CUSTOM_TIERS, CUSTOM_NAME_MAX, SHOP_TYPES, fmtTime, ownWord, tierIn } from './data.js';
 import { PAL, ICON_COLORS, ICON_SIZE, ICON_TEMPLATES, setSprite } from './sprites.js';
 import { MIXES, cleanMix } from './mix.js';
 import { $, esc } from './dom.js';
@@ -28,8 +28,8 @@ export function createMenuUI({ toast, openSheet }) {
     const scratch = {}; // 미리보기를 그릴 임시 그림판
     const lv = level(), { unit } = SHOP_TYPES[G.state.type];
 
-    const tiers = Object.entries(CUSTOM_TIERS).map(([tid, t]) => {
-      const locked = t.lv > lv;
+    const tiers = Object.keys(CUSTOM_TIERS).map(tid => {
+      const t = tierIn(G.state.type, tid), locked = t.lv > lv;
       return `<button type="button" class="card" data-act="tier" data-id="${tid}" ${locked ? 'disabled' : ''}>
         <b>${words.tiers[tid]}</b>${locked ? `<small>Lv ${t.lv}</small>`
     : `<small>${fmtTime(t.time)} · ${t.n}${unit}</small><small>재료 ${t.cost}</small><small>${unit}당 ${basePrice(t)}</small>`}</button>`;
@@ -55,16 +55,18 @@ export function createMenuUI({ toast, openSheet }) {
     };
     const choices = (group, card) => Object.entries(group.options).map(([oid, o]) =>
       `<button type="button" ${card ? 'class="card" ' : ''}data-act="pick" data-group="${group.key}" data-id="${oid}">${card ? `<img class="px" src="${topping(oid, o)}" alt=""><b>${o.name}</b>` : o.name}</button>`).join('');
+    // 하나만 고르는 것은 글자 단추로, 여러 개를 고르거나(max) 그림이 있는 것(cards)은 그림 단추로 보여 준다.
+    const asCards = gr => gr.max || gr.cards;
     const picture = mix ? `
       <div class="mix">
         <img class="px" id="iconPreview" alt="만들 ${own}의 모습">
-        <div>${maker.groups.filter(gr => !gr.max).map(gr => `
+        <div>${maker.groups.filter(gr => !asCards(gr)).map(gr => `
           <h3 class="sheet-section-title">${gr.name}</h3>
           <div class="segments">${choices(gr)}</div>`).join('')}
         </div>
       </div>
-      ${maker.groups.filter(gr => gr.max).map(gr => `
-      <h3 class="sheet-section-title">${gr.name} (${gr.max}개까지)</h3>
+      ${maker.groups.filter(asCards).map(gr => `
+      <h3 class="sheet-section-title">${gr.name}${gr.max ? ` (${gr.max}개까지)` : ''}</h3>
       <div class="tops">${choices(gr, true)}</div>`).join('')}
       ${maker.note ? `<p class="muted">${maker.note}</p>` : ''}`
       : `

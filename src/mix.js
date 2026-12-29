@@ -1,5 +1,5 @@
 // 나만의 ○○ 만들기: 고르기만 하면 16×16 그림과 이름이 나온다.
-// PC방의 라면(기본 라면은 sprites.js가 이것으로 그린다)과 분식의 떡볶이가 쓴다. 고르는 화면은 ui-menu.js.
+// PC방의 라면(기본 라면은 sprites.js가 이것으로 그린다)과 분식의 떡볶이, 목욕탕의 샴푸가 쓴다. 고르는 화면은 ui-menu.js.
 // 글자는 나만의 메뉴에 쓸 수 있는 색(sprites.js의 ICON_COLORS)만 쓴다. 고른 결과가 그대로 저장에 들어가기 때문이다.
 // 저장에는 고른 것(mix)도 { 묶음의 key: 고른 것의 이름 } 모양으로 남는다. 여러 개 고르는 묶음(max)은 이름의 배열이다.
 
@@ -122,8 +122,53 @@ const tteok = {
   marks: ({ heat }) => ({ hot: HEATS[heat].hot, pan: true, steam: true }),
 };
 
+// ───── 샴푸 ─────
+
+// 병(또는 비누)의 모양. 1 샴푸 색, 2 그늘, 3 빛나는 곳. at: 가운데 그림을 붙이는 자리 [가로, 세로], word: 이름의 끝에 붙는 말
+const BOTTLES = {
+  round: { name: '둥근 병', word: '샴푸', at: [5, 7], rows: [
+    '................', '.....gggggg.....', '....gg.gg.......', '.......gg.......', '.....111111.....', '....11111111....', '...1311111112...', '...1311111112...',
+    '...1111111112...', '...1111111112...', '...1111111112...', '...1111111112...', '....11111112....', '.....222222.....', '................', '................'] },
+  long: { name: '긴 병', word: '샴푸', at: [5, 8], rows: [
+    '................', '.......gg.......', '......gggg......', '......gggg......', '......1111......', '.....111111.....', '....13111112....', '....13111112....',
+    '....11111112....', '....11111112....', '....11111112....', '....11111112....', '....11111112....', '....22222222....', '................', '................'] },
+  bar: { name: '비누', word: '비누', at: [5, 7], rows: [
+    '................', '................', '.........uu.....', '....uu..u..u....', '...u..u..uu.....', '....uu..........', '...1111111111...', '..133111111111..',
+    '..131111111112..', '..111111111112..', '..111111111112..', '..111111111122..', '...2222222222...', '................', '................', '................'] },
+};
+// 병에 붙이는 그림
+const DECOS = {
+  heart: { name: '하트', rows: ['rr.rr', 'rrrrr', 'rrrrr', '.rrr.', '..r..'] }, star: { name: '별', rows: ['..y..', '.yyy.', 'yyyyy', '.yyy.', '.y.y.'] },
+  flower: { name: '꽃', rows: ['.w.w.', 'wwyww', '.yyy.', 'wwyww', '.w.w.'] }, paw: { name: '발바닥', rows: ['.b.b.', 'b.b.b', '.bbb.', 'bbbbb', '.b.b.'] },
+  drop: { name: '물방울', rows: ['..u..', '.uuu.', 'uuuuu', 'uwuuu', '.uuu.'] }, duck: { name: '오리', rows: ['.yy..', 'yyyo.', '.yy..', 'yyyyy', '.yyy.'] },
+};
+// 병 그림. colors: 1, 2, 3을 칠할 글자, over: 그림에 이 글자가 있으면 SWAP으로 바꾼다. 목욕탕의 기본 샴푸(sprites-bath.js)도 이것으로 그린다.
+export function bottle(shape, deco, colors, over = '') {
+  const { rows, at } = BOTTLES[shape], out = fill(rows, colors);
+  if (deco) lay(out, ...at, DECOS[deco].rows.map(r => (SWAP[over] ? r.replaceAll(over, SWAP[over]) : r)));
+  return out.map(r => r.join(''));
+}
+// 병의 색과 같은 색이 든 그림은 안 보여서, 그 색만 이 색으로 바꿔 그린다.
+const SWAP = { r: 'w', y: 'w', u: 'w', b: 'c', w: 'u', o: 'w' };
+// 향: color·shade는 샴푸의 색과 그늘, foam은 그 샴푸로 나는 거품의 색(sprites-bath.js의 FOAMS). rows는 고르는 단추의 방울 그림
+const scent = (name, color, shade, foam) => ({ name, color, shade, foam, rows: ['..1..', '.111.', '13111', '11112', '.122.'].map(r => r.replace(/1/g, color).replace(/2/g, shade).replace(/3/g, 'w')) });
+const SCENTS = {
+  berry: scent('딸기', 'p', 'r', 'pink'), lemon: scent('레몬', 'y', 'o', 'lemon'), tea: scent('녹차', 'n', 'N', 'mint'), sea: scent('바다', 'u', 'g', 'sky'),
+  peach: scent('복숭아', 'a', 'o', 'peach'), milk: scent('우유', 'w', 'l', 'white'), choco: scent('초코', 'b', 'B', 'choco'), apple: scent('사과', 'r', 'R', 'pink'),
+};
+const shampoo = {
+  word: '샴푸',
+  groups: [{ key: 'bottle', name: '병', options: BOTTLES }, { key: 'scent', name: '향', options: SCENTS, cards: true }, { key: 'deco', name: '그림', options: DECOS, cards: true }],
+  start: { bottle: 'round', scent: 'berry', deco: 'duck' },
+  note: '고른 향의 색으로 거품이 나요.',
+  rows: ({ bottle: shape, scent: id, deco }) => bottle(shape, deco, { 1: SCENTS[id].color, 2: SCENTS[id].shade, 3: 'w' }, SCENTS[id].color),
+  title: ({ bottle: shape, scent: id, deco }) => `${SCENTS[id].name} ${DECOS[deco].name} ${BOTTLES[shape].word}`,
+  marks: ({ scent: id }) => ({ foam: SCENTS[id].foam }),
+};
+
 // 종류 → { word 부르는 말, groups 고르는 것들, start 처음 고른 것, note 고르는 화면에 적는 글, rows(mix) 그림, title(mix) 이름, marks(mix) 메뉴에 붙는 표시 }
-export const MIXES = { ramen, tteok };
+// groups의 하나: max가 있으면 여러 개를 고르고, cards면 그림이 있는 단추로 하나를 고른다. 둘 다 아니면 글자 단추로 하나를 고른다.
+export const MIXES = { ramen, tteok, shampoo };
 // 저장에서 읽은 것을 쓸 수 있게 다듬는다. 모르는 것은 빼고, 안 고른 묶음은 처음 고른 것으로 채운다.
 export function cleanMix(kind, mix) {
   const { groups, start } = MIXES[kind];

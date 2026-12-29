@@ -31,6 +31,7 @@ export function startPlay(petId, kind, trick = null) {
   const pet = petById(petId), p = body(petId), w = G.world;
   if (G.visit || G.edit) return false;
   if (!p) return fail(`${josa(pet.name, '은', '는')} 지금 다른 가게를 맡고 있어요`);
+  if (p.state === 'bath') return fail(`${josa(pet.name, '은', '는')} 지금 씻는 중이에요`);
   if (kind === 'train') {
     if (bondOf(pet.love) < TRICKS[trick].bond) return fail('조금 더 친해지면 가르칠 수 있어요');
     if (trainedToday(pet) >= TRAINS_PER_DAY) return fail(`${josa(pet.name, '은', '는')} 오늘 연습을 많이 했어요. 내일 또 해요`);
@@ -128,7 +129,7 @@ function doTrick(p, trick) {
 // 배운 재주를 지금 해 보인다(친구 창의 '해 보기').
 export function performTrick(petId, trick) {
   const p = body(petId);
-  if (!p || G.edit || G.visit || !learned(petById(petId), trick)) return false;
+  if (!p || G.edit || G.visit || p.state === 'bath' || !learned(petById(petId), trick)) return false;
   if (!['serve', 'errand', 'fill'].includes(p.state)) Object.assign(p, { state: 'idle', path: [], goUse: null, t: 1 });
   doTrick(p, trick);
   emit('play', { step: 'show' });
@@ -183,12 +184,12 @@ export const pounceRatio = toy => 1 - Math.max(0, toy.t) / POUNCE_TIME;
 // ───── 친구가 스스로 하는 일 ─────
 
 // 가게에 있는 손님에게 배운 재주를 보여 준다. 기다리던 손님은 조금 더 기다려 주고, 재주 값을 받는다. 보여 줬으면 true.
-const WATCHING = ['wait', 'rest', 'eat', 'pick', 'queue', 'pay', 'pc_wait', 'pc_use'];
+const WATCHING = ['wait', 'rest', 'eat', 'pick', 'queue', 'pay', 'pc_wait', 'pc_use', 'bath'];
 const IMPATIENT = ['wait', 'queue', 'pay', 'pc_wait'];
 export function showOff(p) {
   const w = G.world, s = G.state, pet = petById(p.id), tricks = learnedAll(pet);
   if (G.visit || w.showCd > 0 || !tricks.length) return false;
-  const crowd = w.customers.filter(c => WATCHING.includes(c.state));
+  const crowd = w.customers.filter(c => WATCHING.includes(c.state) && c.friend == null);
   if (!crowd.length) return false;
   w.showCd = SHOW_EVERY;
   doTrick(p, tricks[rand(tricks.length)]);
@@ -244,5 +245,5 @@ export function petSpot(p) {
   if (use === 'swim') return { x: it.x + 0.5, y: it.y, up: 3, using: it };
   return { x: p.x, y: p.y, up: 0, using: it };
 }
-// 장난감 상자를 가게에서 누르면 같이 놀 친구: 지금 가게에 있는 첫 친구
-export const playmate = () => G.world.pets[0]?.id ?? null;
+// 장난감 상자를 가게에서 누르면 같이 놀 친구: 지금 가게에 있는(씻고 있지 않은) 첫 친구
+export const playmate = () => G.world.pets.find(p => p.state !== 'bath')?.id ?? null;

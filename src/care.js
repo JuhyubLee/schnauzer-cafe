@@ -146,11 +146,12 @@ export const owesBill = c => c.wants > 0 && c.sticks > 0;
 
 // ───── 건네기와 심부름(PC방도 같이 쓴다) ─────
 
-// 부탁한 것을 건네고 pay코인을 받는다. 직접 누르면(byHand) 가구(station)에서 손님에게 날아가고, 닿을 때 하트와 코인이 뜬다. 날아가는 시간(초)을 돌려준다.
+// 부탁한 것을 건네고 pay코인을 받는다(0이면 하트만 뜬다). 직접 누르면(byHand) 가구(station)에서 손님에게 날아가고, 닿을 때 하트와 코인이 뜬다. 날아가는 시간(초)을 돌려준다.
 export function handOver(c, station, pay, byHand) {
   const s = G.state, { floats } = G.world, wait = station && byHand ? FLY_TIME : 0;
   if (wait) floats.push({ kind: 'fly', icon: c.icon, x: c.x, y: c.y, from: { x: station.x, y: station.y }, t: 0 });
-  floats.push({ kind: 'heart', x: c.x - 0.5, y: c.y - 0.5, t: -wait }, { kind: 'coin', n: pay, x: c.x + 0.4, y: c.y - 0.2, t: -wait });
+  floats.push({ kind: 'heart', x: c.x - 0.5, y: c.y - 0.5, t: -wait });
+  if (pay) floats.push({ kind: 'coin', n: pay, x: c.x + 0.4, y: c.y - 0.2, t: -wait });
   s.stats.requests++;
   s.stats.earned += pay;
   s.coins += pay;

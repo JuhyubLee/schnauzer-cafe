@@ -4,9 +4,10 @@ import {
   setPost, isHere, shopOfType, shopNo, josa,
 } from './game.js';
 import { startPlay, endPlay, performTrick, toyOf, learned, playedToday, trainedToday } from './play.js';
+import { bathOwn, washedToday } from './bath.js';
 import {
   PETS, PET_NAME_MAX, WEAR, WEAR_SLOTS, SEASONS, BONDS, TREATS, TREATS_PER_DAY, SHOP_TYPES, TRICKS, PLAY_LOVE, PLAYS_PER_DAY, TRAINS_PER_DAY,
-  bondOf, onSale, sellPrice,
+  BATH_OWN_LOVE, bondOf, onSale, sellPrice,
 } from './data.js';
 import { $, esc, setHTML } from './dom.js';
 import { sfx } from './sfx.js';
@@ -26,6 +27,15 @@ export function createPetUI({ icon, coin, toast, openSheet, closeSheet, renderer
   const speciesCards = (picked, worn) => cards(Object.entries(PETS).map(([id, p]) =>
     `<button type="button" class="card ${id === picked ? 'on' : ''}" data-act="species" data-id="${id}">
       <img class="px" src="${renderer.petURL(id, worn)}" alt=""><b>${p.name}</b></button>`).join(''));
+
+  // 목욕탕을 열었으면 우리 친구도 하루 한 번 씻길 수 있다(bath.js).
+  function washHTML(pet) {
+    if (!shopOfType('bath')) return '';
+    const clean = washedToday(pet), here = SHOP_TYPES[G.state.type].bath;
+    return `<h3 class="sheet-section-title">목욕 <small class="muted">${clean ? '오늘은 씻었어요' : '하루 한 번'}</small></h3>
+      ${here && !clean ? '<button type="button" class="btn big" data-act="wash">씻기기</button>' : ''}
+      <p class="muted">${clean ? '털이 뽀송뽀송해요. 내일 또 씻겨 주세요.' : `${here ? '욕조에서 씻기고 드라이룸에서 말려요' : `${shopNo('bath')}호점 목욕탕에 데려가면 씻길 수 있어요`}. 친밀도가 ${BATH_OWN_LOVE} 올라요.`}</p>`;
+  }
 
   // ── 놀기 ──
   function playHTML(pet) {
@@ -50,6 +60,7 @@ export function createPetUI({ icon, coin, toast, openSheet, closeSheet, renderer
         <button type="button" class="btn primary" data-act="toy">${TOY_NAME[toy]}</button>
       </div>
       <p class="muted">${left > 0 ? `같이 놀면 친밀도가 ${PLAY_LOVE}씩 올라요. 오늘 ${left}번 더 오르고, 그 뒤로도 놀 수 있어요.` : '오늘은 실컷 놀았어요. 더 놀아도 좋지만 친밀도는 내일 다시 올라요.'}</p>
+      ${washHTML(pet)}
       <h3 class="sheet-section-title">재주 <small class="muted">오늘 연습 ${TRAINS_PER_DAY - train}/${TRAINS_PER_DAY}</small></h3>
       <p class="muted">배운 재주는 가게에서 손님에게 보여 줘요. 기다리던 손님이 더 기다려 주고, 재주 값도 받아요.</p>
       ${tricks}
@@ -160,6 +171,7 @@ export function createPetUI({ icon, coin, toast, openSheet, closeSheet, renderer
         pet() { if (awayNow()) return; closeSheet(); petPet(pet.id); },
         toy() { play(pet.id); },
         train(el) { if (startPlay(pet.id, 'train', el.dataset.id)) { closeSheet(); refresh(); } },
+        wash() { if (awayNow() || !bathOwn(pet.id)) return; sfx('tap'); closeSheet(); refresh(); },
         show(el) { if (awayNow()) return; closeSheet(); performTrick(pet.id, el.dataset.id); },
         furniture() { closeSheet(); openFurniture(); },
         treat(el) {

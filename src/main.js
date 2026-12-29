@@ -1,13 +1,15 @@
 // 시작점: 불러오기, 화면 크기 맞추기, 터치 처리, 매 프레임 갱신.
 import {
   G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf, switchShop,
-  askPlace, moveItem, canMove, askPaint, itemById, rugAt, nearSpot, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSeats,
+  askPlace, moveItem, canMove, askPaint, itemById, rugAt, nearSpot, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSeats, petById, josa,
 } from './game.js';
 import { playAt, petSpot, playmate } from './play.js';
 import { pcGuest, pcFree, pcPlan, pcSit, pcHelp, pcUseStation, pcClean, messAt } from './pc.js';
+import { bathHelp, bathStation, bathSpot, soapy, foamy, rubBath } from './bath.js';
+import { askPoint } from './render-bath.js';
 import { help, useStation, keepScene } from './care.js';
 import { savePhoto } from './album.js';
-import { FURN, SHOP_TYPES, PC_PURPOSES, GUESTS, fmtTime, widthOf, worksIn } from './data.js';
+import { FURN, SHOP_TYPES, PC_PURPOSES, GUESTS, BATH_WASHERS, fmtTime, widthOf, worksIn, noteOf } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
 import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect, bubbleLift } from './render.js';
 import { initUI } from './ui.js';
@@ -58,6 +60,7 @@ const inRect = (p, x, y, w, h) => p.x >= x && p.x < x + w && p.y >= y && p.y < y
 function petAt(p) {
   let pet = null, petD = Infinity;
   for (const q of G.world.pets) {
+    if (q.state === 'bath') continue; // 씻는 중이라 몸이 안 보인다
     const at = petSpot(q), x = PAD + at.x * TILE, y = WALL_H + at.y * TILE - at.up, up = q.gift ? 22 : 6;
     if (!inRect(p, x - 3, y - up, TILE + 6, TILE + up + 2)) continue;
     const d = Math.hypot(p.x - (x + 8), p.y - (y + 8));
@@ -124,6 +127,56 @@ function pcDrop() {
   if (seat != null) pcSit(pcGuest(), seat, true); else ui.toast('반짝이는 자리에 놓으면 앉아요');
 }
 
+// ── 목욕탕 ──
+const TAP_RUB = 14; // 거품이 난 손님을 문지르지 않고 톡 누르면 이만큼(px) 문지른 것으로 친다
+const RUB_SLACK = 12; // 문지르던 손가락이 손님에게서 이만큼(px) 벗어나도 이어서 문지른다
+const MAX_RUB = 30; // 손가락이 한 번에 움직인 거리는 이만큼(px)까지만 친다
+// 누른 곳의 손님(test를 지나는 것 가운데). 말풍선과 그 아래의 동물까지 눌리고, 겹치면 말풍선이 가까운 쪽이다.
+function bathGuestAt(p, test, slack = 0) {
+  let best = null, bestD = Infinity;
+  for (const c of G.world.customers) {
+    if (!test(c)) continue;
+    const at = askPoint(c), near = slack + (c.request === 'catch' ? 6 : 0); // 뛰어다니는 고양이는 조금 빗나가도 잡힌다
+    const top = at.y - (c.request ? 20 : 4) - near, foot = WALL_H + (bathSpot(c).y + 1) * TILE + near;
+    if (!inRect(p, at.x - 11 - near, top, 22 + near * 2, foot - top)) continue;
+    const d = Math.hypot(p.x - at.x, p.y - (at.y - (c.request ? 10 : -8)));
+    if (d < bestD) { best = c; bestD = d; }
+  }
+  return best;
+}
+// 문지르는 손가락 아래의 손님에게 거품을 낸다.
+function rubTo(p) {
+  const d = Math.hypot(p.x - press.last.x, p.y - press.last.y), c = bathGuestAt(p, foamy, RUB_SLACK);
+  press.last = p;
+  if (c) rubBath(c, Math.min(d, MAX_RUB));
+}
+// 손님이나 씻고 있는 친구를 눌렀을 때 보여 줄 글
+function bathLine({ kind, friend, clean, pet: { act, need } }) {
+  if (friend != null) return `${josa(petById(friend).name, '이', '가')} 씻는 중이에요`;
+  if (act === 'hold' && need === 'dryer') return '드라이룸이 비기를 기다려요. 드라이룸은 욕조 두 개에 하나가 알맞아요';
+  if (act === 'hold' && BATH_WASHERS.includes(need) && !clean) return '씻을 자리가 비기를 기다려요. 욕조를 더 놓으면 덜 기다려요';
+  return josa(GUESTS.bath[kind].label, '이에요', '예요');
+}
+// 부탁하는 손님을 누르면 들어주고, 거품이 난 손님을 톡 누르면 조금 문지르고, 가구를 누르면 하는 일을 알려 준다. 할 일이 있었으면 true.
+function bathTap(p, pet) {
+  const { customers } = G.world, asking = bathGuestAt(p, c => c.request), it = renderer.pickItem(p.x, p.y);
+  if (asking) {
+    // 줄 샴푸가 없는 손님의 말풍선이 솥을 덮고 있으면 솥을 누른 것으로 친다.
+    if (it?.type === 'stove' && asking.request === 'soap' && !(G.state.stock[asking.order] > 0)) return false;
+    bathHelp(asking, true);
+    return true;
+  }
+  const foam = bathGuestAt(p, soapy);
+  if (foam) { rubBath(foam, TAP_RUB); return true; }
+  if (pet || it?.type === 'stove') return false;
+  const on = (o, up) => inRect(p, PAD + o.x * TILE - 1, WALL_H + o.y * TILE - up, TILE + 2, TILE + up);
+  const c = customers.find(o => (o.pet.in ? o.pet.at === it?.id : on(o.pet, 4)) || (o.friend == null && on(o, 8)));
+  if (c) { sfx('tap'); ui.toast(bathLine(c), 2600); return true; }
+  if (!it || !(FURN[it.type].station || (FURN[it.type].role && worksIn('bath', it.type)))) return false;
+  if (!G.visit && !bathStation(it)) { sfx('tap'); ui.toast(noteOf('bath', it.type), 3000); }
+  return true;
+}
+
 function playTap(p) {
   const w = G.world;
   // 친구와 노는 동안에는 바닥을 누른 곳으로 공을 던지거나 낚싯대를 드리운다. 재주를 가르칠 때는 아무 데나 눌러도 된다.
@@ -143,6 +196,7 @@ function playTap(p) {
 
   const pet = petAt(p);
   if (SHOP_TYPES[G.state.type].pc && pcTap(p, pet)) return;
+  if (SHOP_TYPES[G.state.type].bath && bathTap(p, pet)) return;
 
   // 말풍선이 뜬 손님(기다리는 손님, 부탁하는 손님, 편의점에서는 계산을 기다리는 손님): 말풍선까지 포함해서 가장 가까운 손님
   let best = null, bestD = Infinity;
@@ -270,9 +324,10 @@ stage.addEventListener('pointerdown', e => {
   if ((!edit && e.target !== canvas) || (press?.moved && !e.isPrimary)) return;
   stage.setPointerCapture(e.pointerId);
   const p = toView(e);
-  // 가구나 PC방 손님을 누른 채 끌거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.
+  // 가구나 PC방 손님을 누른 채 끌거나, 목욕탕에서 거품을 문지르거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.
   const it = renderer.pickItem(p.x, p.y), guest = pcGuestAt(p)?.id ?? null, grab = edit ? grabAt(p) : null;
-  press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, swipe: !edit && !it && guest == null, guest, at: p, grab, from: grab && { x: grab.x, y: grab.y } };
+  const rub = !edit && !G.world.play && SHOP_TYPES[G.state.type].bath && !!bathGuestAt(p, soapy, RUB_SLACK);
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, swipe: !edit && !it && !rub && guest == null, guest, rub, at: p, last: p, grab, from: grab && { x: grab.x, y: grab.y } };
   if (edit) edit.hot = grab?.id ?? null;
   if (edit?.floor) paintAt(e);
 });
@@ -283,6 +338,7 @@ stage.addEventListener('pointermove', e => {
   if (G.edit?.floor) paintAt(e);
   else if (press.moved && press.grab && G.edit) dragTo(toView(e));
   else if (press.moved && press.guest != null) pcHold(toView(e));
+  else if (press.rub) rubTo(toView(e));
 });
 stage.addEventListener('pointerup', e => {
   if (press?.id !== e.pointerId) return;

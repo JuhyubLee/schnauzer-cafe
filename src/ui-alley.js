@@ -25,7 +25,7 @@ export function createAlleyUI({ icon, coin, toast, news, openSheet, closeSheet, 
           <span class="meta"><b>${no}호점 ${esc(shop.shopName)}</b>
             <small>${cfg.name} · Lv ${levelOf(shop.xp)} · ${coin(shop.coins)}</small>
             <small>${cfg.trait}</small>
-            ${cfg.stay || cfg.pc ? `<small>단골 ${shop.regulars || 0}명</small>` : ''}
+            ${cfg.stay || cfg.pc || cfg.bath ? `<small>단골 ${shop.regulars || 0}명</small>` : ''}
             ${ready ? `<small>다 된 것 ${ready}개</small>` : ''}
             ${manager ? `<small>점장 ${esc(manager.name)}</small>` : ''}
             ${sold ? `<small>그동안 ${sold.n}번 팔았어요</small>` : ''}</span>
@@ -76,7 +76,7 @@ export function createAlleyUI({ icon, coin, toast, news, openSheet, closeSheet, 
           sfx('level');
           closeSheet();
           refresh();
-          toast(`${shopNo(type)}호점을 열었어요! ${SHOP_TYPES[type].pc ? '곧 첫 손님이 와요'
+          toast(`${shopNo(type)}호점을 열었어요! ${SHOP_TYPES[type].pc ? '곧 첫 손님이 와요' : SHOP_TYPES[type].bath ? '샴푸 솥을 눌러 첫 비누를 만들어 보세요'
             : `${josa(furnOf('stove').name, '을', '를')} 눌러 처음 팔 것을 ${shopWords(type).first} 보세요`}`);
         },
       },

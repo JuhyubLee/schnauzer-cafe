@@ -14,7 +14,7 @@ import { sfx } from './sfx.js';
 const UNREADABLE = '초대장을 읽지 못했어요. 주소를 처음부터 끝까지 복사했는지 봐 주세요';
 const BAD_WORDS = '이름에 쓸 수 없는 말이 있어서 서버에 올리지 못했어요. 이름을 바꾸면 다시 올라가요';
 
-export function createVisitUI({ toast, openSheet, closeSheet, refresh, coin }) {
+export function createVisitUI({ toast, openSheet, closeSheet, refresh, coin, closeEdit }) {
   // 구경 중이면 아래 버튼 대신 '○○ 구경 중'과 신고, 돌아가기 버튼을 보여 준다.
   function showBars() {
     const visiting = !!G.visit;
@@ -35,6 +35,7 @@ export function createVisitUI({ toast, openSheet, closeSheet, refresh, coin }) {
     if (!fresh) { toast('운영자가 가려 둔 가게라서 볼 수 없어요'); sfx('err'); return false; }
     rememberFriend(fresh, await encode(fresh));
     closeSheet();
+    closeEdit(); // 꾸미는 중에 초대장 링크로 들어왔으면 꾸미기를 마치고 간다
     startVisit(fresh);
     showBars();
     refresh();

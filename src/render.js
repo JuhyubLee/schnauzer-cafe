@@ -1,6 +1,9 @@
 // 캔버스 그리기. 논리 해상도(1칸 = 16px)로 그리고, 확대는 CSS가 한다.
 import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf, heldOn, canRestock, queueLine, pcSeats, wallSlots, WALL_ROW, doneThemes } from './game.js';
 import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES, SHELF_CAP, EMPTY_WAIT, PC_REQUEST_TIME, PC_HEARTS, PC_FIX_TAPS, ASK_TIME, widthOf, worksIn } from './data.js';
+import { createBathPainter } from './render-bath.js';
+import { washedToday } from './bath.js';
+import { FOAMS } from './sprites-bath.js';
 import { FLY_TIME, PUFF_EVERY, panFull } from './care.js';
 import { SHOT_W, SHOT_H } from './album.js';
 import { LESSON_SEAT, PC_EAT, pcGuest, pcEmpty, pcHungry, messAt } from './pc.js';
@@ -125,6 +128,11 @@ const FLOOR_PAINT = {
     g.fillStyle = '#39446b'; g.fillRect(0, 0, 16, 16);
     g.fillStyle = '#2f385a'; for (let y = 0; y < 16; y += 4) for (let x = (y / 4) % 2 ? 2 : 0; x < 16; x += 4) g.fillRect(x, y, 2, 2);
     g.fillStyle = '#5a6fb5'; g.fillRect(7, 7, 1, 1); g.fillRect(15, 15, 1, 1);
+  },
+  bathtile(g) {
+    g.fillStyle = '#dcedf0'; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = '#c6dfe4'; for (const v of [7, 15]) { g.fillRect(v, 0, 1, 16); g.fillRect(0, v, 16, 1); }
+    g.fillStyle = '#eef8f9'; for (const y of [0, 8]) for (const x of [0, 8]) { g.fillRect(x, y, 7, 1); g.fillRect(x, y, 1, 7); }
   },
 };
 
@@ -268,6 +276,21 @@ const WALL_PAINT = {
     for (let i = 0; i < w; i++) {
       g.fillStyle = ['#ffffff', '#ffe9a0', '#a9d6f5'][i % 3];
       g.fillRect((i * 37) % w, (i * 23) % h, 1, 1);
+    }
+  },
+  bathwall(g, w, h) { // 민트 타일에 주황 띠
+    g.fillStyle = '#c3ebe0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#9ed6c6'; for (let y = 7; y < h; y += 8) g.fillRect(0, y, w, 1); for (let x = 7; x < w; x += 8) g.fillRect(x, 0, 1, h);
+    g.fillStyle = '#e2f8f1'; for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) g.fillRect(x, y, 3, 1);
+    g.fillStyle = '#fff7ea'; g.fillRect(0, h - 13, w, 6);
+    g.fillStyle = '#ffb35c'; for (let x = 0; x < w; x += 8) g.fillRect(x, h - 12, 4, 4);
+  },
+  bubbles(g, w, h) {
+    g.fillStyle = '#d3ecfa'; g.fillRect(0, 0, w, h);
+    for (let y = 2, row = 0; y < h - 5; y += 9, row++) for (let x = row % 2 ? 9 : 2, i = row; x < w; x += 14, i++) { // 크고 작은 비눗방울
+      const r = i % 3 ? 4 : 6;
+      g.fillStyle = '#93c7ea'; g.fillRect(x + 1, y, r - 2, 1); g.fillRect(x + 1, y + r - 1, r - 2, 1); g.fillRect(x, y + 1, 1, r - 2); g.fillRect(x + r - 1, y + 1, 1, r - 2);
+      g.fillStyle = '#ffffff'; g.fillRect(x + 1, y + 1, r === 6 ? 2 : 1, 1);
     }
   },
 };
@@ -543,7 +566,8 @@ export function createRenderer(canvas, atlas) {
 
     const doorX = PAD + s.door * TILE, doorY = WALL_H - 24;
     // 손님이 드나드는 동안에는 문이 열려 있고, 그 너머로 바깥이 보인다.
-    if (G.world.customers.some(c => ['in', 'out', 'pc_wait'].includes(c.state) && c.path.length && Math.abs(c.x - s.door) < 0.5 && c.y < 0.3)) {
+    const passing = o => o.path.length && Math.abs(o.x - s.door) < 0.5 && o.y < 0.3;
+    if (G.world.customers.some(c => (['in', 'out', 'pc_wait'].includes(c.state) && passing(c)) || (c.pet && passing(c.pet)))) {
       g.fillStyle = skyCSS(sky); g.fillRect(doorX + 2, doorY + 2, 12, 21);
       g.fillStyle = '#c9b08a'; g.fillRect(doorX + 2, doorY + 19, 12, 4); // 바깥 길
       spr('door_open', doorX, doorY);
@@ -595,6 +619,7 @@ export function createRenderer(canvas, atlas) {
       if (c.state !== 'pc_use' && c.state !== 'pc_request') continue;
       g.drawImage(glowOf('#9fd0ff'), PAD + c.seat.tx * TILE + 8 - SCREEN_R, deskTop(c.seat.ty) + 5 - SCREEN_R, SCREEN_R * 2, SCREEN_R * 2);
     }
+    for (const [x, y] of bath.lit()) g.drawImage(glowOf('#ffdf9e'), x - SCREEN_R, y - SCREEN_R, SCREEN_R * 2, SCREEN_R * 2);
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
   }
@@ -680,8 +705,11 @@ export function createRenderer(canvas, atlas) {
     g.globalAlpha = 1;
   }
 
+  const bath = createBathPainter({ g, atlas, spr, sprOnTile, bubble, patienceLine, steam, guestStar });
+
   function drawItem(it, time) {
     const f = furnOf(it.type);
+    if (SHOP_TYPES[G.state.type].bath && bath.item(it, time)) return;
     if (it.type !== 'stove') {
       // 편의점의 진열대와 냉장고는 놓인 양에 따라 그림이 다르다(비었음, 조금, 가득). 다른 가게에 놓으면 장식이라 가득 찬 그림이다.
       // PC석은 손님이 쓰는 동안 화면이 켜지고, 온 까닭에 맞는 화면이 나온다.
@@ -720,7 +748,7 @@ export function createRenderer(canvas, atlas) {
     // 만드는 기구: 쉬는 모습, 만드는 모습(두 가지면 번갈아), 다 만든 모습
     const state = cookState(it), making = it.cook && recipeOf(it.cook.r), beat = Math.floor(time * 4) % 2, x = PAD + it.x * TILE, top = WALL_H + (it.y + 1) * TILE - 24;
     const looks = state === 'cooking' ? [beat && `${f.sprite}_on_b`, `${f.sprite}_on`] : [state === 'done' && `${f.sprite}_done`], sprite = looks.find(name => atlas[name]) || f.sprite;
-    sprOnTile(f.cloth && making ? tintedSprite(atlas, sprite, making.worn?.top?.[0] || colorOf(atlas[making.icon])) : sprite, it.x, it.y);
+    sprOnTile(f.cloth && making ? tintedSprite(atlas, sprite, making.worn?.top?.[0] || colorOf(atlas[making.icon])) : f.foam && making ? tintedSprite(atlas, sprite, FOAMS[making.foam || 'white'][0]) : sprite, it.x, it.y);
     if (f.pan && making) {
       // 끓는 동안에는 팬 속의 음식이 좌우로 뒤집히며 들썩인다.
       g.save();
@@ -829,6 +857,7 @@ export function createRenderer(canvas, atlas) {
 
   // 동물 그림은 pet_<종>_<다리><꼬리><얼굴>이다(sprites.js). 꼬리는 신나 있거나 손님을 반길 때 흔들고, 얼굴은 기쁠 때 웃는다.
   function drawPet(p, time) {
+    if (p.state === 'bath') return; // 목욕탕에서 씻는 중이다(render-bath.js가 그린다)
     const pet = petById(p.id), spot = petSpot(p), use = spot.using && FURN[spot.using.type].use;
     if (use === 'in') { drawInHouse(pet, spot.using, time); return; }
     const napping = p.state === 'nap';
@@ -887,6 +916,8 @@ export function createRenderer(canvas, atlas) {
       spr('zzz', x + 11, y - 2 - t * 6);
       g.globalAlpha = 1;
     }
+    // 목욕탕에서 씻은 날에는 털이 반짝인다.
+    if (washedToday(pet) && (time * 0.7 + p.id * 0.3) % 1 < 0.3) spr('bt_spark', x + (Math.floor(time * 0.7 + p.id * 0.3) % 2 ? 9 : -2), y);
     if (p.eat && !chewing) {
       const fall = (TREAT_TIME - p.eat.t) / TREAT_DROP;
       g.drawImage(atlas[p.eat.icon], flip ? x - 3 : x + 2, Math.round(y - 11 + fall * 12));
@@ -1048,7 +1079,8 @@ export function createRenderer(canvas, atlas) {
       }
     }
     if (SHOP_TYPES[s.type].pc) drawPcOverlays(s, w, time);
-    for (const c of [...w.customers].sort((a, b) => a.y - b.y)) {
+    if (SHOP_TYPES[s.type].bath) bath.overlays(s, w, time);
+    else for (const c of [...w.customers].sort((a, b) => a.y - b.y)) {
       const cx = PAD + c.x * TILE + 8, headTop = WALL_H + (c.y + 1) * TILE - 5 - 17 - bubbleLift(c);
       // 머무는 가게: 몇 번 시켰는지 발밑의 하트로 보여 준다(다 차면 단골). 쉬는 동안에는 머리 옆으로 음표가 떠오른다.
       if (SHOP_TYPES[s.type].stay && (c.state === 'wait' || c.state === 'eat' || c.state === 'rest')) {
@@ -1099,6 +1131,7 @@ export function createRenderer(canvas, atlas) {
     for (const f of w.floats) {
       if (f.t < 0) continue; // 조금 뒤에 뜬다
       if (f.kind === 'fly') { drawFly(f); continue; }
+      if (bath.float(f)) continue;
       if (f.kind === 'flash') { // 앨범에 넣을 사진을 찍은 순간
         if (f.t < 0.25) dot(0, 0, canvas.width, canvas.height, '#fff7ea', 0.8 - f.t * 3.2);
         continue;
@@ -1211,13 +1244,15 @@ export function createRenderer(canvas, atlas) {
     readThemes(s);
     drawThemeFloor(s, time);
     if (!G.edit && !G.visit && SHOP_TYPES[s.type].pc) drawPcGlow(w, time);
+    bath.floor(w);
     for (const it of s.items) if (FURN[it.type].block && it.id !== dragged) list.push({ key: it.y + 0.5, draw: () => drawItem(it, time) });
     // PC석 앞 칸에는 의자가 책상 밑으로 조금 들어가 놓인다. 모니터를 보고 앉은 손님은 등받이가 가린다.
     for (const seat of pcSeats()) {
       const facing = seat.ty < seat.y;
       if (seat.id !== dragged) list.push({ key: seat.y + (facing ? 0.65 : 0.45), draw: () => sprOnTile(`pcchair_${seat.kind}`, seat.x, seat.y, facing ? -CHAIR_TUCK : 0) });
     }
-    for (const c of w.customers) {
+    if (SHOP_TYPES[s.type].bath) list.push(...bath.parts(w, time));
+    else for (const c of w.customers) {
       if (w.pcHeld?.id === c.id) continue; // 손에 들려 있는 손님은 맨 위에 그린다
       const seated = settled(c) && c.seat && !c.seat.stand;
       list.push({ key: c.y + (seated ? 0.6 : 0.55), draw: () => drawCustomer(c, time) });
@@ -1229,6 +1264,7 @@ export function createRenderer(canvas, atlas) {
     list.sort((a, b) => a.key - b.key);
     for (const d of list) d.draw();
 
+    if (SHOP_TYPES[s.type].bath) bath.air(s, time);
     if (G.edit) {
       drawThemeAir(s, time);
       drawFloats(w); // 꾸미는 동안에는 말풍선과 막대가 가구를 가리지 않게 번 코인만 보여 준다
