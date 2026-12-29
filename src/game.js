@@ -1198,7 +1198,7 @@ export function serve(c, byHand = false) {
     completeGuest(c);
     c.bag = true;
     leave(c);
-    scene('togo', c, 0.4);
+    scene('togo', c, 1.4); // 받은 코인이 사라지고 봉지를 들고 걸어가는 모습
   } else {
     c.state = 'eat';
     c.t = SHOP_TYPES[s.type].eat ?? EAT_TIME;

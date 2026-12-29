@@ -48,7 +48,12 @@ export function startMeal(c) {
   const fire = hot && Math.random() < (c.kind === 'spicy' ? 1 : hot > 1 ? 0.5 : 0.25);
   Object.assign(c, { ate: 0, plan: fire ? 'fire' : Math.random() < (two ? 0.7 : 0.4) ? 'radish' : null, react: null });
   if (two) scene('share', middle(c), 2.5);
-  if (c.kind === 'solo') scene('tv', middle(c), 2.5);
+  const tv = c.kind === 'solo' && stationOf('tv');
+  if (tv) {
+    // TV까지 들어오게 넓게 찍는다. TV가 멀면 손님이 들어오는 데까지만 TV 쪽을 담는다.
+    const x = Math.max(c.x - 3, Math.min(c.x + 3, (c.x + tv.x) / 2)), y = Math.max(c.y - 2, (c.y - 1.6) / 2);
+    scene('tv', { x, y, wide: true }, 2.5);
+  }
 }
 
 const middle = ({ seat: { x, y, tx, ty } }) => ({ x: (x + tx) / 2, y: (y + ty) / 2 }); // 손님과 테이블 사이
@@ -111,7 +116,7 @@ export function help(c, byHand = false) {
     payBill(c, 1, c.sticks * COUNT_STEP);
     Object.assign(c, { state: 'pose', t: c.sticks * COUNT_STEP + 0.7, claim: null });
     if (byHand) bump('serve');
-    scene('sticks', middle(c), c.sticks * COUNT_STEP);
+    scene('sticks', middle(c), (c.sticks - 0.4) * COUNT_STEP); // 마지막 꼬치를 세는 순간. 더 늦으면 받은 코인이 손님을 가린다
   } else {
     const wait = handOver(c, stationOf(REQUESTS[request].from), Math.max(2, Math.round(priceOf(recipeOf(c.order)) * ASK_TIP)), byHand);
     settle(c);
@@ -221,7 +226,7 @@ export function tickCare(dt) {
 
 // ───── 장면 앨범 ─────
 
-// 처음 보는 장면이면 delay초 뒤에 그 자리를 찍게 한다(찍는 것은 main.js). 사진만 없는 장면도 다시 찍는다. 구경하거나 꾸미는 동안에는 찍지 않는다.
+// 처음 보는 장면이면 delay초 뒤에 그 자리(at: { x, y, wide 넓게 찍는지 })를 찍게 한다(찍는 것은 main.js). 사진만 없는 장면도 다시 찍는다. 구경하거나 꾸미는 동안에는 찍지 않는다.
 export function scene(id, at, delay = 0) {
   const { shots } = G.world;
   if (G.visit || G.edit || shots.some(s => s.id === id) || (G.state.album.includes(id) && hasPhoto(id))) return;

@@ -576,7 +576,7 @@ ${s.type === 'pc' ? `<section class="guide-section">
       ['longstool', '새 가구를 놓을 때마다 새로운 손님이 와요. 긴 의자, 어묵 통, 벽걸이 TV, 포장 선반을 찾아보세요'],
       ['f_cheesetteok', '소스와 맵기와 토핑을 골라 나만의 떡볶이를 만들 수 있어요'],
       ['i_oneshot', '처음 보는 장면은 사진으로 남고 도장도 받아요. 가게 이름을 누르면 장면 앨범이 있어요'],
-      ...(look.length ? [['hammer', `벽지와 바닥을 안 바꾼 ${look.map(type => SHOP_TYPES[type].name).join(', ')}에 그 가게다운 벽지와 바닥을 깔았어요`]] : []),
+      ...(look.length ? [['hammer', `벽지와 바닥을 안 바꾼 ${josa(look.map(type => SHOP_TYPES[type].name).join(', '), '은', '는')} 그 가게다운 모습으로 바꿔 뒀어요`]] : []),
     ];
     openSheet('분식이 새로워졌어요', `<div class="stack">
         <ul class="list">${lines.map(([img, text]) => `<li><img class="px" src="${icon(img)}" alt=""><span>${text}</span></li>`).join('')}</ul>

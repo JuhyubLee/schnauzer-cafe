@@ -1285,11 +1285,11 @@ export function createRenderer(canvas, atlas) {
     return petURLs.get(key);
   }
 
-  // 장면 앨범에 넣을 사진: 지금 화면에서 그 칸을 가운데 두고 작게 잘라 낸다.
-  function snap({ x, y }) {
-    const at = (mid, size, max) => Math.round(Math.max(0, Math.min(max - size, mid - size / 2)));
-    const left = at(PAD + x * TILE + 8, SHOT_W, canvas.width), top = at(WALL_H + y * TILE, SHOT_H, canvas.height);
-    return makeCanvas(SHOT_W, SHOT_H, c => c.drawImage(canvas, -left, -top)).toDataURL();
+  // 장면 앨범에 넣을 사진: 지금 화면에서 그 칸을 가운데 두고 작게 잘라 낸다. wide면 가로와 세로를 두 배로 넓게 담는다.
+  function snap({ x, y, wide }) {
+    const w = SHOT_W * (wide ? 2 : 1), h = SHOT_H * (wide ? 2 : 1), at = (mid, size, max) => Math.round(Math.max(0, Math.min(max - size, mid - size / 2)));
+    const left = at(PAD + x * TILE + 8, w, canvas.width), top = at(WALL_H + y * TILE, h, canvas.height);
+    return makeCanvas(w, h, c => c.drawImage(canvas, -left, -top)).toDataURL();
   }
 
   return { draw, snap, pickItem, slotNear, slotMid, floorURL, wallURL, petURL };
