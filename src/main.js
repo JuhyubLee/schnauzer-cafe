@@ -5,7 +5,9 @@ import {
 } from './game.js';
 import { playAt, petSpot, playmate } from './play.js';
 import { pcGuest, pcFree, pcPlan, pcSit, pcHelp, pcUseStation, pcClean, messAt } from './pc.js';
-import { FURN, SHOP_TYPES, PC_PURPOSES, fmtTime, widthOf } from './data.js';
+import { help, useStation, keepScene } from './care.js';
+import { savePhoto } from './album.js';
+import { FURN, SHOP_TYPES, PC_PURPOSES, GUESTS, fmtTime, widthOf, worksIn } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
 import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect, bubbleLift } from './render.js';
 import { initUI } from './ui.js';
@@ -142,10 +144,10 @@ function playTap(p) {
   const pet = petAt(p);
   if (SHOP_TYPES[G.state.type].pc && pcTap(p, pet)) return;
 
-  // 기다리는 손님(편의점에서는 계산대 앞에서 계산을 기다리는 손님): 말풍선까지 포함해서 가장 가까운 손님
+  // 말풍선이 뜬 손님(기다리는 손님, 부탁하는 손님, 편의점에서는 계산을 기다리는 손님): 말풍선까지 포함해서 가장 가까운 손님
   let best = null, bestD = Infinity;
   for (const c of w.customers) {
-    if (c.state !== 'wait' && c.state !== 'pay') continue;
+    if (c.state !== 'wait' && c.state !== 'pay' && c.state !== 'ask') continue;
     const lift = c.state === 'pay' ? 0 : bubbleLift(c);
     const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE, up = 30 + lift;
     if (!inRect(p, x - 3, y - up, TILE + 6, up + TILE)) continue;
@@ -155,7 +157,7 @@ function playTap(p) {
   if (best) {
     // 시킨 것이 아직 없는 손님의 말풍선이 만드는 기구를 덮고 있으면 기구를 누른 것으로 친다(새 가게의 첫 화구가 그 자리다).
     const behind = best.state === 'wait' && !(G.state.stock[best.order] > 0) && renderer.pickItem(p.x, p.y);
-    if (behind?.type !== 'stove') { if (best.state === 'pay') checkout(best, true); else serve(best, true); return; }
+    if (behind?.type !== 'stove') { ({ pay: checkout, ask: help, wait: serve })[best.state](best, true); return; }
   }
 
   if (pet) { petPet(pet.id); return; }
@@ -185,8 +187,13 @@ function playTap(p) {
       return;
     }
   }
+  // 말풍선이 없는 분식 손님을 누르면 어떤 손님인지 알려 준다
+  const diner = w.customers.find(c => c.kind && ['eat', 'rest', 'nibble'].includes(c.state) && inRect(p, PAD + c.x * TILE - 1, WALL_H + c.y * TILE - 8, TILE + 2, TILE + 8));
+  if (diner) { sfx('tap'); ui.toast(`${GUESTS[G.state.type][diner.kind].label}이에요`); return; }
   const it = renderer.pickItem(p.x, p.y);
   if (FURN[it?.type]?.use === 'toy') { ui.play(playmate()); return; }
+  // 분식의 정수기, 단무지 통, 어묵 통 같은 것: 기다리는 손님이 있으면 챙기고, 없으면 하는 일을 알려 준다
+  if (FURN[it?.type]?.role && worksIn(G.state.type, it.type)) { useStation(it); return; }
   if (it?.type !== 'stove') return;
   if (cookState(it) === 'idle') { sfx('tap'); ui.openCook(it.id); }
   else ui.toast(`${recipeOf(it.cook.r).name} · ${fmtTime((it.cook.end - Date.now()) / 1000)} 남았어요`);
@@ -367,6 +374,19 @@ window.addEventListener('hashchange', () => ui.handleInvite(location.hash));
 // ── 안드로이드 뒤로 가기 ──
 onBack(ui.back);
 
+// 장면 앨범: 찍을 때가 된 장면을 방금 그린 화면에서 잘라 둔다. 한 번에 한 장씩.
+function takeShot() {
+  const w = G.world, { floats } = w;
+  if (!w.shots.length || floats.some(f => f.kind === 'flash' && f.t < 0.3)) return; // 앞 장의 번쩍임이 다음 사진에 찍히지 않게 기다린다
+  w.shots = w.shots.filter(s => s.t < 1); // 때를 놓친 장면은 다음에 다시 찍는다
+  const i = w.shots.findIndex(s => s.t >= 0);
+  if (i < 0) return;
+  const [{ id, at }] = w.shots.splice(i, 1);
+  savePhoto(id, renderer.snap(at));
+  keepScene(id);
+  floats.push({ kind: 'flash', t: 0 });
+}
+
 // ── 매 프레임 ──
 // 바뀐 게 있으면 그 프레임에 바로 저장한다. 브라우저를 그냥 꺼도 마지막 조작이 남게.
 // 공유 중인 가게는 15초마다 바뀐 모습이 있는지 보고 서버에 올린다.
@@ -379,6 +399,7 @@ function frame(now) {
   last = now;
   tick(dt);
   renderer.draw();
+  takeShot();
   if ((uiT += dt) > 0.25) { uiT = 0; ui.refresh(); checkAudio(); }
   if (G.state.started && !G.visit && saveText() !== saved) saved = save();
   if ((syncT += dt) > SYNC_EVERY) { syncT = 0; ui.syncShop(); }

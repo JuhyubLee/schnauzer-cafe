@@ -16,13 +16,12 @@ import {
   FURN, PC_USE_TIME, PC_FIRST_TIME, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_HEARTS, PC_FIX_TAPS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
   PC_SEATS, PC_REQUEST_XP, PC_CLEAN_TIP, PC_FOOD_PULL, PC_PURPOSES, PC_REQUESTS, pcSuits,
 } from './data.js';
+import { handOver, startErrand, endErrand, runFetch, pathBeside, scene, HELP_AFTER } from './care.js';
 import { CUSTOMER_LOOKS } from './sprites.js';
 import { bump } from './daily.js';
 
-export const PC_FLY = 0.45; // 부탁한 것이 선반에서 손님에게 날아가는 시간(초)
 export const PC_EAT = 7; // 받은 음식을 먹는 모습이 보이는 시간(초)
 const GUIDE_AFTER = 5; // 이만큼 기다린 손님은 친구가 빈자리로 데려다준다(초)
-const HELP_AFTER = 2; // 부탁한 지 이만큼 지나면 친구가 들어주러 간다(초). 그 전은 직접 누를 틈이다
 const CLEAN_AFTER = 4; // 이만큼 어질러져 있는 자리는 친구가 치우러 간다(초)
 const PLAN_EVERY = 0.3; // 기다리는 손님이 앉고 싶은 자리를 다시 고르는 간격(초)
 // 첫 안내(state.tut): 30 앉히기, 31 부탁 들어주기, 32 멈춘 컴퓨터 고치기, 33 이용료 받기, 34 자리 늘리기,
@@ -169,23 +168,16 @@ export function pcHelp(c, byHand = false) {
     if (!(s.stock[dish.id] > 0)) return fail(`${josa(dish.name, '이', '가')} 떨어졌어요. 라면 조리기를 눌러 만들어 주세요`);
     s.stock[dish.id]--;
   }
-  // 직접 누르면 부탁한 것이 선반에서 손님에게 날아가고, 닿을 때 하트와 코인이 뜬다. 친구는 물어다 준다.
-  const station = from && byHand && stationOf(from), wait = station ? PC_FLY : 0, pay = dish ? priceOf(dish) : PC_REQUEST_BONUS;
-  if (station) w.floats.push({ kind: 'fly', icon: c.icon, x: c.x, y: c.y, from: { x: station.x, y: station.y }, t: 0 });
-  w.floats.push({ kind: 'heart', x: c.x - 0.5, y: c.y - 0.5, t: -wait }, { kind: 'coin', n: pay, x: c.x + 0.4, y: c.y - 0.2, t: -wait });
+  const wait = handOver(c, from && stationOf(from), dish ? priceOf(dish) : PC_REQUEST_BONUS, byHand);
   if (dish) c.order = dish.id;
   if (dish || stocked(from)) c.got = { icon: c.icon, at: w.time + wait, mess: c.order ? 'mess_food' : `mess_${c.request}`, hot: !!dish };
   if (dish && c.specialRequest?.target === dish.id) c.specialMatched = true;
   if (c.request === 'headset') c.headset = w.time + wait;
   c.hearts = Math.min(PC_HEARTS, c.hearts + 1);
   pcSettle(c);
-  s.stats.requests++;
-  s.stats.earned += pay;
-  s.coins += pay;
   bump('pcRequest');
-  bump('earn', pay);
-  if (byHand) bump('serve');
   addXp(PC_REQUEST_XP);
+  if (dish) scene('noodles', c, wait + 1.5);
   if (s.tut === LESSON_HELP || s.tut === LESSON_FIX) s.tut++;
   else if (dish && s.tut >= LESSON_COOK && s.tut <= LESSON_FOOD) s.tut = LESSON_CLEAN;
   emit('pcHelp', c);
@@ -226,6 +218,7 @@ export function updatePc(c, dt) {
     c.state = 'pc_use';
     if (c.seat.tx !== c.seat.x) c.dir = c.seat.tx > c.seat.x ? 1 : -1;
     c.up = c.seat.ty < c.seat.y;
+    if (c.mate != null) scene('duo', c, 1.5);
   } else if (c.state === 'pc_use') {
     c.used += dt;
     if (c.used >= c.asks[0]) { c.asks.shift(); ask(c); } else if (c.used >= c.useT) {
@@ -288,7 +281,7 @@ export function tickPc(dt) {
     if (!c) return;
     const kind = pick(REACTIONS[c.purpose]);
     c.react = { kind, t: REACT_TIME[kind] };
-    if (kind === 'heart') w.floats.push({ kind: 'heart', x: c.x, y: c.y - 0.6, t: 0 });
+    if (kind === 'heart') w.floats.push({ kind: 'heart', x: c.x, y: c.y - 0.6, t: 0 }); else scene(kind, c, 0.6);
   }
 }
 
@@ -318,70 +311,48 @@ export function pcUseStation(it) {
 
 // ───── 동물 친구의 심부름 ─────
 // p.errand: guide 손님을 자리로 데려다주러 감, fetch 가지러 감(다음은 bring), bring 가져다주러 감, clean 치우러 감
-// p.target: 챙기는 손님의 id(clean이면 치울 PC석의 id), p.carry: 물고 있는 것
+// p.target: 챙기는 손님의 id(clean이면 치울 PC석의 id), p.carry: 물고 있는 것. 가지러 가서 가져다주는 일은 care.js의 runFetch가 한다.
 
 // (x, y) 옆의 빈 칸까지 가는 길. 되도록 의자가 없는 칸에 선다.
-function pathBeside(p, x, y) {
-  const C = G.state.cols, open = blockGrid(), lanes = pcLanes();
-  const to = grid => findPath(Math.round(p.x), Math.round(p.y), (tx, ty) => !grid[ty * C + tx] && Math.abs(tx - x) + Math.abs(ty - y) === 1, open);
-  return to(lanes) || to(open);
-}
+const beside = (p, x, y) => pathBeside(p, x, y, pcLanes());
 
 // 할 일을 하나 맡는다: 기다리는 손님, 부탁, 치울 자리 차례로 본다. 다른 친구가 맡은 것은 건너뛴다. 맡았으면 true.
 export function takeErrand(p) {
   const w = G.world, guest = pcGuest(), { tut, pcStock, stock } = G.state;
-  const start = (target, errand, path) => {
-    if (!path) return false;
-    Object.assign(p, { state: 'errand', errand, target: target.id, path, carry: null, act: null, meet: null, goUse: null });
-    return true;
-  };
-  const care = (c, errand, path) => { if (!start(c, errand, path)) return false; c.claim = p.id; return true; };
+  const care = (c, errand, path) => { if (!startErrand(p, c, errand, path)) return false; c.claim = p.id; return true; };
   if (guest && guest.claim == null && w.pcHeld?.id !== guest.id && guest.t > (tut === LESSON_SEAT ? 25 : GUIDE_AFTER)
-    && guest.plan?.best && care(guest, 'guide', pathBeside(p, Math.round(guest.x), Math.round(guest.y)))) return true;
+    && guest.plan?.best && care(guest, 'guide', beside(p, Math.round(guest.x), Math.round(guest.y)))) return true;
   for (const c of w.customers) {
     if (c.state !== 'pc_request' || c.claim != null || c.t < (learning() || (c.food && tut === LESSON_FOOD) ? 12 : HELP_AFTER)) continue;
     const { from } = PC_REQUESTS[c.request], station = from && stationOf(from);
     if (from && (!station || (stocked(from) && !(pcStock[from] > 0)) || (c.food && !(stock[c.food] > 0)))) continue;
-    if (station ? care(c, 'fetch', pathBeside(p, station.x, station.y)) : care(c, 'bring', pathBeside(p, c.x, c.y))) return true;
+    if (station ? care(c, 'fetch', beside(p, station.x, station.y)) : care(c, 'bring', beside(p, c.x, c.y))) return true;
   }
   // 앉을 자리가 없어서 손님이 서 있으면 바로 치운다.
   const wait = tut === LESSON_CLEAN ? 15 : guest?.plan && !guest.plan.best ? 1 : CLEAN_AFTER;
   for (const m of w.mess) {
     if (m.t < wait || w.pets.some(q => q.errand === 'clean' && q.target === m.id)) continue;
     const seat = pcSeats().find(s => s.id === m.id);
-    if (seat && start(m, 'clean', pathBeside(p, seat.x, seat.y))) return true;
+    if (seat && startErrand(p, m, 'clean', beside(p, seat.x, seat.y))) return true;
   }
   return false;
 }
 
 export function updateErrand(p, speed, dt) {
-  const w = G.world, rest = { state: 'idle', t: 0.6, path: [], errand: null, target: null, carry: null };
   if (p.errand === 'clean') {
     if (messAt(p.target) && !stepAlong(p, speed, dt)) return;
     const done = pcClean(p.target);
-    Object.assign(p, rest, done && { wag: 1.6 });
+    endErrand(p, done && { wag: 1.6 });
     return;
   }
-  const c = w.customers.find(o => o.id === p.target);
-  const wanted = c && (p.errand === 'guide' ? c.state === 'pc_wait' && w.pcHeld?.id !== c.id : c.state === 'pc_request');
-  if (!wanted) {
-    if (c?.claim === p.id) c.claim = null;
-    Object.assign(p, rest);
-    return;
-  }
-  if (!stepAlong(p, speed, dt)) return;
-  if (p.errand === 'guide') {
-    // 친구는 앉고 싶은 자리까지는 모르고, 갈 수 있는 빈자리로 데려다준다. 앉으러 가는 손님을 뒤따라간다.
-    const seat = pick(pcFree().filter(s => fits(c.purpose, s) && walkTo(c, s.x, s.y)));
-    c.claim = null;
-    Object.assign(p, rest, { wag: 1.6 });
-    if (seat && pcSit(c, seat.id)) Object.assign(p, { state: 'walk', path: pathBeside(p, seat.x, seat.y) || [] });
-    return;
-  }
-  const path = p.errand === 'fetch' && pathBeside(p, c.x, c.y);
-  if (path) { Object.assign(p, { errand: 'bring', carry: c.icon, path }); return; }
-  pcHelp(c);
-  Object.assign(p, rest, { wag: 1.6 });
+  const guide = p.errand === 'guide', held = G.world.pcHeld?.id;
+  runFetch(p, speed, dt, { wanted: c => (guide ? c.state === 'pc_wait' && held !== c.id : c.state === 'pc_request'), give: guide ? c => showSeat(p, c) : c => pcHelp(c), beside });
+}
+// 친구는 앉고 싶은 자리까지는 모르고, 갈 수 있는 빈자리로 데려다준다. 앉으러 가는 손님을 뒤따라간다.
+function showSeat(p, c) {
+  const seat = pick(pcFree().filter(s => fits(c.purpose, s) && walkTo(c, s.x, s.y)));
+  c.claim = null;
+  return seat && pcSit(c, seat.id) ? { state: 'walk', path: beside(p, seat.x, seat.y) || [] } : null;
 }
 
 // ───── 첫 안내 ─────

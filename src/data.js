@@ -4,21 +4,23 @@
 // shop: 이 메뉴를 파는 가게(SHOP_TYPES의 이름). 안 적으면 분식. 가게마다 수치의 크기는 같게 둔다(지갑이 따로라서).
 // 이름은 실제 상표와 겹치지 않는 흔한 말로 쓴다.
 // id는 저장 데이터에 들어가므로 이름을 바꿔도 id는 그대로 둔다. 가게끼리도 겹치지 않게 짓는다.
+// hot: 매운 정도(1 매움, 2 아주 매움). 분식 손님이 먹다가 불을 뿜는다(care.js). pan: 떡볶이 철판에서 끓는 것
+// steam: 식탁 위에서 김이 나는 것, noodle: 면(가닥이 늘어진다), drink: 마시는 것(다 마시면 빈 접시가 아니라 빈 잔이 남는다)
 export const RECIPES = [
-  { id: 'americano', name: '아이스 아메리카노', icon: 'f_americano', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3 },
+  { id: 'americano', name: '아이스 아메리카노', icon: 'f_americano', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3, drink: true },
   { id: 'riceball', name: '참치 주먹밥', icon: 'f_riceball', lv: 1, cost: 20, time: 40, n: 5, price: 9, xp: 5 },
-  { id: 'tteok', name: '매운 떡볶이', icon: 'f_tteok', lv: 2, cost: 55, time: 120, n: 8, price: 15, xp: 12 },
-  { id: 'coolpis', name: '복숭아 주스', icon: 'f_coolpis', lv: 2, cost: 12, time: 30, n: 6, price: 5, xp: 4 },
-  { id: 'buldak', name: '매콤 볶음면', icon: 'f_buldak', lv: 3, cost: 90, time: 300, n: 8, price: 24, xp: 22 },
-  { id: 'egg', name: '폭신 계란찜', icon: 'f_egg', lv: 4, cost: 70, time: 480, n: 6, price: 28, xp: 26 },
-  { id: 'rose', name: '로제 파스타', icon: 'f_rose', lv: 5, cost: 160, time: 900, n: 10, price: 36, xp: 45 },
-  { id: 'cream', name: '크림 파스타', icon: 'f_cream', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70 },
-  { id: 'cheesetteok', name: '치즈 폭탄 떡볶이', icon: 'f_cheesetteok', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110 },
-  { id: 'buldakpasta', name: '매콤 크림 파스타', icon: 'f_buldakpasta', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200 },
-  { id: 'latte', name: '카페라테', icon: 'f_latte', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3, shop: 'cafe' },
+  { id: 'tteok', name: '매운 떡볶이', icon: 'f_tteok', lv: 2, cost: 55, time: 120, n: 8, price: 15, xp: 12, hot: 1, pan: true, steam: true },
+  { id: 'coolpis', name: '복숭아 주스', icon: 'f_coolpis', lv: 2, cost: 12, time: 30, n: 6, price: 5, xp: 4, drink: true },
+  { id: 'buldak', name: '매콤 볶음면', icon: 'f_buldak', lv: 3, cost: 90, time: 300, n: 8, price: 24, xp: 22, hot: 2, steam: true, noodle: true },
+  { id: 'egg', name: '폭신 계란찜', icon: 'f_egg', lv: 4, cost: 70, time: 480, n: 6, price: 28, xp: 26, steam: true },
+  { id: 'rose', name: '로제 파스타', icon: 'f_rose', lv: 5, cost: 160, time: 900, n: 10, price: 36, xp: 45, steam: true, noodle: true },
+  { id: 'cream', name: '크림 파스타', icon: 'f_cream', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70, steam: true, noodle: true },
+  { id: 'cheesetteok', name: '치즈 폭탄 떡볶이', icon: 'f_cheesetteok', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110, hot: 1, pan: true, steam: true },
+  { id: 'buldakpasta', name: '매콤 크림 파스타', icon: 'f_buldakpasta', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, hot: 2, steam: true, noodle: true },
+  { id: 'latte', name: '카페라테', icon: 'f_latte', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3, shop: 'cafe', steam: true, drink: true },
   { id: 'cookie', name: '버터 쿠키', icon: 'f_cookie', lv: 1, cost: 20, time: 40, n: 5, price: 9, xp: 5, shop: 'cafe' },
   { id: 'croissant', name: '크루아상', icon: 'f_croissant', lv: 2, cost: 55, time: 120, n: 8, price: 15, xp: 12, shop: 'cafe' },
-  { id: 'lemonade', name: '레몬에이드', icon: 'f_lemonade', lv: 2, cost: 12, time: 30, n: 6, price: 5, xp: 4, shop: 'cafe' },
+  { id: 'lemonade', name: '레몬에이드', icon: 'f_lemonade', lv: 2, cost: 12, time: 30, n: 6, price: 5, xp: 4, shop: 'cafe', drink: true },
   { id: 'muffin', name: '초코 머핀', icon: 'f_muffin', lv: 3, cost: 90, time: 300, n: 8, price: 24, xp: 22, shop: 'cafe' },
   { id: 'pudding', name: '커스터드 푸딩', icon: 'f_pudding', lv: 4, cost: 70, time: 480, n: 6, price: 28, xp: 26, shop: 'cafe' },
   { id: 'tart', name: '과일 타르트', icon: 'f_tart', lv: 5, cost: 160, time: 900, n: 10, price: 36, xp: 45, shop: 'cafe' },
@@ -110,7 +112,7 @@ export const THEME_INFO = {
 };
 
 // group: 위의 분류, block: 지나갈 수 없음, charm: 분위기 점수(손님이 더 자주 오고 팁을 준다)
-// table: 옆에 스툴을 붙이면 손님 자리가 되는 가구, light: 밤에 둘레를 밝히는 빛의 색
+// table: 옆에 의자(sits)를 붙이면 손님 자리가 되는 가구, light: 밤에 둘레를 밝히는 빛의 색
 // season: 계절 한정(SEASONS의 이름), blink: 번갈아 보여 줄 두 번째 그림
 // stamps: 코인으로는 못 사고 도장 가게에서 이만큼의 도장으로 받는 것(price가 없다)
 // shop: 이 가구가 딸린 가게(안 적으면 분식). lv는 그 가게의 레벨이다. 열린 뒤에는 어느 가게에서든 사고 놓는다.
@@ -123,7 +125,7 @@ export const THEME_INFO = {
 // note: 고르면 나오는 설명. theme: 어울리는 모음(THEMES).
 // like: 1.9.0부터 더한 것에 꼭 적는다(벽에 거는 것은 빼고). 이 가구를 모르는 예전 앱이 내 가게를 구경할 때 대신 보여 줄 닮은 예전 가구다(visit.js).
 export const FURN = {
-  stool: { name: '주황 스툴', sprite: 'stool', group: 'seat', price: 25, lv: 1, block: true, note: '테이블 옆에 붙이면 손님 자리가 돼요' },
+  stool: { name: '주황 스툴', sprite: 'stool', group: 'seat', price: 25, lv: 1, block: true, sits: 'stool', note: '테이블 옆에 붙이면 손님 자리가 돼요' },
   table: { name: '원목 테이블', sprite: 'table', group: 'seat', price: 60, lv: 1, block: true, table: true },
   table_white: { name: '하얀 테이블', sprite: 'table_white', group: 'seat', price: 90, lv: 2, block: true, table: true, charm: 1 },
   table_orange: { name: '주황 테이블', sprite: 'table_orange', group: 'seat', price: 110, lv: 3, block: true, table: true, charm: 1 },
@@ -152,6 +154,16 @@ export const FURN = {
   blossom: { name: '벚꽃 화분', sprite: 'blossom', group: 'season', season: 'spring', price: 90, lv: 1, block: true, charm: 3 },
   fan: { name: '선풍기', sprite: 'fan', group: 'season', season: 'summer', price: 100, lv: 1, block: true, charm: 2 },
   pumpkin: { name: '호박 장식', sprite: 'pumpkin', group: 'season', season: 'autumn', price: 60, lv: 1, block: true, charm: 2 },
+  // 분식(1호점, 2.3.0). role: 그 가게에서 맡는 일의 이름(SHOP_TYPES의 roles에 있는 가게에서만 일한다). 손님(GUESTS)과 부탁(REQUESTS)이 이 이름으로 가구를 찾는다.
+  // sits: 테이블 옆에 붙이면 손님 자리가 되는 의자의 종류(스툴은 'stool'). 'bench'에는 둘이 온 손님이 나란히 앉는다.
+  waterer: { name: '정수기', sprite: 'waterer', group: 'kitchen', price: 60, lv: 1, block: true, role: 'water', shop: 'bunsik', like: 'plant', note: '매워하는 손님에게 물을 가져다줘요' },
+  radishbar: { name: '단무지 통', sprite: 'radishbar', group: 'kitchen', price: 90, lv: 2, block: true, charm: 1, role: 'radish', shop: 'bunsik', like: 'plant', note: '손님이 찾는 단무지를 여기서 덜어 줘요' },
+  menuwall: { name: '벽 메뉴판', sprite: 'menuwall', group: 'wall', wall: 'hang', price: 80, lv: 2, charm: 2, shop: 'bunsik' },
+  longstool: { name: '긴 의자', sprite: 'longstool', group: 'seat', price: 120, lv: 3, block: true, sits: 'bench', shop: 'bunsik', like: 'stool', note: '테이블 옆에 붙이면 친구 둘이 와서 나란히 앉아요' },
+  eomuk: { name: '어묵 통', sprite: 'eomuk', group: 'kitchen', price: 300, lv: 4, block: true, charm: 3, role: 'eomuk', shop: 'bunsik', like: 'showcase', note: '서서 어묵을 먹는 손님이 와요. 먹은 꼬치만큼 돈을 내요' },
+  walltv: { name: '벽걸이 TV', sprite: 'walltv', blink: 'walltv_b', group: 'wall', wall: 'hang', price: 350, lv: 5, charm: 3, role: 'tv', shop: 'bunsik', note: 'TV를 보며 두 그릇씩 먹는 손님이 와요' },
+  togoshelf: { name: '포장 선반', sprite: 'togoshelf', group: 'kitchen', price: 450, lv: 6, block: true, charm: 4, role: 'togo', shop: 'bunsik', like: 'shelf', note: '두 그릇씩 포장해 가는 손님이 와요' },
+  tteokpan: { name: '떡볶이 철판', sprite: 'tteokpan', blink: 'tteokpan_b', group: 'kitchen', price: 1200, lv: 7, block: true, w: 2, charm: 7, role: 'pan', shop: 'bunsik', like: 'showcase', note: '만들어 둔 떡볶이가 여기서 끓어요. 매운맛 손님이 더 와요' },
   table_marble: { name: '대리석 테이블', sprite: 'table_marble', group: 'seat', price: 120, lv: 2, block: true, table: true, charm: 2, shop: 'cafe' },
   menuboard: { name: '메뉴 칠판', sprite: 'menuboard', group: 'deco', price: 80, lv: 1, block: true, charm: 3, shop: 'cafe' },
   showcase: { name: '케이크 진열장', sprite: 'showcase', group: 'deco', price: 400, lv: 3, block: true, charm: 6, shop: 'cafe' },
@@ -379,7 +391,7 @@ export const GIFTS_PER_DAY = 3;
 export const MAX_PINNED_FRIENDS = 3;
 
 // 앱 정보. 버전은 스토어에 올릴 때마다 올린다(android/app/build.gradle, ios 프로젝트와 같이).
-export const APP_VERSION = '2.2.0';
+export const APP_VERSION = '2.3.0';
 // 웹 버전이 있는 주소. 초대장 링크와 개인정보 처리방침이 여기에 있다. 바꾸면 이미 보낸 초대장이 안 열린다.
 export const SITE_URL = 'https://juhyublee.github.io/schnauzer-cafe/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
@@ -479,7 +491,10 @@ export const PHOTO_MAX_CHARS = 12000;
 
 // 가게 종류. 적은 순서가 1호점, 2호점이다. 저장의 맨 위에는 언제나 첫 가게(FIRST_SHOP)를 둔다. 예전 버전이 그 모양만 읽을 수 있어서다.
 // 다른 가게의 값은 저장의 others에 들어간다(game.js의 '가게 여러 개').
-// icon: 골목 화면에서 가게를 나타내는 그림, navIcon: 아래 첫 단추의 그림(안 적으면 icon), maker: 만드는 기구의 이름과 그림(만드는 중 그림은 이름 뒤에 _on)
+// icon: 골목 화면에서 가게를 나타내는 그림, navIcon: 아래 첫 단추의 그림(안 적으면 icon)
+// maker: 만드는 기구의 이름과 그림. 이름 뒤에 _on이 붙은 것은 만드는 중(_on_b가 있으면 번갈아), _done은 다 만든 모습이다.
+//   pan: 기구 위에 만드는 음식이 보인다(render.js의 panFood), cloth: 만드는 옷의 색으로 물들인다
+// look: 처음 벽지와 바닥, eat: 한 그릇을 먹는 시간(초, 안 적으면 game.js의 EAT_TIME), roles: 이 가게에서 일하는 가구의 role
 // make: 만드는 일을 부르는 말, unit: 물건을 세는 말
 // stand: 손님이 앉지 않고 옷걸이(rack) 옆에 서서 고르는 가게. 처음에 테이블 대신 옷걸이가 놓인다.
 // stay: 손님이 한 번 먹고 가지 않고 머물며 여러 번 시키는 가게(아래 STAY_ROUNDS).
@@ -490,28 +505,29 @@ export const PHOTO_MAX_CHARS = 12000;
 // opens: 여는 조건. after 가게가 lv 레벨이 되면 그 가게의 지갑에서 price를 내고 연다.
 // custom: 나만의 메뉴를 그 가게에서 부르는 말. item: 파는 것을 부르는 말, own: 직접 만드는 것을 부르는 말(안 적으면 item), sample: 이름 예시,
 //   tiers: 등급(CUSTOM_TIERS) 이름, templates: 고를 수 있는 밑그림(sprites.js의 ICON_TEMPLATES). 첫째가 처음에 깔려 있다.
-//   ramen: 밑그림과 이름 예시 대신, 국물과 토핑을 고르면 그림과 이름이 저절로 나온다(ramen.js).
+//   mix: 고르기만 하면 그림과 이름이 저절로 나오는 것(mix.js의 MIXES). 밑그림(templates)도 있는 가게에서는 직접 그리기와 골라서 쓴다.
 const FOOD_TIERS = { quick: '간단 메뉴', meal: '든든 메뉴', special: '특별 메뉴' };
 export const SHOP_TYPES = {
   bunsik: {
-    name: '분식', icon: 'f_tteok', make: '요리', unit: '그릇', maker: { name: '화구', sprite: 'stove' },
-    trait: '손님이 자주 와요. 넉넉히 만들어 바쁘게 팔아요.',
-    custom: { item: '메뉴', sample: '마라탕', tiers: FOOD_TIERS, templates: ['bowl', 'plate', 'cup', 'blank'] },
+    name: '분식', icon: 'f_tteok', make: '요리', unit: '그릇', maker: { name: '화구', sprite: 'stove', pan: true }, look: { wall: 'orange', floor: 'tile' },
+    eat: 16, roles: ['water', 'radish', 'eomuk', 'tv', 'togo', 'pan'],
+    trait: '손님마다 사정이 달라요. 매워하면 물을, 찾으면 단무지를 챙겨 줘요.',
+    custom: { item: '메뉴', sample: '마라탕', tiers: FOOD_TIERS, mix: 'tteok', templates: ['bowl', 'plate', 'cup', 'blank'] },
   },
   cafe: {
-    name: '카페', icon: 'f_latte', make: '요리', unit: '개', stay: true, maker: { name: '커피 머신', sprite: 'espresso' },
+    name: '카페', icon: 'f_latte', make: '요리', unit: '개', stay: true, maker: { name: '커피 머신', sprite: 'espresso' }, look: { wall: 'sage', floor: 'parquet' },
     trait: '손님이 머물며 여러 번 시켜요. 끝까지 챙기면 단골이 돼요.',
     custom: { item: '메뉴', sample: '딸기 라테', tiers: FOOD_TIERS, templates: ['cup', 'plate', 'bowl', 'blank'] },
     opens: { after: 'bunsik', lv: 12, price: 15000 },
   },
   clothes: {
-    name: '옷가게', icon: 'f_tshirt', make: '만들기', unit: '벌', stand: true, display: true, maker: { name: '재봉틀', sprite: 'sewing' },
+    name: '옷가게', icon: 'f_tshirt', make: '만들기', unit: '벌', stand: true, display: true, maker: { name: '재봉틀', sprite: 'sewing', cloth: true }, look: { wall: 'lilac', floor: 'carpet' },
     trait: '마네킹에 입힌 옷이 잘 팔려요. 손님이 입어 보고 입은 채로 나가요.',
     custom: { item: '옷', sample: '멜빵바지', tiers: { quick: '간단한 옷', meal: '멋진 옷', special: '특별한 옷' }, templates: ['shirt', 'dress', 'blank'] },
     opens: { after: 'cafe', lv: 12, price: 20000 },
   },
   conv: {
-    name: '편의점', icon: 'f_samgak', make: '발주', unit: '개', stand: true, self: true, maker: { name: '발주대', sprite: 'orderdesk' },
+    name: '편의점', icon: 'f_samgak', make: '발주', unit: '개', stand: true, self: true, maker: { name: '발주대', sprite: 'orderdesk' }, look: { wall: 'sky', floor: 'vinyl' },
     trait: '손님이 직접 골라 담아요. 진열대를 채우고 계산해 줘요.',
     words: { done: '도착', take: '받기', stocked: '창고에 넣었어요', first: '주문해' },
     custom: { item: '상품', sample: '옛날 과자', tiers: { quick: '간단 상품', meal: '인기 상품', special: '특별 상품' }, templates: ['blank', 'cup', 'bowl'] },
@@ -522,7 +538,7 @@ export const SHOP_TYPES = {
     maker: { name: '라면 조리기', sprite: 'cooker' },
     trait: '손님을 자리에 앉히고 라면을 끓여 줘요. 잘 챙긴 손님은 단골이 돼요.',
     words: { stocked: '만들어 뒀어요' },
-    custom: { item: '메뉴', own: '라면', tiers: { quick: '간단 라면', meal: '든든 라면', special: '특별 라면' }, ramen: true },
+    custom: { item: '메뉴', own: '라면', tiers: { quick: '간단 라면', meal: '든든 라면', special: '특별 라면' }, mix: 'ramen' },
     opens: { after: 'conv', lv: 12, price: 40000 },
   },
 };
@@ -542,6 +558,46 @@ export const DISPLAY_PULL = 0.5;
 export const DISPLAY_BONUS = 1.15;
 export const FIT_TIME = 3; // 탈의실 안에서 입어 보는 시간(초). 입어 보고 산 손님은 꼭 팁을 준다.
 export const POSE_TIME = 1.5; // 새 옷을 입고 나와 탈의실 앞에서 뽐내는 시간(초)
+// 손님이 온 까닭(care.js). 가게 종류마다 따로 있고, 여기에 없는 가게의 손님은 모두 같다. PC방은 PC_PURPOSES를 쓴다.
+// seat: 앉거나 서는 자리의 종류(의자의 sits나, 곁에 서는 가구의 role), needs: 놓여 있어야 오는 가구의 role, weight: 오는 비율
+// again: 한 그릇 더 시킨다, two: 둘이 같이 온다. 가구를 놓을 때마다 손님이 한 종류씩 는다.
+export const GUESTS = {
+  bunsik: {
+    meal: { label: '한 끼 먹으러 온 손님', seat: 'stool', weight: 4 },
+    spicy: { label: '매운맛에 도전하는 손님', seat: 'stool', weight: 3 },
+    pair: { label: '하굣길 친구 둘', seat: 'bench', weight: 3, two: true },
+    eomuk: { label: '어묵 먹으러 온 손님', seat: 'eomuk', weight: 1 },
+    solo: { label: '혼자 와서 TV 보는 손님', seat: 'stool', needs: 'tv', weight: 2, again: true },
+    togo: { label: '포장하러 온 손님', seat: 'togo', weight: 1.2 },
+  },
+};
+// 손님이 먹다가 하는 부탁. from: 가져오는 가구의 role(없으면 그 자리에서 해 준다), icon: 말풍선 그림, hint: 처음 배울 때 보여 주는 글
+export const REQUESTS = {
+  water: { from: 'water', icon: 'i_water', hint: '손님이 매워해요! 손님을 누르면 물을 가져다줘요' },
+  radish: { from: 'radish', icon: 'i_radish', hint: '단무지를 찾아요. 손님을 누르면 가져다줘요' },
+  bill: { from: null, icon: 'pay', hint: '다 먹었대요. 손님을 누르면 꼬치를 세고 돈을 받아요' },
+};
+// 그 가게에 놓으면 새로운 손님이 오는 가구인지(누구나 앉는 스툴은 빼고)
+export const bringsGuest = (shopType, { role, sits }) => Object.values(GUESTS[shopType] || {}).some(k => [k.seat, k.needs].some(x => x && x !== 'stool' && (x === role || x === sits)));
+export const ASK_TIME = 18; // 부탁을 들어줄 때까지 기다려 주는 시간(초). 못 들어줘도 하던 것을 마저 한다
+export const ASK_TIP = 0.15; // 부탁을 들어주면 음식값의 이만큼을 더 받는다
+export const EOMUK_PRICE = 2; // 어묵 꼬치 하나의 값
+// 장면 앨범: 처음 보는 장면이면 사진이 찍히고 도장을 SCENE_STAMPS개 받는다. icon: 사진이 없을 때 보여 주는 그림, how: 아직 못 본 장면에 적는 글
+export const SCENE_STAMPS = 1;
+export const SCENES = {
+  fire: { shop: 'bunsik', name: '불 뿜는 손님', icon: 'f_buldak', how: '매운 음식을 내 보세요' },
+  share: { shop: 'bunsik', name: '둘이서 한 그릇', icon: 'longstool', how: '긴 의자를 테이블 옆에 놓아 보세요' },
+  sticks: { shop: 'bunsik', name: '꼬치 세기', icon: 'eomuk', how: '어묵 통을 놓아 보세요' },
+  tv: { shop: 'bunsik', name: 'TV 보며 후루룩', icon: 'walltv', how: '벽걸이 TV를 걸어 보세요' },
+  togo: { shop: 'bunsik', name: '봉지 들고 집으로', icon: 'togobag', how: '포장 선반을 놓아 보세요' },
+  pan: { shop: 'bunsik', name: '보글보글 철판', icon: 'f_tteok', how: '떡볶이 철판을 놓고 떡볶이를 만들어 두세요' },
+  win: { shop: 'pc', name: '이겼다!', icon: 'pcscr_win_0', how: '게임하는 손님을 지켜보세요' },
+  lose: { shop: 'pc', name: '책상에 엎드리기', icon: 'pcscr_lose_0', how: '게임하는 손님을 지켜보세요' },
+  lol: { shop: 'pc', name: 'ㅋㅋㅋ', icon: 'rx_lol', how: '영상 보는 손님을 지켜보세요' },
+  idea: { shop: 'pc', name: '번뜩!', icon: 'rx_idea', how: '작업하는 손님을 지켜보세요' },
+  duo: { shop: 'pc', name: '둘이 나란히', icon: 'pi_seat_pair', how: '커플 PC석을 놓아 보세요' },
+  noodles: { shop: 'pc', name: '자리에서 라면', icon: 'f_ramen', how: '라면을 끓여 두고 손님에게 가져다주세요' },
+};
 // 편의점(self인 가게)
 export const SHELF_CAP = 8; // 진열대나 냉장고 하나에 놓이는 물건 수
 export const PICK_TIME = 1.5; // 손님이 진열대 앞에서 하나를 고르는 시간(초)
@@ -609,7 +665,8 @@ export const furnIn = (shopType, id) => (id === 'stove' ? MAKERS[shopType] : FUR
 export function worksIn(shopType, id) {
   const f = FURN[id], shop = SHOP_TYPES[shopType];
   if (id === 'stove') return true;
-  if (id === 'stool' || f.table) return !shop.stand && !shop.pc;
+  if (f.role) return !!shop.roles?.includes(f.role);
+  if (f.sits || f.table) return !shop.stand && !shop.pc;
   if (f.rack || f.show || f.fit) return !!shop.display;
   if (f.goods || f.till) return !!shop.self;
   if (f.pcSeat || f.pcDesk || f.pcService) return !!shop.pc;

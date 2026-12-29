@@ -1,9 +1,9 @@
 // 나만의 메뉴 만들기: 이름과 등급을 정하고, 16×16 아이콘을 직접 그린다.
-// PC방의 나만의 라면은 국물과 토핑을 고르면 이름과 그림이 저절로 나온다(ramen.js). 그 위에 더 그려도 된다.
+// 라면(PC방)과 떡볶이(분식)는 고르기만 하면 이름과 그림이 저절로 나온다(mix.js). 그 위에 더 그려도 된다. 분식에서는 다른 메뉴를 처음부터 직접 그릴 수도 있다.
 import { G, level, saveCustom, deleteCustom, save, josa, basePrice } from './game.js';
 import { CUSTOM_TIERS, CUSTOM_NAME_MAX, SHOP_TYPES, fmtTime, ownWord } from './data.js';
 import { PAL, ICON_COLORS, ICON_SIZE, ICON_TEMPLATES, setSprite } from './sprites.js';
-import { SOUPS, TOPS, MAX_TOPS, ramenRows, ramenName, cleanMix } from './ramen.js';
+import { MIXES, cleanMix } from './mix.js';
 import { $, esc } from './dom.js';
 import { sfx } from './sfx.js';
 
@@ -15,12 +15,13 @@ const COLOR_NAMES = {
 const MAX_UNDO = 30;
 
 export function createMenuUI({ toast, openSheet }) {
-  // id가 없으면 새 메뉴. 저장하거나 지우면 onDone을 부른다.
-  function openEditor(id, onDone) {
+  // id가 없으면 새 메뉴. 저장하거나 지우면 onDone을 부른다. byHand: 고르기 대신 직접 그린다(둘 다 되는 가게에서)
+  function openEditor(id, onDone, byHand = false) {
     const existing = G.state.custom.find(c => c.id === id);
-    const words = SHOP_TYPES[G.state.type].custom, own = ownWord(G.state.type); // 메뉴·옷처럼 가게마다 다른 말과 밑그림
-    const mix = words.ramen ? cleanMix(existing?.mix || { soup: 'red', tops: ['egg'] }) : null; // 고른 국물과 토핑
-    let px = (existing ? existing.px : mix ? ramenRows(mix) : ICON_TEMPLATES[words.templates[0]].rows).map(row => [...row]);
+    const words = SHOP_TYPES[G.state.type].custom, both = words.mix && words.templates && !existing; // 새로 만들 때 고르기와 직접 그리기 가운데 정한다
+    const maker = words.mix && !byHand && (existing?.mix || !existing || !words.templates) ? MIXES[words.mix] : null;
+    const mix = maker && cleanMix(words.mix, existing?.mix), own = maker ? maker.word : ownWord(G.state.type); // 고른 것, 메뉴·옷처럼 만드는 것을 부르는 말
+    let px = (existing ? existing.px : mix ? maker.rows(mix) : ICON_TEMPLATES[words.templates[0]].rows).map(row => [...row]);
     let tier = existing ? existing.tier : 'quick';
     let color = 'r';
     const undo = [];
@@ -46,33 +47,38 @@ export function createMenuUI({ toast, openSheet }) {
         </div>
       </div>
       <div class="swatches" role="group" aria-label="색">${swatches}</div>`;
-    // 토핑 단추의 그림: 라면에 얹는 그림을 그대로 쓴다.
-    const topping = id => {
-      const { rows } = TOPS[id], blank = '.'.repeat(7);
+    // 토핑 단추의 그림: 얹는 그림을 그대로 쓴다.
+    const topping = (id, { rows }) => {
+      const blank = '.'.repeat(7);
       setSprite(scratch, id, [blank, ...rows.map(r => `.${r}.`), blank]);
       return scratch[id].toDataURL();
     };
+    const choices = (group, card) => Object.entries(group.options).map(([oid, o]) =>
+      `<button type="button" ${card ? 'class="card" ' : ''}data-act="pick" data-group="${group.key}" data-id="${oid}">${card ? `<img class="px" src="${topping(oid, o)}" alt=""><b>${o.name}</b>` : o.name}</button>`).join('');
     const picture = mix ? `
-      <div class="ramen">
-        <img class="px" id="iconPreview" alt="만들 라면의 모습">
-        <div>
-          <h3 class="sheet-section-title">국물</h3>
-          <div class="segments soups">${Object.entries(SOUPS).map(([sid, s]) => `<button type="button" data-act="soup" data-id="${sid}">${s.name}</button>`).join('')}</div>
+      <div class="mix">
+        <img class="px" id="iconPreview" alt="만들 ${own}의 모습">
+        <div>${maker.groups.filter(gr => !gr.max).map(gr => `
+          <h3 class="sheet-section-title">${gr.name}</h3>
+          <div class="segments">${choices(gr)}</div>`).join('')}
         </div>
       </div>
-      <h3 class="sheet-section-title">토핑 (${MAX_TOPS}개까지)</h3>
-      <div class="tops">${Object.entries(TOPS).map(([tid, t]) => `<button type="button" class="card" data-act="top" data-id="${tid}"><img class="px" src="${topping(tid)}" alt=""><b>${t.name}</b></button>`).join('')}</div>`
+      ${maker.groups.filter(gr => gr.max).map(gr => `
+      <h3 class="sheet-section-title">${gr.name} (${gr.max}개까지)</h3>
+      <div class="tops">${choices(gr, true)}</div>`).join('')}
+      ${maker.note ? `<p class="muted">${maker.note}</p>` : ''}`
       : `
       <h3 class="sheet-section-title">아이콘 그리기</h3>${drawing}
       <p class="muted">밑그림을 고르면 지금 그림이 바뀌어요. 잘못 눌렀으면 되돌리기를 누르세요.</p>
       <div class="wrap">${templates}</div>`;
 
     openSheet(existing ? `${own} 고치기` : `나만의 ${own} 만들기`, `
+      ${both ? `<div class="segments">${[['0', `${MIXES[words.mix].word} 고르기`], ['1', '직접 그리기']].map(([v, label]) => `<button type="button" class="${(v === '1') === byHand ? 'on' : ''}" data-act="mode" data-v="${v}">${label}</button>`).join('')}</div>` : ''}
       ${mix ? picture : ''}
       <label class="field">${own} 이름${mix ? ' (비워 두면 이대로 붙어요)' : ''}<input id="menuName" maxlength="${CUSTOM_NAME_MAX}" value="${esc(existing ? existing.name : '')}" placeholder="${mix ? '' : `예) ${words.sample}`}" autocomplete="off"></label>
       <h3 class="sheet-section-title">등급</h3>
       <div class="tiers">${tiers}</div>
-      ${mix ? `<details class="more"><summary>그림 직접 더 그리기</summary>${drawing}<p class="muted">국물이나 토핑을 바꾸면 그림을 새로 그려요.</p></details>` : picture}
+      ${mix ? `<details class="more"><summary>그림 직접 더 그리기</summary>${drawing}<p class="muted">위에서 다른 것을 고르면 그림을 새로 그려요.</p></details>` : picture}
       <hr>
       <div class="pair">
         <button type="button" class="btn primary" data-act="keep">저장</button>
@@ -82,11 +88,13 @@ export function createMenuUI({ toast, openSheet }) {
         tier(el) { tier = el.dataset.id; mark(); },
         color(el) { color = el.dataset.c; mark(); },
         template(el) { remember(); px = ICON_TEMPLATES[el.dataset.id].rows.map(row => [...row]); redraw(); },
-        soup(el) { remix({ soup: el.dataset.id }); },
-        top(el) {
-          const { id: top } = el.dataset, on = mix.tops.includes(top);
-          if (!on && mix.tops.length >= MAX_TOPS) { toast(`토핑은 ${MAX_TOPS}개까지 얹을 수 있어요`); sfx('err'); return; }
-          remix({ tops: on ? mix.tops.filter(x => x !== top) : [...mix.tops, top] });
+        mode(el) { sfx('tap'); openEditor(null, onDone, el.dataset.v === '1'); },
+        pick(el) {
+          const { group: key, id: picked } = el.dataset, { name, max } = maker.groups.find(gr => gr.key === key);
+          if (!max) { remix({ [key]: picked }); return; }
+          const on = mix[key].includes(picked);
+          if (!on && mix[key].length >= max) { toast(`${josa(name, '은', '는')} ${max}개까지 얹을 수 있어요`); sfx('err'); return; }
+          remix({ [key]: on ? mix[key].filter(x => x !== picked) : [...mix[key], picked] });
         },
         undo() {
           if (!undo.length) return;
@@ -97,8 +105,8 @@ export function createMenuUI({ toast, openSheet }) {
           redraw();
         },
         keep() {
-          // 라면 이름을 비워 두면 토핑에 어울리는 이름이 붙는다.
-          const name = $('menuName').value.trim() || (mix ? ramenName(mix) : '');
+          // 골라서 만들 때 이름을 비워 두면 고른 것에 어울리는 이름이 붙는다.
+          const name = $('menuName').value.trim() || (mix ? maker.title(mix) : '');
           if (!saveCustom({ id, name, tier, px: px.map(row => row.join('')), mix })) return;
           save();
           sfx('done');
@@ -134,16 +142,15 @@ export function createMenuUI({ toast, openSheet }) {
       for (const el of document.querySelectorAll('#sheetBody [data-act="tier"]')) el.classList.toggle('on', el.dataset.id === tier);
       for (const el of document.querySelectorAll('#sheetBody .swatch')) el.classList.toggle('on', el.dataset.c === color);
       if (!mix) return;
-      for (const el of document.querySelectorAll('#sheetBody [data-act="soup"]')) el.classList.toggle('on', el.dataset.id === mix.soup);
-      for (const el of document.querySelectorAll('#sheetBody [data-act="top"]')) el.classList.toggle('on', mix.tops.includes(el.dataset.id));
-      $('menuName').placeholder = ramenName(mix);
+      for (const el of document.querySelectorAll('#sheetBody [data-act="pick"]')) el.classList.toggle('on', [mix[el.dataset.group]].flat().includes(el.dataset.id));
+      $('menuName').placeholder = maker.title(mix);
     }
-    // 국물이나 토핑을 바꾸고 그림을 새로 그린다.
+    // 고른 것을 바꾸고 그림을 새로 그린다.
     function remix(change) {
       sfx('tap');
       remember();
       Object.assign(mix, change);
-      px = ramenRows(mix).map(row => [...row]);
+      px = maker.rows(mix).map(row => [...row]);
       mark();
       redraw();
     }

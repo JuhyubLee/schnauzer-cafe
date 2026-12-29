@@ -5,14 +5,14 @@ const SKY = '#7fb8ea', GLASS = '#dff1fb', SHINE = '#fffbe6';
 const x = (ch, n) => ch.repeat(n);
 
 // lines를 폭 w의 그림으로 만든다. below: 아래에 더 비워 둘 줄 수(테이블은 음식이 놓이는 높이를 맞추려고 띄운다)
-function pic(lines, { w = 16, below = 1 } = {}) {
+export function pic(lines, { w = 16, below = 1 } = {}) {
   const len = lines[0].length, left = Math.floor((w - len) / 2);
   for (const [i, line] of lines.entries()) if (line.length !== len) throw new Error(`그림의 ${i}번째 줄 길이가 다르다: ${line}`);
   const blank = x('.', w);
   return [blank, ...lines.map(line => x('.', left) + line + x('.', w - len - left)), ...Array(below).fill(blank)];
 }
 // 말풍선과 단추에 넣는 16×16 아이콘
-function icon(lines) {
+export function icon(lines) {
   const rows = pic(lines), blank = x('.', 16);
   while (rows.length < 16) { rows.push(blank); if (rows.length < 16) rows.unshift(blank); }
   return rows;

@@ -17,12 +17,13 @@ const SOUNDS = {
   cue: [[1319, 0.07], [1319, 0.07]],
   bell: [[2093, 0.06], [2637, 0.3]], // 손님이 들어올 때 문에 달린 종
   miss: [[330, 0.09], [247, 0.16]], // 손님이 끝내 못 받고 나갈 때
-  ask: [[784, 0.05], [1047, 0.09]], // PC방 손님이 부탁할 때
+  ask: [[784, 0.05], [1047, 0.09]], // 손님이 부탁할 때
   clean: [[1175, 0.05], [1568, 0.1]], // 먹고 간 자리를 치웠을 때
+  snap: [[2400, 0.02], [1200, 0.04], [2000, 0.03]], // 앨범에 넣을 사진을 찍을 때
 };
 // 기본은 네모난 소리(square)를 0.05 크기로 낸다. 여기 적은 소리만 다르게 낸다 [소리 결, 크기].
 // 종, 놓친 소리, 부탁하는 소리, 치우는 소리는 손님마다 나므로 다른 소리보다 작게 낸다.
-const TONES = { bell: ['sine', 0.06], miss: ['square', 0.035], ask: ['triangle', 0.09], clean: ['triangle', 0.09] };
+const TONES = { bell: ['sine', 0.06], miss: ['square', 0.035], ask: ['triangle', 0.09], clean: ['triangle', 0.09], snap: ['square', 0.03] };
 
 // 동물 친구의 목소리. 종마다 다르다. 톱니 소리(목청)를 입 모양의 울림 두 개에 통과시켜 만든다.
 // 맨 소리 그대로면 삑 하는 효과음처럼 들리고 폰 스피커에서 잘 안 들려서(2026-11-16 사용자: "짖는 소리가 안 들려") 이렇게 바꿨다.
@@ -165,6 +166,51 @@ export function typing() {
     src.start(t, Math.random() * 0.15);
     src.stop(t + 0.04);
     t += 0.06 + Math.random() * 0.1;
+  }
+}
+
+// 소음을 거른 소리 한 토막: 높이(freq)는 slide처럼 미끄러지고, 크기는 attack초 동안 커졌다가 끝까지 잦아든다.
+function hiss(ac, t, { freq, q = 1, vol, attack = 0.01, dur }) {
+  const src = ac.createBufferSource(), band = ac.createBiquadFilter(), gain = ac.createGain();
+  src.buffer = noiseOf(ac);
+  src.loop = true;
+  band.type = 'bandpass';
+  band.Q.value = q;
+  slide(band.frequency, freq, t, dur);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.linearRampToValueAtTime(vol, t + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(band).connect(gain).connect(ac.destination);
+  src.start(t, Math.random() * 0.1);
+  src.stop(t + dur);
+}
+// 분식집에서 나는 소리. 자꾸 나는 것(지글지글, 후루룩, 다시 뿜는 불)은 작게 낸다. 크기는 목소리처럼 .omp/voice-check.js로 잰다.
+const NOISES = {
+  fire: () => [{ freq: [500, 1500, 700], q: 0.7, vol: 0.32, attack: 0.05, dur: 0.6 }], // 화르륵
+  puff: () => [{ freq: [500, 1300, 700], q: 0.7, vol: 0.14, attack: 0.05, dur: 0.45 }],
+  slurp: () => [{ freq: [700, 1300, 2400], q: 3, vol: 0.16, attack: 0.12, dur: 0.38 }, { at: 0.44, freq: [900, 1600, 2800], q: 3, vol: 0.12, attack: 0.08, dur: 0.24 }], // 후루룩
+  sizzle: () => Array.from({ length: 9 }, () => ({ at: Math.random() * 0.9, freq: [3200, 2600, 2200], q: 1.2, vol: 0.02 + Math.random() * 0.035, dur: 0.05 + Math.random() * 0.12 })), // 지글지글
+};
+export function noise(name) {
+  if (!G.state.sound) return;
+  const ac = audioCtx();
+  if (ac) for (const { at = 0, ...n } of NOISES[name]()) hiss(ac, ac.currentTime + 0.01 + at, n);
+}
+// 꼬치를 n개 센다: step초마다 한 음씩 올라간다.
+export function counting(n, step) {
+  if (!G.state.sound) return;
+  const ac = audioCtx();
+  if (!ac) return;
+  for (let i = 0; i < n; i++) {
+    const osc = ac.createOscillator(), gain = ac.createGain(), t = ac.currentTime + i * step;
+    osc.type = 'triangle';
+    osc.frequency.value = [784, 880, 988, 1175][i % 4];
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.setValueAtTime(0.1, t + 0.001);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(t);
+    osc.stop(t + 0.13);
   }
 }
 

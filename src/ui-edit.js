@@ -263,7 +263,12 @@ export function createEditUI({ icon, coin, toast, renderer, refresh, openPhoto }
     const el = ev.target.closest('[data-act]');
     if (!el || el.disabled) return;
     const e = G.edit, id = el.dataset.id;
-    if (el.dataset.act === 'furn') { letGo(); if (tryOut(id)) Object.assign(e, { place: id, open: false }); else return; }
+    if (el.dataset.act === 'furn') {
+      letGo();
+      if (!tryOut(id)) return;
+      Object.assign(e, { place: id, open: false });
+      if (FURN[id].note) toast(FURN[id].note, 3000); // 하는 일이 있는 가구는 무엇을 하는지 알려 준다
+    }
     else if (el.dataset.act === 'floor') { letGo(); Object.assign(e, { floor: id, open: false }); }
     else if (el.dataset.act === 'wall') askWall(id);
     else if (el.dataset.act === 'expand') askExpand(id);

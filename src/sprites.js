@@ -1,8 +1,9 @@
 // 픽셀 스프라이트. 글자 하나가 픽셀 하나이고, PAL이 글자를 색으로 바꾼다.
 // 새 그림을 추가할 때는 def()로 등록하면 된다. outline 기본값은 true(바깥선 자동 추가).
-// 1.9.0에서 더한 가구와 벽 장식은 sprites-furn.js에 있다.
+// 1.9.0에서 더한 가구와 벽 장식은 sprites-furn.js에, 2.3.0에서 더한 앞 가게 그림은 sprites-shops.js에 있다.
 import { FURN_ART } from './sprites-furn.js';
-import { ramenRows } from './ramen.js';
+import { SHOP_ART } from './sprites-shops.js';
+import { MIXES } from './mix.js';
 
 export const PAL = {
   k: '#3b2b2b', K: '#1e1616',
@@ -100,14 +101,15 @@ def('stool', [
   '................',
 ]);
 
+// 화구의 팬은 비어 있다. 만드는 음식은 render.js의 panFood가 4~6번 줄에 얹는다.
 const STOVE_TOP = [
   '................',
   '................',
   '................',
-  '................',
-  '....kkkkkkkk....',
-  '.kkllllllllllkk.',
-  '...kggggggggk...',
+  '...kkkkkkkkkk...',
+  '..kGGGGGGGGGGk..',
+  '.kkGgGGGGGGGGkk.',
+  '...kGGGGGGGGk...',
   '...kgggggggGk...',
   '...kGGGGGGGGk...',
   'kkkkkkkkkkkkkkkk',
@@ -135,58 +137,6 @@ def('stove_on', [...STOVE_TOP,
   'kokyayyaayyaykok',
   'kokayyaayyaaykok',
   ...STOVE_BOTTOM], { outline: false });
-
-// 카페의 요리 기구: 커피 머신. 화구와 같은 크기의 장 위에 올라가 있다. 켜지면 불이 들어오고 커피가 내려온다.
-const ESPRESSO = (light, drip) => [
-  '................',
-  '...kkkkkkkkkk...',
-  '...kllllllllk...',
-  `...klggggg${light}lk...`,
-  '...kllllllllk...',
-  '...kgGGkkGGgk...',
-  `...kg${drip}gk...`,
-  '...kgKwwwwKgk...',
-  '...kkkkkkkkkk...',
-  'kkkkkkkkkkkkkkkk',
-  'kcccccccccccccck',
-  'kccccccccccccCCk',
-  'kkkkkkkkkkkkkkkk',
-  'kooooooooooooook',
-  'kooKKooooooKKook',
-  'kokkkkkkkkkkkkok',
-  'kokbbbbbbbbbbkok',
-  'kokbbbbbbbbbTkok',
-  'kokbbbbbbbbbbkok',
-  ...STOVE_BOTTOM,
-];
-def('espresso', ESPRESSO('G', 'KKKKKK'), { outline: false });
-def('espresso_on', ESPRESSO('r', 'KBKKBK'), { outline: false });
-
-// 옷가게의 만드는 기구: 재봉틀. 켜지면 바늘 아래로 천이 지나간다.
-const SEWING = base => [
-  '................',
-  '...........rr...',
-  '..kkkkkkkkkkkk..',
-  '..kwwwwwwwwwwk..',
-  '..kwwkkkkkkwwk..',
-  '..kwk......kwk..',
-  '..kwk......kwk..',
-  '...l.......kwk..',
-  base,
-  'kkkkkkkkkkkkkkkk',
-  'kcccccccccccccck',
-  'kccccccccccccCCk',
-  'kkkkkkkkkkkkkkkk',
-  'kooooooooooooook',
-  'kooKKooooooKKook',
-  'kokkkkkkkkkkkkok',
-  'kokbbbbbbbbbbkok',
-  'kokbbbbbbbbbTkok',
-  'kokbbbbbbbbbbkok',
-  ...STOVE_BOTTOM,
-];
-def('sewing', SEWING('..kwwwwwwwwwwk..'), { outline: false });
-def('sewing_on', SEWING('..kpPpPpPpPwwk..'), { outline: false });
 
 // PC방의 만드는 기구: 라면 조리기. 노란 냄비가 올라가 있고, 켜지면 뚜껑이 열려 라면이 끓고 화면에 시간이 나온다.
 const COOKER = (lid, screen) => [
@@ -1544,10 +1494,10 @@ def('f_egg', [
   '................',
 ]);
 
-// PC방(5호점) 메뉴. 라면은 ramen.js가 국물과 토핑으로 그린다.
-def('f_ramen', ramenRows({ soup: 'red', tops: ['leek'] }));
-def('f_cheeseramen', ramenRows({ soup: 'red', tops: ['cheese', 'egg'] }));
-def('f_jjajang', ramenRows({ soup: 'black', tops: ['egg'] }));
+// PC방(5호점) 메뉴. 라면은 mix.js가 국물과 토핑으로 그린다.
+def('f_ramen', MIXES.ramen.rows({ soup: 'red', tops: ['leek'] }));
+def('f_cheeseramen', MIXES.ramen.rows({ soup: 'red', tops: ['cheese', 'egg'] }));
+def('f_jjajang', MIXES.ramen.rows({ soup: 'black', tops: ['egg'] }));
 def('f_corndog', [
   '................',
   '................',
@@ -2199,33 +2149,6 @@ def('t_cake', [
 
 // ───── 편의점(4호점) ─────
 
-// 만드는 기구: 발주대. 주문을 넣는 화면과 받은 상자가 장 위에 있다. 주문하면 화면이 켜지고 배달 트럭이 뜬다.
-const ORDERDESK = (s1, s2, s3) => [
-  '................',
-  '..kkkkkkkkk.....',
-  `..k${s1}k.....`,
-  `..k${s2}k.....`,
-  `..k${s3}k.tttt`,
-  '..kkkkkkkkk.tBBt',
-  '......k.....tttt',
-  '....kkkkk...tttt',
-  '............TTTT',
-  'kkkkkkkkkkkkkkkk',
-  'kcccccccccccccck',
-  'kccccccccccccCCk',
-  'kkkkkkkkkkkkkkkk',
-  'kooooooooooooook',
-  'kooKKooooooKKook',
-  'kokkkkkkkkkkkkok',
-  'kokbbbbbbbbbbkok',
-  'kokbbbbbbbbbTkok',
-  'kokbbbbbbbbbbkok',
-  ...STOVE_BOTTOM,
-];
-const DESK_BLUE = { o: PAL.u, O: PAL.U };
-def('orderdesk', ORDERDESK('GGGGGGG', 'GlGGGGG', 'GGGGGGG'), { outline: false, pal: DESK_BLUE });
-def('orderdesk_on', ORDERDESK('uuuuuuu', 'uwwwwru', 'uKuuuKu'), { outline: false, pal: DESK_BLUE });
-
 // 진열대·냉장고·냉동고는 놓인 양에 따라 그림이 세 가지다: 이름 뒤에 _0(비었음), _1(조금), _2(가득). 이름만 쓰면 가득 찬 그림이다.
 function defGoods(name, build, fills, opts) {
   fills.forEach((goods, i) => def(`${name}_${i}`, build(goods), opts));
@@ -2717,7 +2640,7 @@ export function validIcon(rows) {
 
 // ───── 래스터화 ─────
 
-for (const [name, rows, opts] of FURN_ART) def(name, rows, opts);
+for (const [name, rows, opts] of [...FURN_ART, ...SHOP_ART]) def(name, rows, opts);
 // PC방 레벨 12 기념: 헤드셋을 쓴 황금 슈나우저 동상
 const HEADSET = [[1, 8, 'KKKKK'], [2, 7, 'K'], [2, 13, 'K'], [3, 6, 'K'], [3, 14, 'K'], [4, 6, 'rr'], [5, 6, 'rr'], [4, 13, 'rr'], [5, 13, 'rr'], [6, 14, 'K']];
 const GOLD_PC = { ...GOLD, K: '#5f626e', r: PAL.r };
@@ -2795,6 +2718,35 @@ export function wornSprite(atlas, base, worn) {
     if (worn.cap) [pal[1], pal[2]] = worn.cap;
     if (worn.skirt) pal[3] = worn.skirt;
     put(atlas, name, paint(withOutline(rows), pal, name));
+  }
+  return name;
+}
+
+// 손님의 표정: 앞을 보는 손님의 얼굴 줄에 덧그린다(patch와 같은 [줄, 칸, 글자]).
+// fire 불을 뿜는 얼굴, hot 매워서 빨개진 얼굴, smile 웃는 얼굴, eat 입을 벌린 얼굴
+const HOT_SKIN = { s: '#f39a7c', p: '#e2432c' };
+const FACES = {
+  fire: { edits: [[5, 4, 'KK'], [5, 10, 'KK'], [6, 5, 'K'], [6, 10, 'K'], [7, 6, 'KKKK'], [8, 6, 'KKKK']], pal: HOT_SKIN },
+  hot: { edits: [[5, 4, 'KK'], [5, 10, 'KK'], [8, 7, 'RR']], pal: HOT_SKIN },
+  smile: { edits: [[6, 4, 'ee'], [6, 10, 'ee'], [8, 7, 'rr']] },
+  eat: { edits: [[7, 7, 'ee'], [8, 7, 'ee']] },
+};
+// 표정을 지은 손님 그림을 atlas에 만들어 두고 그 이름을 돌려준다. base는 앞을 보는 손님 그림 이름(cust3_sit 같은 것).
+export function facedSprite(atlas, base, face) {
+  const name = `${base}|${face}`;
+  if (!atlas[name]) {
+    const src = RAW[base], { edits, pal } = FACES[face];
+    put(atlas, name, paint(withOutline(patch(src.rows, edits)), { ...src.pal, ...pal }, name));
+  }
+  return name;
+}
+
+// 1과 2로 칠한 칸을 color(#rrggbb)와 그보다 어두운 색으로 물들인 그림(재봉틀을 지나가는 천)
+export function tintedSprite(atlas, base, color) {
+  const name = `${base}|${color}`;
+  if (!atlas[name]) {
+    const dark = '#' + [1, 3, 5].map(i => Math.round(parseInt(color.slice(i, i + 2), 16) * 0.78).toString(16).padStart(2, '0')).join('');
+    put(atlas, name, paint(RAW[base].rows, { 1: color, 2: dark }, name));
   }
   return name;
 }
