@@ -267,7 +267,8 @@ export function initUI({ atlas, renderer }) {
     const rows = guests.length ? guests.map(g => {
       const favorite = g.favorite?.name || g.favorite?.id;
       const stage = g.visits >= 10 ? '가게 친구' : g.visits >= 6 ? '단골' : g.visits >= 3 ? '다시 온 손님' : '얼굴 익은 손님';
-      return `<div class="row guest-row"><span class="meta"><b>${esc(g.name)}</b><small>${stage} · 만난 횟수 ${g.visits || 0}번</small>${favorite ? `<small>자주 찾는 것: ${esc(favorite)}</small>` : ''}${g.lastDay ? `<small>마지막 방문 ${esc(g.lastDay)}</small>` : ''}</span></div>`;
+      const pet = PETS[g.pet]; // 목욕탕 손님은 늘 같은 동물을 데려온다
+      return `<div class="row${pet ? '' : ' guest-row'}">${pet ? `<img class="px" src="${renderer.petURL(g.pet)}" alt="">` : ''}<span class="meta"><b>${esc(g.name)}</b><small>${stage} · 만난 횟수 ${g.visits || 0}번</small>${pet ? `<small>데려오는 동물: ${pet.name}</small>` : ''}${favorite ? `<small>자주 찾는 것: ${esc(favorite)}</small>` : ''}${g.lastDay ? `<small>마지막 방문 ${esc(g.lastDay)}</small>` : ''}</span></div>`;
     }).join('') : '<p class="muted">아직 만난 손님이 없어요. 가게를 열고 손님을 맞아 보세요.</p>';
     openSheet('손님 도감', `<div class="stack"><p class="muted">끝까지 챙겨 드린 손님이 가게별로 기록돼요. 별이 붙은 손님은 다시 찾아온 손님이에요. 자주 오면 단계가 올라가고 도장을 받아요.</p>${rows}<button type="button" class="btn" data-act="clearGuests" ${guests.length ? '' : 'disabled'}>도감 비우기</button></div>`, { actions: { clearGuests() { s.guestBook = []; save(); openGuestBook(); toast('손님 도감을 비웠어요'); } } });
   }
@@ -286,7 +287,7 @@ export function initUI({ atlas, renderer }) {
         <img class="px" src="${icon(cfg.icon)}" alt="">
         <span class="meta"><b>${shopNo(shop.type)}호점 ${esc(shop.shopName)}</b>
           <small>손님 ${number(stats.sold || 0)}명 · 번 코인 ${number(stats.earned || 0)}개 · Lv ${levelIn(shop.type)} · 도감 ${shop.guestBook?.length || 0}명</small>
-          ${cfg.pc || cfg.bath ? `<small>부탁 ${stats.requests || 0}번 · 만족 ${stats.happy || 0}명 · 단골 ${shop.regulars || 0}명</small>` : ''}
+          ${cfg.pc || cfg.bath ? `<small>부탁 ${stats.requests || 0}번${cfg.pc ? ` · 만족 ${stats.happy || 0}명` : ''} · 단골 ${shop.regulars || 0}명</small>` : ''}
         </span>
       </div>`;
     }).join('');

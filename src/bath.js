@@ -575,7 +575,7 @@ export function bathHint() {
     case LESSON_TAKE: return '다 되면 샴푸 솥을 눌러 꺼내요';
     case LESSON_SOAP: return asking('soap') ? BATH_REQUESTS.soap.hint : '곧 손님이 와요. 말풍선이 뜨면 눌러서 샴푸를 줘요';
     case LESSON_RUB: return '거품이 났어요! 손가락으로 살살 문질러 보세요';
-    case LESSON_DOOR: return asking('door') ? BATH_REQUESTS.door.hint : asking('soap') ? BATH_REQUESTS.soap.hint : '드라이룸에서 마르는 동안 털이 부풀어요';
+    case LESSON_DOOR: return asking('door') ? BATH_REQUESTS.door.hint : asking('soap') ? BATH_REQUESTS.soap.hint : '다 씻으면 드라이룸에서 마르면서 털이 부풀어요';
     default: return '';
   }
 }
