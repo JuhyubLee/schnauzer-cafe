@@ -184,7 +184,9 @@ export function runFetch(p, speed, dt, { wanted, give, beside = pathBeside }) {
   if (!stepAlong(p, speed, dt)) return;
   const path = p.errand === 'fetch' && beside(p, c.x, c.y);
   if (path) { Object.assign(p, { errand: 'bring', carry: c.icon, path }); return; }
-  endErrand(p, { wag: 1.6, ...give(c) });
+  const next = give(c);
+  if (wanted(c) && c.claim === p.id) c.claim = null; // 그사이 물건이 떨어져서 못 건넸으면, 채워진 뒤에 다시 누가 맡는다
+  endErrand(p, { wag: 1.6, ...next });
 }
 
 const asking = c => c.state === 'ask';

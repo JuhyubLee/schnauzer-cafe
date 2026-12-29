@@ -1,5 +1,5 @@
 // 손님마다 사정이 다른 가게(분식, 목욕탕)의 요리 창(ui.js의 openCook)에 덧붙는 부분: 어떤 손님이 오는지, 하는 법.
-import { G, levelIn, josa } from './game.js';
+import { G, levelIn, josa, hasSeat } from './game.js';
 import { FURN, GUESTS, bringsGuest, shopOf } from './data.js';
 import { stationOf } from './care.js';
 
@@ -30,8 +30,10 @@ export function createCareUI({ icon }) {
   // 그 손님이 오는 데 필요한 가구. 스툴에 앉는 손님 가운데는 없는 손님도 있다.
   const needs = ({ needs: need, seat }) => (need || seat) && Object.entries(FURN).find(([, f]) => bringsGuest(G.state.type, f) && [f.role, f.sits, f.station].includes(need || seat));
   function guestRow([id, k]) {
-    const [type, f] = needs(k) || [], ready = !f || (f.role ? !!stationOf(f.role) : G.state.items.some(it => it.type === type));
+    const [type, f] = needs(k) || [], placed = !!f && G.state.items.some(it => it.type === type);
+    const ready = !f || (f.role ? !!stationOf(f.role) : f.sits ? hasSeat(f.sits) : placed); // 의자는 테이블 옆에 있어야 앉을 수 있다
     const text = !f ? EXTRA[id] : ready ? `${f.name} 덕분에 와요`
+      : placed ? `${josa(f.name, '을', '를')} 테이블 옆에 붙여 놓으면 와요`
       : levelIn(shopOf(f)) < f.lv ? `레벨 ${f.lv}에 ${josa(f.name, '이', '가')} 열려요` : `${josa(f.name, '을', '를')} 놓으면 와요`;
     return `<div class="row ${ready ? '' : 'locked'}">
       <img class="px" src="${icon(f ? f.sprite : PLAIN[id] || 'f_riceball')}" alt="">

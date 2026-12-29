@@ -124,6 +124,8 @@ export const pcRestand = c => { c.path = walkTo(c, ...waitSpot()) || []; };
 const stationOf = from => G.state.items.find(it => (from === 'cook' ? it.type === 'stove' : from === 'desk' ? FURN[it.type].pcDesk : FURN[it.type].pcService === from));
 const stocked = from => Object.hasOwn(PC_ORDER_COST, from); // 채워 두는 것(간식, 음료)
 export const pcEmpty = it => stocked(FURN[it.type].pcService) && !(G.state.pcStock[FURN[it.type].pcService] > 0);
+// 그 재고를 기다리는 손님 수. 남은 것보다 많이 시키지 않게 한다.
+const booked = from => G.world.customers.filter(c => c.state === 'pc_request' && PC_REQUESTS[c.request].from === from).length;
 // 손님이 시킬 수 있는 음식: 만들어 둔 것 가운데 다른 손님이 이미 시킨 몫을 뺀 것
 const menu = () => allRecipes().filter(r => G.state.stock[r.id] > G.world.customers.filter(c => c.food === r.id).length);
 // 먹을 것이 하나도 없고 끓이는 것도 없으면 조리기 위에 말풍선을 띄워 알려 준다(render.js). 앉히기부터 배우는 동안에는 띄우지 않는다.
@@ -139,7 +141,7 @@ function ask(c) {
   const { tut, pcStock } = G.state, dishes = c.order || !stationOf('cook') ? [] : menu(); // 예전 앱에서 온 초대장의 PC방에는 조리기가 없다
   const can = PC_PURPOSES[c.purpose].wants.filter(kind => {
     const { from } = PC_REQUESTS[kind];
-    return kind !== c.last && (!from || (stationOf(from) && (!stocked(from) || pcStock[from] > 0) && !(kind === 'headset' && c.headset)));
+    return kind !== c.last && (!from || (stationOf(from) && (!stocked(from) || pcStock[from] > booked(from)) && !(kind === 'headset' && c.headset)));
   });
   // 다시 찾아온 손님은 지난번에 먹은 것을 또 찾는다.
   const again = c.specialRequest?.kind === 'favorite' && dishes.find(r => r.id === c.specialRequest.target);
@@ -161,11 +163,11 @@ export function pcHelp(c, byHand = false) {
   const s = G.state, w = G.world, { from } = PC_REQUESTS[c.request], dish = c.food && recipeOf(c.food);
   if (!from && byHand && ++c.taps < PC_FIX_TAPS) { emit('pcTap', c); return false; }
   if (stocked(from)) {
-    if (!(s.pcStock[from] > 0)) return fail(from === 'snack' ? '간식이 떨어졌어요. 간식 선반을 눌러 채워 주세요' : '음료가 떨어졌어요. 음료 냉장고를 눌러 채워 주세요');
+    if (!(s.pcStock[from] > 0)) return byHand && fail(from === 'snack' ? '간식이 떨어졌어요. 간식 선반을 눌러 채워 주세요' : '음료가 떨어졌어요. 음료 냉장고를 눌러 채워 주세요');
     s.pcStock[from]--;
   }
   if (dish) {
-    if (!(s.stock[dish.id] > 0)) return fail(`${josa(dish.name, '이', '가')} 떨어졌어요. 라면 조리기를 눌러 만들어 주세요`);
+    if (!(s.stock[dish.id] > 0)) return byHand && fail(`${josa(dish.name, '이', '가')} 떨어졌어요. 라면 조리기를 눌러 만들어 주세요`);
     s.stock[dish.id]--;
   }
   const wait = handOver(c, from && stationOf(from), dish ? priceOf(dish) : PC_REQUEST_BONUS, byHand);
@@ -287,15 +289,19 @@ export function tickPc(dt) {
 
 // ───── 재고 ─────
 
-// 간식이나 음료를 PC_ORDER_N개 채운다. 채운 개수, 못 채웠으면 0.
+// 한 번에 채울 개수와 값. PC_ORDER_N개씩이고, 자리가 그보다 적게 남았으면 남은 만큼만 채우고 그만큼만 낸다.
+export function pcRefill(kind) {
+  const n = Math.min(PC_ORDER_N, PC_STOCK_MAX - G.state.pcStock[kind]);
+  return { n, cost: Math.ceil(PC_ORDER_COST[kind] * n / PC_ORDER_N) };
+}
+// 간식이나 음료를 채운다. 채운 개수, 못 채웠으면 0.
 export function pcOrder(kind) {
-  const s = G.state, stock = s.pcStock[kind], cost = PC_ORDER_COST[kind];
+  const s = G.state, { n, cost } = pcRefill(kind);
   if (!stationOf(kind)) return fail('먼저 필요한 가구를 놓아 주세요') || 0;
-  if (stock >= PC_STOCK_MAX) return fail('재고가 가득 찼어요') || 0;
+  if (n <= 0) return fail('재고가 가득 찼어요') || 0;
   if (s.coins < cost) return fail('코인이 모자라요') || 0;
-  const n = Math.min(PC_ORDER_N, PC_STOCK_MAX - stock);
   s.coins -= cost;
-  s.pcStock[kind] = stock + n;
+  s.pcStock[kind] += n;
   emit('pcStock', { kind, n, cost });
   return n;
 }

@@ -6,7 +6,7 @@ import { sfx } from './sfx.js';
 
 export function createAlbumUI({ icon, openSheet, toast }) {
   const all = Object.entries(SCENES), seen = id => G.state.album.includes(id);
-  const count = (list = all) => `${list.filter(([id]) => seen(id)).length}/${list.length}`;
+  const count = (list = all.filter(([, s]) => shopOfType(s.shop))) => `${list.filter(([id]) => seen(id)).length}/${list.length}`;
   // 다른 기기에서 옮겨 온 가게에는 사진이 없다. 그때는 그 장면의 그림을 보여 주고, 그 장면이 다시 나오면 찍는다.
   const picture = (id, big = '') => (photoOf(id) ? `<img class="px ${big}" src="${photoOf(id)}" alt="">` : `<img class="px icon ${big}" src="${icon(SCENES[id].icon)}" alt="">`);
 

@@ -1,7 +1,7 @@
 // PC방의 요리 창(ui.js의 openCook)에 덧붙는 부분: 간식과 음료 채우기, 손님마다 좋아하는 자리, 하는 법.
 import { G, levelIn, josa } from './game.js';
-import { FURN, PC_PURPOSES, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST } from './data.js';
-import { pcOrder } from './pc.js';
+import { FURN, PC_PURPOSES, PC_ORDER_COST } from './data.js';
+import { pcOrder, pcRefill } from './pc.js';
 import { setText } from './dom.js';
 
 export const PC_STOCK_NAMES = { snack: '간식', drink: '음료' };
@@ -23,7 +23,7 @@ export function createPcUI({ icon }) {
     return `<div class="row">
       <img class="px" src="${icon(picture[kind])}" alt="">
       <span class="meta"><b>${PC_STOCK_NAMES[kind]}</b><small data-left="${kind}"></small></span>
-      <button type="button" class="btn" data-act="order" data-kind="${kind}">${PC_ORDER_N}개 채우기 · ${PC_ORDER_COST[kind]}코인</button>
+      <button type="button" class="btn" data-act="order" data-kind="${kind}"></button>
     </div>`;
   }
   function likeRow({ label, likes }) {
@@ -52,7 +52,9 @@ export function createPcUI({ icon }) {
         setText(label, placed ? `${stock}개 남았어요` : levelIn('pc') < f.lv ? `레벨 ${f.lv}에 ${josa(f.name, '이', '가')} 열려요` : `${josa(f.name, '을', '를')} 놓으면 팔 수 있어요`);
         const fill = label.closest('.row').querySelector('button');
         fill.hidden = !placed;
-        fill.disabled = stock >= PC_STOCK_MAX;
+        const { n, cost } = pcRefill(kind);
+        fill.disabled = n <= 0;
+        setText(fill, n > 0 ? `${n}개 채우기 · ${cost}코인` : '가득 찼어요');
       }
     },
     actions: { order: el => pcOrder(el.dataset.kind) },

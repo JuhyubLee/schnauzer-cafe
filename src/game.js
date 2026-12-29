@@ -130,14 +130,15 @@ function normalizeGuest(g, fallbackId = 1) {
 }
 
 // 새로 생긴 가구가 없는 예전 가게에 하나를 놓아 준다(라면 조리기가 생기기 전에 연 PC방의 조리기, 정수기가 생기기 전에 연 분식의 정수기).
-// 벽 쪽 빈칸부터 찾는다. 문 앞과 의자 자리는 피하고, 놓아도 아무 길도 막히지 않는 칸이어야 한다. 그런 칸이 없으면 보관함에 넣어 준다.
+// 벽 쪽 빈칸부터 찾는다. 문 앞과 의자 자리는 피하고, 놓아도 아무 길도 막히지 않고 앉을 수 있던 자리가 모두 그대로인 칸이어야 한다. 그런 칸이 없으면 보관함에 넣어 준다.
 function giveItem(s, inv, type, extra) {
   if (!Array.isArray(s.items) || s.items.some(i => i?.type === type)) return;
   const C = s.cols, at = (x, y) => y * C + x, full = new Set(), walls = new Set();
   for (const i of s.items) {
     for (let k = 0; i.y >= 0 && k < (FURN[i.type]?.w || 1); k++) { full.add(at(i.x + k, i.y)); if (FURN[i.type]?.block) walls.add(at(i.x + k, i.y)); }
   }
-  for (const seat of seatsOf(s)) full.add(at(seat.x, seat.y));
+  const seats = seatsOf(s);
+  for (const seat of seats) full.add(at(seat.x, seat.y));
   // 문에서 걸어갈 수 있는 칸들(extra 칸을 막았을 때)
   const reach = extra => {
     const seen = new Set([s.door]), queue = [s.door];
@@ -151,10 +152,14 @@ function giveItem(s, inv, type, extra) {
     }
     return seen;
   };
-  const open = reach(-1);
+  // 의자 칸은 막힌 칸이라, 그 옆까지 갈 수 있는지를 본다
+  const sittable = (seen, { x, y }) => seen.has(at(x, y)) || DIRS.some(([dx, dy]) => x + dx >= 0 && x + dx < C && y + dy >= 0 && y + dy < s.rows && seen.has(at(x + dx, y + dy)));
+  const open = reach(-1), good = seats.filter(seat => sittable(open, seat));
   for (let cell = 0; cell < C * s.rows; cell++) {
     const x = cell % C, y = Math.floor(cell / C);
-    if (full.has(cell) || !open.has(cell) || (y <= 2 && Math.abs(x - s.door) <= 1) || reach(cell).size !== open.size - 1) continue;
+    if (full.has(cell) || !open.has(cell) || (y <= 2 && Math.abs(x - s.door) <= 1)) continue;
+    const left = reach(cell);
+    if (left.size !== open.size - 1 || !good.every(seat => sittable(left, seat))) continue;
     s.items.push({ id: s.nextId++, type, x, y, ...extra });
     return;
   }
@@ -461,6 +466,9 @@ async function decodeBackup(code) {
 export async function importSave(code) {
   const s = await decodeBackup(code.replace(/\s+/g, '')); // 메신저가 넣은 줄바꿈을 뺀다
   if (!s) return fail('백업 코드가 올바르지 않아요. 처음부터 끝까지 복사했는지 봐 주세요');
+  // 다른 가게를 옮겨 오는 것이면 이 기기에 있던 앨범 사진을 지운다. 내 가게를 되살리는 것이면 그대로 둔다.
+  const owner = ({ shopName, pets: [pet] }) => [shopName, pet?.name, pet?.species].join('\n');
+  if (owner(pack(G.state)) !== owner(s)) clearPhotos();
   G.state = unpack(s);
   G.edit = null;
   customCache = null;
@@ -744,6 +752,7 @@ const seats = () => seatsOf(G.state);
 export const pcSeats = () => SHOP_TYPES[G.state.type].pc ? seatsOf(G.state) : [];
 export const bathSeats = () => SHOP_TYPES[G.state.type].bath ? seatsOf(G.state) : [];
 export const seatCount = () => seats().length;
+export const hasSeat = kind => seats().some(s => s.kind === kind);
 
 // 가구에 막혀 손님이 갈 수 없는 자리의 수
 export function blockedSeats() {
@@ -1237,7 +1246,7 @@ export function serve(c, byHand = false) {
     completeGuest(c);
     c.bag = true;
     leave(c);
-    scene('togo', c, 1.4); // 받은 코인이 사라지고 봉지를 들고 걸어가는 모습
+    scene('togo', c, Math.max(0.3, Math.min(1.4, (c.path.length - 1.5) / WALK_SPEED))); // 받은 코인이 사라지고 봉지를 들고 걸어가는 모습. 문 앞에 섰던 손님은 나가기 전에 찍는다
   } else {
     c.state = 'eat';
     c.t = SHOP_TYPES[s.type].eat ?? EAT_TIME;
@@ -1671,6 +1680,7 @@ function sendOff() {
   w.pcHeld = null;
   w.mess = [];
   w.prints = [];
+  w.shots = []; // 이 가게의 장면이 다른 가게에서 찍히지 않게 한다. 그 장면이 다시 나오면 찍는다
 }
 
 // 친구들을 지금 가게의 가까운 빈 칸에 세운다.
@@ -1728,7 +1738,7 @@ function moveOver(c, grid) {
   if (c.state === 'in' || c.state === 'wait') {
     const taken = new Set(G.world.customers.filter(o => o !== c && !o.tried && o.seat).map(o => o.seat.id));
     for (const seat of seats()) {
-      const path = seat.kind === c.seat.kind && !taken.has(seat.id) && walkFrom(c, seat.x, seat.y, grid);
+      const path = (!GUESTS[G.state.type] || seat.kind === c.seat.kind) && !taken.has(seat.id) && walkFrom(c, seat.x, seat.y, grid);
       if (path) { Object.assign(c, { seat, path, state: 'in' }); return; }
     }
   }

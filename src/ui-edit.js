@@ -267,8 +267,8 @@ export function createEditUI({ icon, coin, toast, renderer, refresh, openPhoto }
       letGo();
       if (!tryOut(id)) return;
       Object.assign(e, { place: id, open: false });
-      const note = noteOf(G.state.type, id);
-      if (note) toast(note, 3000); // 하는 일이 있는 가구는 무엇을 하는지 알려 준다
+      const note = worksIn(G.state.type, id) !== false && noteOf(G.state.type, id);
+      if (note) toast(note, 3000); // 이 가게에서 하는 일이 있는 가구는 무엇을 하는지 알려 준다
     }
     else if (el.dataset.act === 'floor') { letGo(); Object.assign(e, { floor: id, open: false }); }
     else if (el.dataset.act === 'wall') askWall(id);
