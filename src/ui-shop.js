@@ -28,7 +28,7 @@ export function createShopUI({ icon, coin, number, toast, openSheet, closeSheet,
     const s = G.state, shop = SHOP_TYPES[s.type], cares = GUESTS[s.type] || shop.pc, keeps = shop.stay || shop.pc || shop.bath; // cares: 부탁을 하는 손님이 오는 가게, keeps: 단골이 생기는 가게
     const more = STAY_ROUNDS.find(([, n]) => n > rounds()), left = REGULAR_EVERY - regulars() % REGULAR_EVERY;
     const notes = [
-      shop.stay && `손님마다 ${rounds()}번 시켜요${more ? `. 분위기가 ${more[0]}점이 되면 ${more[1]}번으로 늘어요` : ''}`,
+      shop.stay && `손님마다 하트가 ${rounds()}개예요${more ? `. 분위기가 ${more[0]}점이 되면 ${more[1]}개로 늘어요` : ''}`,
       shop.self && `손님마다 진열대 ${rounds()}곳에 들러요. 진열대와 냉장고가 3개, 6개가 되면 한 곳씩 더 들러요`,
       keeps && `단골이 ${left}명 더 생기면 감사 선물을 받아요`,
     ].filter(Boolean);

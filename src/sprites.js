@@ -1,10 +1,11 @@
 // 픽셀 스프라이트. 글자 하나가 픽셀 하나이고, PAL이 글자를 색으로 바꾼다.
 // 새 그림을 추가할 때는 def()로 등록하면 된다. outline 기본값은 true(바깥선 자동 추가).
 // 1.9.0에서 더한 가구와 벽 장식은 sprites-furn.js에, 2.3.0에서 더한 앞 가게 그림은 sprites-shops.js에, 목욕탕 그림은 sprites-bath.js에, 손님은 sprites-people.js에 있다.
-import { FURN_ART } from './sprites-furn.js';
+import { FURN_ART, icon } from './sprites-furn.js';
 import { SHOP_ART } from './sprites-shops.js';
-import { CUSTOMER_LOOKS, PERSON_POSES, person, darker } from './sprites-people.js';
+import { CUSTOMER_LOOKS, PERSON_POSES, person, bustOf, darker } from './sprites-people.js';
 import { BATH_ART, MORE_FUR, dirty, wet, fluff, headOf } from './sprites-bath.js';
+import { CAFE_ART, LATTE_PAL, latteRows } from './sprites-cafe.js';
 import { MIXES } from './mix.js';
 
 export const PAL = {
@@ -1173,6 +1174,17 @@ for (const [id, [body, basePal]] of Object.entries(PET_PAL)) {
     }
   }
   def(`pet_${id}_flop`, [...bodyOf(id, rest), ...legsOf(id, 'a')], { pal: { ...pal, e: pal.G } }); // 빵야: 눈을 감고 뒤집혀 눕는다
+  def(`face_${id}`, icon(faceOf(id)), { pal }); // 웃는 얼굴만(카페의 말풍선과 직원 소개판)
+}
+// 몸에서 뗀 웃는 얼굴. 몸통이 붙어 있는 줄(6~9)은 얼굴이 시작하는 칸부터 떼고, 둘레의 빈 줄과 칸은 버린다.
+function faceOf(id) {
+  const [body] = PET_PAL[id], from = {
+    schnauzer: [6, 6, 7, 8], maltese: [6, 6, 8, 9], shiba: [7, 7, 7, 8], poodle: [6, 7, 8, 9], cat: [7, 7, 8, 16], cocker: [6, 6, 6, 7],
+    corgi: [7, 6, 7, 8], pome: [6, 6, 7, 8], bichon: [5, 6, 7, 8], golden: [6, 7, 8, 9], beagle: [6, 6, 7, 8],
+  }[body];
+  const rows = patch(PET_ROWS[body], PET_HAPPY[body]).slice(1, 10).map((r, i) => { const at = from[i - 5] ?? 5; return '.'.repeat(at) + r.slice(at); });
+  const used = [...Array(16).keys()].filter(x => rows.some(r => r[x] !== '.'));
+  return rows.map(r => r.slice(used[0], used.at(-1) + 1)).filter(r => /[^.]/.test(r));
 }
 
 // ───── 옷 ─────
@@ -1526,6 +1538,7 @@ def('f_egg', [
 // PC방(5호점) 메뉴. 라면은 mix.js가 국물과 토핑으로 그린다.
 def('f_ramen', MIXES.ramen.rows({ soup: 'red', tops: ['leek'] }));
 def('f_cheeseramen', MIXES.ramen.rows({ soup: 'red', tops: ['cheese', 'egg'] }));
+def('i_mydrink', MIXES.drink.rows(MIXES.drink.start)); // 나만의 음료를 알리는 새 소식의 그림
 def('f_jjajang', MIXES.ramen.rows({ soup: 'black', tops: ['egg'] }));
 def('f_corndog', [
   '................',
@@ -2671,7 +2684,7 @@ export function validIcon(rows) {
 
 // ───── 래스터화 ─────
 
-for (const [name, rows, opts] of [...FURN_ART, ...SHOP_ART, ...BATH_ART]) def(name, rows, opts);
+for (const [name, rows, opts] of [...FURN_ART, ...SHOP_ART, ...BATH_ART, ...CAFE_ART]) def(name, rows, opts);
 // PC방 레벨 12 기념: 헤드셋을 쓴 황금 슈나우저 동상
 const HEADSET = [[1, 8, 'KKKKK'], [2, 7, 'K'], [2, 13, 'K'], [3, 6, 'K'], [3, 14, 'K'], [4, 6, 'rr'], [5, 6, 'rr'], [4, 13, 'rr'], [5, 13, 'rr'], [6, 14, 'K']];
 const GOLD_PC = { ...GOLD, K: '#5f626e', r: PAL.r };
@@ -2741,23 +2754,42 @@ export function wornSprite(atlas, base, worn) {
   return name;
 }
 
-// 손님의 표정: 앞을 보는 손님의 얼굴 줄에 덧그린다(patch와 같은 [줄, 칸, 글자]).
-// fire 불을 뿜는 얼굴, hot 매워서 빨개진 얼굴, smile 웃는 얼굴, eat 입을 벌린 얼굴, blink 눈을 깜박인 순간
+// 손님의 표정: 얼굴 줄에 덧그린다(patch와 같은 [줄, 칸, 글자]). side는 옆모습(오른쪽을 본다)에 덧그리는 것이고, 없으면 앞을 볼 때만 짓는 표정이다.
+// fire 불을 뿜는 얼굴, hot 매워서 빨개진 얼굴, smile 웃는 얼굴, eat 입을 벌린 얼굴, blink 눈을 깜박인 순간, down 아래를 보는 얼굴, nap 잠든 얼굴, blow 촛불을 부는 얼굴
 const HOT_SKIN = { s: '#f39a7c', p: '#e2432c' };
 const FACES = {
   fire: { edits: [[5, 4, 'KK'], [5, 10, 'KK'], [6, 5, 'K'], [6, 10, 'K'], [7, 6, 'KKKK'], [8, 6, 'KKKK']], pal: HOT_SKIN },
   hot: { edits: [[5, 4, 'KK'], [5, 10, 'KK'], [8, 7, 'RR']], pal: HOT_SKIN },
-  smile: { edits: [[6, 4, 'ee'], [6, 10, 'ee'], [8, 7, 'rr']] },
-  eat: { edits: [[7, 7, 'ee'], [8, 7, 'ee']] },
-  blink: { edits: [[6, 5, '4'], [6, 10, '4']], pal: { 4: '#b5795a' } },
+  smile: { edits: [[6, 4, 'ee'], [6, 10, 'ee'], [8, 7, 'rr']], side: [[6, 9, 'ee'], [8, 11, 'r']] },
+  eat: { edits: [[7, 7, 'ee'], [8, 7, 'ee']], side: [[8, 11, 'e']] },
+  blink: { edits: [[6, 5, '4'], [6, 10, '4']], side: [[6, 10, '4']], pal: { 4: '#b5795a' } },
+  down: { edits: [[6, 5, 's'], [6, 10, 's'], [7, 5, 'e'], [7, 10, 'e']], side: [[6, 10, 's'], [7, 10, 'e']] },
+  nap: { edits: [[6, 5, 's'], [6, 10, 's'], [7, 4, 'ee'], [7, 10, 'ee']] },
+  blow: { edits: [[6, 4, 'ee'], [6, 10, 'ee'], [8, 7, 'ee']] },
 };
-// 표정을 지은 손님 그림을 atlas에 만들어 두고 그 이름을 돌려준다. base는 앞을 보는 손님 그림 이름(cust3_sit 같은 것).
-export function facedSprite(atlas, base, face) {
-  const name = `${base}|${face}`;
+// 앉은 손님의 팔(앞모습과 뒷모습). 손이 있는 줄(0)을 기준으로 적는다. ~가 붙으면 왼쪽으로 뻗는다.
+// pat 곁에 앉은 친구를 쓰다듬는다(두 그림을 번갈아), lap 무릎 위에 두 손을 모은다, clap 박수, hold 책을 든다
+const ARMS = {
+  pat: [[-1, 12, 'vvs'], [0, 12, '.vs'], [1, 12, '..s']], pat2: [[-2, 12, 'vvs'], [-1, 12, '.vs'], [0, 12, '..s']],
+  lap: [[0, 3, '.ssvvvvss.']], clap: [[-1, 3, 'vvvssssvvv'], [0, 3, '.vvssssvv.']], clap2: [[-1, 3, 'vvssvvssvv'], [0, 3, '.vssvvssv.']], hold: [[-1, 3, 'vssvvvvssv'], [0, 3, '.vvvvvvvv.']],
+};
+const mirrored = ([y, x, chars]) => [y, 16 - x - chars.length, [...chars].reverse().join('')];
+// 표정과 팔을 바꾼 손님 그림을 atlas에 만들어 두고 그 이름을 돌려준다. base는 손님 그림 이름(cust3_sit 같은 것). 둘 다 안 적으면 base 그대로다.
+export function facedSprite(atlas, base, face, arms) {
+  const { edits, side, pal } = FACES[face] || {}, looks = base.includes('_side_') ? side : base.includes('_back_') ? null : edits;
+  if (!looks && !arms) return base;
+  const name = `${base}|${looks ? face : ''}|${arms || ''}`;
   if (!atlas[name]) {
-    const src = RAW[base], { edits, pal } = FACES[face];
-    put(atlas, name, paint(withOutline(patch(src.rows, edits)), { ...src.pal, ...pal }, name));
+    const src = RAW[base], hand = bustOf(Number(base.match(/\d+/)[0])) - 2, left = arms?.endsWith('~');
+    const reach = arms ? ARMS[left ? arms.slice(0, -1) : arms].map(e => (left ? mirrored(e) : e)).map(([y, x, chars]) => [hand + y, x, chars]) : [];
+    put(atlas, name, paint(withOutline(patch(src.rows, [...(looks || []), ...reach])), { ...src.pal, ...pal }, name));
   }
+  return name;
+}
+// 위에서 본 라테 잔 그림을 atlas에 만들어 두고 그 이름을 돌려준다. art: heart, leaf, face(species의 얼굴), 없으면 커피만. step: 네 번에 나눠 그려지는 차례(1~4)
+export function latteSprite(atlas, art, species, step = 4) {
+  const name = `latte_${art === 'face' ? species : art}_${step}`;
+  if (!atlas[name]) put(atlas, name, paint(latteRows(art, art === 'face' && { rows: faceOf(species), pal: PET_PAL[species][1] }, step / 4), LATTE_PAL, name));
   return name;
 }
 

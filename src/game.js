@@ -3,7 +3,7 @@ import {
   RECIPE, CUSTOM_TIERS, MAX_CUSTOM, CUSTOM_NAME_MAX, FURN, FLOORS, WALLS,
   PETS, PET_SLOTS, PET_NAME_MAX, WEAR, START_ROWS, START_COLS, START_DOOR, EXPANSIONS, WIDENINGS, EXPAND_DIRS,
   STOVE_SPEED, STOVE_UPGRADE_COST, PHOTO_MAX_CHARS, TREATS, TREATS_PER_DAY, SHOP_TYPES, FIRST_SHOP, SHOP_RECIPES, SHOP_NAME_MAX,
-  MANAGER_RATE, SHOW_EVERY, STAY_REST, REGULAR_EVERY, DISPLAY_PULL, DISPLAY_BONUS, FIT_TIME, POSE_TIME,
+  MANAGER_RATE, SHOW_EVERY, STAY_REST, REGULAR_EVERY, DISPLAY_PULL, DISPLAY_BONUS, FIT_TIME, POSE_TIME, AROMA_CALM,
   SHELF_CAP, PICK_TIME, EMPTY_WAIT, QUEUE_MAX, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_SEATS, PC_STOCK_MAX,
   GUEST_BOOK_MAX, GUEST_NAMES, GUEST_MILESTONES, THEMES, THEME_NEED, THEME_STAMPS, GUESTS, guestOf,
   levelOf, levelReward, stoveLimit, onSale, bondOf, dayKey, shopOf, furnIn, stayRounds, regularGift, sellPrice, basketStops, bundleBonus, keepOf, widthOf, ownWord, tierIn, restsOf, BATH_WASHERS,
@@ -15,7 +15,8 @@ import { clearPhotos } from './album.js';
 import { mirror } from './device.js';
 import { bump } from './daily.js';
 import { playing, updatePlay, endPlay, showOff, goUse, startUse, petSpot } from './play.js';
-import { LESSON_CARE, pickKind, wishes, startMeal, updateMeal, updateCare, payBill, owesBill, takeCare, runCare, careHint, tickCare, scene } from './care.js';
+import { LESSON_CARE, pickKind, seatsFor, acrossOf, wishes, startMeal, updateMeal, updateCare, payBill, owesBill, takeCare, runCare, careHint, tickCare, scene, stationOf } from './care.js';
+import { joinCafe, startTreat, updateCafe, updateLap, repathStop, facing, tickCafe, stopSong, cafeHint } from './cafe.js';
 import { LESSON_SEAT, LESSON_COOK, newPcGuest, pcSeatSelf, pcRestand, pcLanes, pcPay, pcSettle, pcHint, tickPc, updatePc, takeErrand, updateErrand } from './pc.js';
 import { LESSON_BATH, newBathGuest, updateBath, repathBath, settleBath, forgetSoap, beingWashed, takeBath, runBath, tickBath, bathHint } from './bath.js';
 import { through } from './bytes.js';
@@ -32,7 +33,7 @@ const PET_BOOST_TIME = 20;
 // 동물 친구가 가만히 있을 때 가끔 하는 짓 [이름, 가장 짧게, 가장 길게(초)]. 그림은 render.js의 PET_POSES.
 const PET_ACTS = [['sit', 3, 6], ['stretch', 1.8, 1.8], ['scratch', 1.6, 2.4]];
 const MEET_EVERY = 25; // 친구끼리 곁에 가서 마주 보는 일 사이의 간격(초)
-// 가게마다 첫 안내(state.tut)가 시작하는 번호. 분식 0~3, 편의점 10~13, 카페 20~22, 옷가게 25~27, PC방 30~38(pc.js), 목욕탕 40~44(bath.js). 4는 다 배운 것이다(PC방은 39, 목욕탕은 45).
+// 가게마다 첫 안내(state.tut)가 시작하는 번호. 분식 0~3, 편의점 10~13, 카페 20~23(cafe.js), 옷가게 25~27, PC방 30~38(pc.js), 목욕탕 40~44(bath.js). 4는 다 배운 것이다(PC방은 39, 목욕탕은 45).
 // 손님이 부탁을 하는 가게(GUESTS)에서는 4에서 첫 부탁이 뜰 때 한 번 더 알려 주고, 들어주면 5가 된다(care.js).
 const LESSON_CAFE = 20, LESSON_WEAR = 25;
 const FIRST_LESSON = { bunsik: 0, conv: 10, cafe: LESSON_CAFE, clothes: LESSON_WEAR, pc: LESSON_SEAT, bath: LESSON_BATH };
@@ -178,7 +179,7 @@ function giveItem(s, inv, type, extra) {
 
 // 새 소식: 예전 버전에서 키우던 가게에 무엇이 달라졌는지 화면(ui.js의 showNotice)이 한 번씩 알려 준다. 이 차례로 보여 준다.
 // s.notice: { look: 벽지와 바닥을 바꿔 준 가게들, list: 아직 안 보여 준 소식들 }
-const NEWS = ['bunsik', 'bath', 'town'];
+const NEWS = ['bunsik', 'bath', 'town', 'cafe'];
 const tell = (s, what) => { const { look = [], list = [] } = s.notice || {}; s.notice = { look, list: NEWS.filter(x => x === what || list.includes(x)) }; };
 export const nextNews = () => G.state.notice?.list[0];
 export function readNews() {
@@ -198,7 +199,8 @@ function settleNotice(s) {
 // 1(2.3.0): 벽지와 바닥을 하나도 안 바꾼 가게는 그 가게의 모습으로 바꾸고, 분식에는 정수기를 놓아 준다. (PC방은 2.1.0에서 바꿨다)
 // 2(2.4.0): 바꾸는 것은 없고, PC방을 연 사람에게 목욕탕이 생겼다고 알린다.
 // 3(2.5.0): 바꾸는 것은 없고, 손님과 골목이 새로워졌다고 알린다.
-const KIT = 3;
+// 4(2.6.0): 카페에 직원 소개판을 하나 놓아 준다.
+const KIT = 4;
 function refit(shop, s) {
   const was = shop.kit || 0;
   if (was >= KIT) return;
@@ -209,7 +211,8 @@ function refit(shop, s) {
     if (shop.type === FIRST_SHOP) giveItem(shop, s.inv, 'waterer');
   }
   if (was < 2 && SHOP_TYPES[shop.type].pc && ![s, ...s.others].some(o => o.type === 'bath')) tell(s, 'bath');
-  if (shop.type === FIRST_SHOP) tell(s, 'town');
+  if (was < 3 && shop.type === FIRST_SHOP) tell(s, 'town');
+  if (shop.type === 'cafe') { giveItem(shop, s.inv, 'petboard'); tell(s, 'cafe'); }
 }
 
 // 예전 버전이 만든 저장을 지금 모양으로 맞춘다. 저장과 백업 코드를 읽을 때마다 거친다.
@@ -250,6 +253,7 @@ function upgrade(s) {
     shop.stats.earned = Number.isInteger(shop.stats.earned) && shop.stats.earned >= 0 ? shop.stats.earned : 0;
     shop.stats.requests = Number.isInteger(shop.stats.requests) && shop.stats.requests >= 0 ? shop.stats.requests : 0;
     shop.stats.happy = Number.isInteger(shop.stats.happy) && shop.stats.happy >= 0 ? shop.stats.happy : 0;
+    if (!(Number.isInteger(shop.stats.arts) && shop.stats.arts > 0)) delete shop.stats.arts; // 카페에서 꾹 눌러 그린 라테 아트의 수. 그린 적이 없으면 적지 않는다
     shop.guestBook = guestBookOf(shop.guestBook);
     refit(shop, s);
     if (!SHOP_TYPES[shop.type].pc) continue;
@@ -270,11 +274,13 @@ function upgrade(s) {
 }
 
 function freshWorld() {
+  if (G.world) stopSong();
   G.world = {
     customers: [], nextCid: 1, nextQ: 1, spawnT: 2, time: 0, floats: [], pets: [], meetCd: MEET_EVERY / 2, showCd: SHOW_EVERY / 2, play: null, themeT: 1,
     pcHeld: null, mess: [], reactCd: 6, typeCd: 2, // PC방(pc.js)
     careT: 3, shots: [], // 만드는 소리까지 남은 시간, 찍을 장면(care.js)
     bathT: 3, prints: [], // 목욕탕의 소리까지 남은 시간, 바닥의 흙 발자국(bath.js)
+    pour: null, song: null, party: null, faceN: 0, // 붓고 있는 라테, 신청곡, 생일 축하, 다음에 그릴 친구의 차례(cafe.js)
   };
   syncPets();
 }
@@ -298,6 +304,7 @@ function syncPets() {
       fill: null, // 편의점에서 채우러 가는 진열대의 id
       goUse: null, use: null, // 쓰러 가는 가구, 쓰고 있는 가구(state가 'use'일 때)의 id(play.js)
       errand: null, carry: null, // 하고 있는 심부름과 물고 있는 것(care.js, pc.js)
+      host: null, on: false, sat: false, // 카페에서 부른 손님의 id, 그 손님의 무릎에 올라가는지, 도착했는지(cafe.js)
     };
   });
 }
@@ -620,7 +627,7 @@ export function hint() {
     case 13: return `계산대 앞에 온 손님을 누르면 계산! 기다리면 ${josa(s.pets[0].name, '이', '가')} 해 줘요`;
     case LESSON_CAFE: return '커피 머신을 눌러 첫 메뉴를 만들어 보세요';
     case LESSON_CAFE + 1: return '다 되면 커피 머신을 눌러 꺼내요';
-    case LESSON_CAFE + 2: return '손님은 머물며 여러 번 시켜요. 하트를 다 채우면 단골이 돼요';
+    case LESSON_CAFE + 2: case LESSON_CAFE + 3: return cafeHint();
     case LESSON_WEAR: return '재봉틀을 눌러 첫 옷을 만들어 보세요';
     case LESSON_WEAR + 1: return '다 되면 재봉틀을 눌러 꺼내요';
     case LESSON_WEAR + 2: return s.items.some(i => FURN[i.type].show) ? '마네킹을 눌러 만든 옷을 입혀 보세요. 더 잘 팔려요' : '';
@@ -643,14 +650,16 @@ export function unlocksAt(lv) {
   }
   for (const r of SHOP_RECIPES[type]) if (r.lv === lv) add('menu', r.icon, r.name, `새 ${words.item}`);
   const furn = Object.values(FURN).filter(f => here(f) && !f.season), first = f => f.shop === type; // 그 가게에서만 쓰는 가구를 먼저 적는다
-  for (const f of furn) { const guest = guestOf(type, f); if (guest) add('guest', f.sprite, f.name, `놓으면 ${josa(guest.label, '이', '가')} 와요`); }
+  // 그 가구가 처음 부르는 손님. 더 낮은 레벨의 가구가 이미 부르는 손님이면(긴 진열장) 새 소식이 아니다.
+  const brings = f => { const guest = guestOf(type, f); return guest && !Object.values(FURN).some(o => o.lv < f.lv && shopOf(o) === type && guestOf(type, o) === guest) ? guest : null; };
+  for (const f of furn) { const guest = brings(f); if (guest) add('guest', f.sprite, f.name, `놓으면 ${josa(guest.label, '이', '가')} 와요`); }
   if (stoveLimit(lv) > stoveLimit(lv - 1)) add('stove', maker.sprite, `${maker.name} ${stoveLimit(lv)}개`, '하나 더 놓을 수 있어요');
   // 새 친구는 가장 높은 가게 레벨로 열린다. 다른 가게가 이미 넘은 레벨이면 새 소식이 아니다.
   const otherBest = Math.max(0, ...myShops().filter(shop => shop !== G.state).map(shop => levelOf(shop.xp)));
   if (lv > otherBest && PET_SLOTS.some((slot, i) => i > 0 && slot.lv === lv)) add('pet', 'heart', '새 동물 친구', '한 마리 더 데려올 수 있어요');
   if (EXPANSIONS[G.state.rows]?.lv === lv) add('grow', 'hammer', '가게 넓히기', '위아래로 한 줄 넓힐 수 있어요');
   if (WIDENINGS[G.state.cols]?.lv === lv) add('grow', 'hammer', '가게 넓히기', '옆으로 한 줄 넓힐 수 있어요');
-  for (const f of [...furn.filter(first), ...furn.filter(f => !first(f))]) if (!guestOf(type, f)) add('furn', f.sprite, f.name, '새 가구');
+  for (const f of [...furn.filter(first), ...furn.filter(f => !first(f))]) if (!brings(f)) add('furn', f.sprite, f.name, '새 가구');
   for (const [id, t] of Object.entries(CUSTOM_TIERS)) if (t.lv === lv && lv > 1) add('own', null, words.tiers[id], `나만의 ${ownWord(type)} 등급`);
   for (const f of Object.values(FLOORS)) if (here(f)) add('floor', null, f.name, '새 바닥');
   for (const w of Object.values(WALLS)) if (here(w)) add('wall', null, w.name, '새 벽지');
@@ -726,6 +735,7 @@ export function nearestFree(x, y) {
 // 분식에는 곁에 서는 자리도 있다: 어묵 통과 포장 선반(NOOKS)의 옆 칸. 손님 얼굴이 보이게 되도록 왼쪽이나 오른쪽에 선다.
 // 직접 고르는 가게(self)에서는 진열대·냉장고(goods인 가구) 옆의 빈 칸이고, 계산대 앞에 줄 서는 칸은 비워 둔다.
 // { id, x, y: 손님이 있는 칸, tx, ty: 테이블이나 옷걸이가 있는 칸, stand: 서 있는 자리인지, kind: 자리의 종류(의자의 sits, 곁에 서는 가구의 role, PC석의 pcSeat) }
+// 긴 의자와 안락의자는 그 의자를 따로 쓰는 가게(SHOP_TYPES의 seats)가 아니면 스툴과 같다.
 const STAND_DIRS = [[0, 1], [-1, 0], [1, 0], [0, -1]]; // 앞(아래), 옆, 뒤 순서로 빈 칸을 찾는다
 const NOOKS = ['eomuk', 'togo'], NOOK_DIRS = [[-1, 0], [1, 0], [0, 1]];
 function seatsOf(s) {
@@ -772,7 +782,7 @@ function seatsOf(s) {
       return x >= 0 && x < s.cols && y < s.rows && !taken.has(y * s.cols + x) && !FURN[at(x, y)?.type]?.block;
     }) : DIRS.find(([dx, dy]) => FURN[at(st.x + dx, st.y + dy)?.type]?.table);
     if (!d) continue;
-    const seat = { id: st.id, x: st.x, y: st.y, tx: st.x + d[0], ty: st.y + d[1], kind: sits };
+    const seat = { id: st.id, x: st.x, y: st.y, tx: st.x + d[0], ty: st.y + d[1], kind: cfg.seats?.includes(sits) ? sits : 'stool' };
     if (nook) {
       Object.assign(seat, { x: seat.tx, y: seat.ty, tx: st.x, ty: st.y, stand: true, kind: role });
       taken.add(seat.y * s.cols + seat.x);
@@ -786,6 +796,7 @@ export const pcSeats = () => SHOP_TYPES[G.state.type].pc ? seatsOf(G.state) : []
 export const bathSeats = () => SHOP_TYPES[G.state.type].bath ? seatsOf(G.state) : [];
 export const seatCount = () => seats().length;
 export const hasSeat = kind => seats().some(s => s.kind === kind);
+export const hasPairSeat = () => { const all = seats(); return all.some(s => acrossOf(s, all)); }; // 테이블을 사이에 두고 마주 보는 두 자리가 있는지
 
 // 가구에 막혀 손님이 갈 수 없는 자리의 수
 export function blockedSeats() {
@@ -1032,7 +1043,7 @@ export function addXp(n) {
 // ───── 손님 ─────
 
 // kind: 온 까닭(care.js). 매운맛 손님은 매운 것을, 포장 손님은 두 그릇 있는 것을 먼저 고른다.
-function pickOrder(kind) {
+export function pickOrder(kind) {
   const open = allRecipes().filter(r => r.lv <= level());
   // 진열해 둔 것이 있으면 절반은 그 가운데서 고른다.
   const shown = open.filter(r => displayed(r.id));
@@ -1132,10 +1143,10 @@ function trySpawn() {
   if (self && free.some(s => heldOn(itemById(s.id)) > 0)) free = free.filter(s => heldOn(itemById(s.id)) > 0);
   const grid = blockGrid();
   while (free.length) {
-    // 온 까닭이 있는 가게(분식)에서는 까닭을 먼저 고르고, 그 까닭에 맞는 자리에 앉힌다.
+    // 온 까닭이 있는 가게(분식, 카페)에서는 까닭을 먼저 고르고, 그 까닭에 맞는 자리에 앉힌다.
     const kind = kinds ? pickKind(free) : undefined, why = kinds?.[kind];
     if (kinds && !why) return;
-    const fits = why ? free.filter(s => s.kind === why.seat) : free, seat = fits[rand(fits.length)];
+    const fits = why ? seatsFor(why, free) : free, seat = fits[rand(fits.length)];
     free = free.filter(s => s !== seat);
     const path = findPath(door, 0, (x, y) => x === seat.x && y === seat.y, grid);
     if (!path) continue;
@@ -1149,8 +1160,10 @@ function trySpawn() {
       // 직접 고르는 가게: 담은 것, 들른 진열대, 들를 곳 수
       ...(self && { basket: [], seen: [seat.id], stops: rounds() }),
     };
+    if (G.state.type === 'cafe' && !joinCafe(c, free)) continue;
     if (returning) attachReturning(c, returning);
     w.customers.push(c);
+    if (c.pal) w.customers.push(c.pal);
     if (c.rounds > rounds() || kind === 'togo') w.spawnT += paceOf(G.state); // 두 그릇을 시키는 손님 뒤에는 그만큼 뜸하게 온다(주문이 들어오는 빠르기는 같다)
     greet();
     emit('enter');
@@ -1161,7 +1174,7 @@ function trySpawn() {
 // '친구' 단계부터는 들어오는 손님을 반긴다: 꼬리를 흔들고, 가만히 있었다면 문 쪽을 본다.
 function greet() {
   for (const p of G.world.pets) {
-    if (bondOf(petById(p.id).love) < 1 || ['nap', 'use', 'play', 'bath'].includes(p.state) || p.eat) continue;
+    if (bondOf(petById(p.id).love) < 1 || ['nap', 'use', 'play', 'bath', 'lap'].includes(p.state) || p.eat) continue;
     p.wag = 1.6;
     if (p.state === 'idle') {
       p.dir = G.state.door >= p.x ? 1 : -1;
@@ -1180,10 +1193,10 @@ export function leave(c) {
 }
 
 // 받았지만 아직 값을 안 낸 손님(먹는 중, 먹다가 부탁하는 중, 입어 보러 가는 중, 입어 보는 중)
-const served = c => c.state === 'eat' || (c.state === 'ask' && !!c.order) || c.state === 'try' || c.state === 'fit';
+const served = c => c.state === 'eat' || (c.state === 'ask' && c.back === 'eat') || c.state === 'try' || c.state === 'fit';
 
 // 값을 받는다. 진열해 둔 것은 더 받고, 입어 보고 사는 손님(worn)은 꼭 팁을 준다. c.n: 포장해 가는 그릇 수(안 적으면 하나)
-function pay(c) {
+export function pay(c) {
   const s = G.state, n = c.n || 1, price = priceOf(recipeOf(c.order)) * n;
   const tip = c.worn || Math.random() < Math.min(0.6, charm() * 0.03) ? Math.max(1, Math.round(price * 0.25)) : 0;
   s.coins += price + tip;
@@ -1252,7 +1265,7 @@ export function completeGuest(c, care = true) {
 }
 
 export const guestBook = () => G.state.guestBook || [];
-// 단골이 된다: 머무는 가게에서 시킨 것을 끝까지 다 받고 나가는 손님. 열 명마다 감사 선물을 받는다. 구경 중인 가게에서는 세지 않는다.
+// 단골이 된다: 머무는 가게에서 하트를 끝까지 다 채우고 나가는 손님. 열 명마다 감사 선물을 받는다. 구경 중인 가게에서는 세지 않는다.
 export function becomeRegular(c) {
   const w = G.world, s = G.state;
   for (let i = 0; i < 3; i++) w.floats.push({ kind: 'heart', x: c.x + (i - 1) * 0.45, y: c.y - 0.6 - (i % 2) * 0.3, t: -i * 0.12 });
@@ -1260,7 +1273,6 @@ export function becomeRegular(c) {
   s.regulars = regulars() + 1;
   const gift = s.regulars % REGULAR_EVERY === 0 ? regularGift(level(), s.type) : 0;
   s.coins += gift;
-  if (s.tut === LESSON_CAFE + 2) s.tut = 4;
   emit('regular', { n: s.regulars, gift });
 }
 
@@ -1283,26 +1295,32 @@ export function serve(c, byHand = false) {
   } else {
     c.state = 'eat';
     c.t = SHOP_TYPES[s.type].eat ?? EAT_TIME;
-    if (c.kind) startMeal(c);
+    if (s.type === 'cafe') startTreat(c); else if (c.kind) startMeal(c);
   }
   if (byHand) bump('serve', 1);
   emit('serve');
   return true;
 }
 
+// 앉은 자리에서 테이블 쪽을 본다.
+export function faceTable(c) {
+  if (c.seat.tx !== c.seat.x) c.dir = c.seat.tx > c.seat.x ? 1 : -1;
+  c.up = c.seat.ty < c.seat.y;
+}
+
 function updateCustomers(dt) {
-  const w = G.world, s = G.state, self = isSelf();
+  const w = G.world, s = G.state, self = isSelf(), cafe = s.type === 'cafe';
   if (self) lineUp();
   for (const c of w.customers) {
     if (c.pc) { updatePc(c, dt); continue; }
     if (c.bath) { updateBath(c, dt); continue; }
     if (self && updateShopper(c, dt)) continue;
+    if (cafe && updateCafe(c, dt)) continue;
     if (c.state === 'in') {
       if (stepAlong(c, WALK_SPEED, dt)) {
         c.state = self ? 'pick' : c.kind === 'eomuk' ? 'nibble' : 'wait';
         c.t = 0;
-        if (c.seat.tx !== c.seat.x) c.dir = c.seat.tx > c.seat.x ? 1 : -1;
-        c.up = c.seat.ty < c.seat.y;
+        faceTable(c);
       }
     } else if (c.state === 'wait') {
       c.t += dt;
@@ -1318,10 +1336,9 @@ function updateCustomers(dt) {
       if (c.kind && updateMeal(c, dt)) continue; // 먹다가 부탁한다(care.js)
       if (c.t > 0 || goTry(c)) continue;
       pay(c);
-      // 머무는 가게(와 한 그릇 더 먹는 분식 손님)에서는 쉬었다가 한 번 더 시킨다. 머무는 가게에서 다 시켰으면 단골이 되어 나간다.
+      // 한 그릇 더 먹는 분식 손님은 쉬었다가 한 번 더 시킨다.
       if (c.round < c.rounds) { c.state = 'rest'; c.t = STAY_REST; continue; }
       completeGuest(c);
-      if (SHOP_TYPES[s.type].stay) becomeRegular(c);
       c.bought = !!c.seat.stand; // 서서 고르는 가게에서는 산 물건을 들고 나간다
       leave(c);
     } else if (c.state === 'rest') {
@@ -1347,8 +1364,8 @@ function updateCustomers(dt) {
   }
   w.customers = w.customers.filter(c => c.state !== 'gone');
 }
-// 손님이 기다려 주는 시간. '친구' 단계 이상인 동물 친구 한 마리마다 15%씩 길어진다.
-export const patience = () => PATIENCE * (1 + 0.15 * G.state.pets.filter(p => isHere(p) && bondOf(p.love) >= 1).length);
+// 손님이 기다려 주는 시간. '친구' 단계 이상인 동물 친구 한 마리마다 15%씩 길어지고, 카페에 커피 로스터가 있으면 더 길어진다.
+export const patience = () => PATIENCE * (1 + 0.15 * G.state.pets.filter(p => isHere(p) && bondOf(p.love) >= 1).length) * (G.state.type === 'cafe' && stationOf('aroma') ? AROMA_CALM : 1);
 export const patienceLeft = c => 1 - c.t / patience();
 // 친구가 챙길 손님: 시킨 것의 재고가 있는 손님, 편의점에서는 계산을 기다리는 손님
 const wantsHelp = c => c.state === 'pay' || (c.state === 'wait' && G.state.stock[c.order] > 0);
@@ -1380,7 +1397,7 @@ function updatePet(p, dt) {
     emit('cheer', { pet: petById(p.id), fav });
   }
   if (p.eat && p.state !== 'serve' && p.state !== 'errand') return;
-
+  if (p.state === 'lap') { updateLap(p, dt); return; } // 카페 손님이 불러서 가거나 곁에 있다(cafe.js)
   if (p.state === 'errand') { (SHOP_TYPES[s.type].pc ? updateErrand : bath ? runBath : runCare)(p, speed, dt); return; }
   if (p.state === 'serve') {
     const c = w.customers.find(c => c.id === p.target);
@@ -1661,9 +1678,9 @@ export function saveCustom({ id, name, tier, px, mix }) {
 export function deleteCustom(id) {
   const s = G.state, w = G.world;
   if (stoves().some(st => st.cook?.r === id)) return fail('만드는 중인 것은 지울 수 없어요');
-  // 이 메뉴를 받은 손님은 계산하고 나가고, 먹고 쉬던 손님도 나간다. 기다리던 손님은 다른 메뉴를 고른다.
+  // 이 메뉴를 받은 손님은 계산하고 나가고, 먹고 쉬거나 부탁하던 손님도 나간다. 기다리던 손님은 다른 메뉴를 고른다.
   for (const c of w.customers) {
-    if (c.order !== id || !(served(c) || c.state === 'rest')) continue;
+    if (c.order !== id || !(served(c) || c.state === 'rest' || c.state === 'ask')) continue;
     if (served(c)) { pay(c); if (c.round >= c.rounds) completeGuest(c); }
     c.room = null;
     leave(c);
@@ -1695,6 +1712,7 @@ export function enterEdit() {
   if (SHOP_TYPES[G.state.type].pc) pcSeatSelf();
   if (G.state.tut === 3) G.state.tut = 4;
   G.world.shots = []; // 꾸미는 화면은 찍지 않는다. 그 장면이 다시 나오면 찍는다
+  G.world.pour = null;
 }
 
 // 손님이 받은 것이 있으면 값을 낸다.
@@ -1713,6 +1731,8 @@ function sendOff() {
   w.pcHeld = null;
   w.mess = [];
   w.prints = [];
+  w.pour = w.party = null;
+  stopSong();
   w.shots = []; // 이 가게의 장면이 다른 가게에서 찍히지 않게 한다. 그 장면이 다시 나오면 찍는다
 }
 
@@ -1720,13 +1740,13 @@ function sendOff() {
 function settlePets() {
   for (const p of G.world.pets) {
     const pos = nearestFree(Math.round(p.x), Math.round(p.y));
-    Object.assign(p, { x: pos.x, y: pos.y, path: [], state: 'idle', t: 1, target: null, fill: null, goUse: null, errand: null, carry: null });
+    Object.assign(p, { x: pos.x, y: pos.y, path: [], state: 'idle', t: 1, target: null, fill: null, goUse: null, errand: null, carry: null, host: null, on: false, sat: false });
   }
 }
 
 // 가구가 바뀐 뒤 손님을 새 배치에 맞춘다. 앉아 있던 자리가 옮겨졌으면 앉은 채로 따라가고,
 // 자리가 없어졌으면 다른 빈자리로 간다. 이미 받은 손님이거나 빈자리가 없으면 값을 내고 나간다(시무룩해하지 않는다).
-const SEATED = ['wait', 'eat', 'ask', 'rest', 'nibble', 'pick', 'pc_use', 'pc_request'];
+const SEATED = ['wait', 'eat', 'ask', 'rest', 'nibble', 'pick', 'pc_use', 'pc_request', 'with'];
 function repathCustomers() {
   const grid = blockGrid(), now = new Map(seats().map(s => [s.id, s]));
   const walk = (c, x, y) => walkFrom(c, x, y, grid);
@@ -1744,10 +1764,11 @@ function repathCustomers() {
       else if (!open || !(c.path = walk(c, x, y))) Object.assign(c, { state: 'fit', t: 0, path: [] });
       continue;
     }
-    if (c.state !== 'in' && !SEATED.includes(c.state)) continue;
+    if (c.state !== 'in' && c.state !== 'peek' && !SEATED.includes(c.state)) continue;
     const seat = now.get(c.seat.id);
     if (seat) {
       c.seat = seat;
+      if (c.stop) { repathStop(c); continue; } // 카페의 진열장 앞에 있던 손님
       if (c.state === 'in') { if ((c.path = walk(c, seat.x, seat.y))) continue; }
       else {
         Object.assign(c, { x: seat.x, y: seat.y, path: [], up: seat.ty < seat.y });
@@ -1757,7 +1778,14 @@ function repathCustomers() {
     }
     moveOver(c, grid);
   }
+  for (const c of G.world.customers) if (c.pal && c.state !== 'out' && c.state !== 'gone' && !facing(c)) sendPair(c); // 이제 마주 볼 수 없는 둘
   if (SHOP_TYPES[G.state.type].pc) pcSeatSelf();
+}
+// 카페에서 마주 앉은 둘은 한쪽이라도 자리를 잃으면 값을 내고 같이 나간다.
+function sendPair(c) {
+  payUp(c);
+  leave(c);
+  leave(c.pal);
 }
 // 지금 서 있는 곳에서 (x, y)까지 걷는 길. 칸 사이를 걷던 중이면 마지막 칸까지 마저 걷는다. 길이 없으면 null.
 function walkFrom(c, x, y, grid) {
@@ -1768,11 +1796,15 @@ function walkFrom(c, x, y, grid) {
 function moveOver(c, grid) {
   if (c.pc && c.state === 'in') { Object.assign(c, { state: 'pc_wait', seat: null, plan: null, planT: 0, t: 0 }); pcRestand(c); return; }
   if (c.basket) { if (nextStop(c)) return; if (c.basket.length) { Object.assign(c, { state: 'queue', t: 0, qn: G.world.nextQ++, path: [] }); return; } }
-  if (c.state === 'in' || c.state === 'wait') {
+  if (c.host || c.pal) { sendPair(c.host || c); return; }
+  if (c.state === 'in' || c.state === 'wait' || c.stop) {
     const taken = new Set(G.world.customers.filter(o => o !== c && !o.tried && o.seat).map(o => o.seat.id));
     for (const seat of seats()) {
-      const path = (!GUESTS[G.state.type] || seat.kind === c.seat.kind) && !taken.has(seat.id) && walkFrom(c, seat.x, seat.y, grid);
-      if (path) { Object.assign(c, { seat, path, state: 'in' }); return; }
+      const path = (G.state.type !== 'bunsik' || seat.kind === c.seat.kind) && !taken.has(seat.id) && walkFrom(c, seat.x, seat.y, grid);
+      if (!path) continue;
+      c.seat = seat;
+      if (c.stop) repathStop(c); else Object.assign(c, { path, state: 'in' });
+      return;
     }
   }
   payUp(c);
@@ -2348,7 +2380,7 @@ export function tick(dt) {
   }
   updateCustomers(dt);
   if (SHOP_TYPES[G.state.type].pc) tickPc(dt);
-  if (SHOP_TYPES[G.state.type].bath) tickBath(dt); else if (GUESTS[G.state.type]) tickCare(dt);
+  if (SHOP_TYPES[G.state.type].bath) tickBath(dt); else if (G.state.type === 'cafe') tickCafe(dt); else if (GUESTS[G.state.type]) tickCare(dt);
   w.meetCd -= dt;
   w.showCd -= dt;
   for (const p of w.pets) updatePet(p, dt);

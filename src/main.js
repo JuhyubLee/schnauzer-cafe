@@ -8,6 +8,7 @@ import { pcGuest, pcFree, pcPlan, pcSit, pcHelp, pcUseStation, pcClean, messAt }
 import { bathHelp, bathStation, bathSpot, soapy, foamy, rubBath } from './bath.js';
 import { askPoint } from './render-bath.js';
 import { help, useStation, keepScene } from './care.js';
+import { pourable, startPour, endPour } from './cafe.js';
 import { savePhoto } from './album.js';
 import { FURN, SHOP_TYPES, PC_PURPOSES, GUESTS, BATH_WASHERS, fmtTime, widthOf, worksIn, noteOf } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
@@ -200,14 +201,16 @@ function bathTap(p, pet) {
   return true;
 }
 
-// 다 된 것은 말풍선을 눌러도 꺼낸다. 꺼냈으면 true.
+// 누른 곳의 다 된 기구. 말풍선까지 눌린다.
+const doneAt = p => stoves().find(st => cookState(st) === 'done' && inRect(p, PAD + st.x * TILE, WALL_H + st.y * TILE - 28, TILE, 28 + TILE));
+// 다 된 것을 누르면 꺼낸다. 꺼냈으면 true.
 function takeTap(p) {
-  const done = stoves().find(st => cookState(st) === 'done' && inRect(p, PAD + st.x * TILE, WALL_H + st.y * TILE - 28, TILE, 28 + TILE));
+  const done = doneAt(p);
   if (done) collect(done.id);
   return !!done;
 }
-// 말풍선이 뜬 손님(기다리는 손님, 부탁하는 손님, 편의점에서는 계산을 기다리는 손님)을 누르면 챙긴다. 말풍선까지 포함해서 가장 가까운 손님. 할 일이 있었으면 true.
-function serveTap(p) {
+// 누른 곳에서 챙길 손님: 말풍선이 뜬 손님(기다리는 손님, 부탁하는 손님, 편의점에서는 계산을 기다리는 손님) 가운데 말풍선까지 포함해서 가장 가까운 손님. 없으면 null
+function callerAt(p) {
   let best = null, bestD = Infinity;
   for (const c of G.world.customers) {
     if (c.state !== 'wait' && c.state !== 'pay' && c.state !== 'ask') continue;
@@ -218,9 +221,18 @@ function serveTap(p) {
     if (d < bestD) { best = c; bestD = d; }
   }
   // 시킨 것이 아직 없는 손님의 말풍선이 만드는 기구를 덮고 있으면 기구를 누른 것으로 친다.
-  if (!best || (best.state === 'wait' && !(G.state.stock[best.order] > 0) && renderer.pickItem(p.x, p.y)?.type === 'stove')) return false;
-  ({ pay: checkout, ask: help, wait: serve })[best.state](best, true);
-  return true;
+  return best?.state === 'wait' && !(G.state.stock[best.order] > 0) && renderer.pickItem(p.x, p.y)?.type === 'stove' ? null : best;
+}
+// 말풍선이 뜬 손님을 누르면 챙긴다. 할 일이 있었으면 true.
+function serveTap(p) {
+  const c = callerAt(p);
+  if (c) ({ pay: checkout, ask: help, wait: serve })[c.state](c, true);
+  return !!c;
+}
+// 카페의 커피 말풍선은 누르는 순간부터 우유를 붓기 시작해서, 떼거나 다 부으면 끝난다(cafe.js). 붓기 시작했으면 true.
+function pourTap(p) {
+  const c = G.world.play?.kind !== 'train' && !doneAt(p) && callerAt(p);
+  return !!c && pourable(c) && startPour(c, renderer.cupSpot(p));
 }
 
 function playTap(p) {
@@ -268,7 +280,7 @@ function playTap(p) {
   }
   // 말풍선이 없는 손님을 누르면 누구인지 알려 준다. 걸어가는 손님은 그 아래에 가구가 없을 때만 눌린다.
   const it = renderer.pickItem(p.x, p.y);
-  const guest = w.customers.find(c => (['eat', 'rest', 'nibble'].includes(c.state) || !it) && c.state !== 'fit' && inRect(p, PAD + c.x * TILE - 1, WALL_H + c.y * TILE - 8, TILE + 2, TILE + 8));
+  const guest = w.customers.find(c => (['eat', 'rest', 'with', 'peek', 'nibble'].includes(c.state) || !it) && c.state !== 'fit' && inRect(p, PAD + c.x * TILE - 1, WALL_H + c.y * TILE - 8, TILE + 2, TILE + 8));
   if (guest) { sfx('tap'); ui.toast(guestLine(guest, GUESTS[G.state.type]?.[guest.kind]?.label)); return; }
   if (FURN[it?.type]?.use === 'toy') { ui.play(playmate()); return; }
   // 분식의 정수기, 단무지 통, 어묵 통 같은 것: 기다리는 손님이 있으면 챙기고, 없으면 하는 일을 알려 준다
@@ -350,10 +362,11 @@ stage.addEventListener('pointerdown', e => {
   if (press && !e.isPrimary && (away || (press.moved && !press.away))) return;
   stage.setPointerCapture(e.pointerId);
   const p = toView(e);
-  // 가구나 PC방 손님을 누른 채 끌거나, 목욕탕에서 거품을 문지르거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.
+  // 가구나 PC방 손님을 누른 채 끌거나, 목욕탕에서 거품을 문지르거나, 카페에서 우유를 붓거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.
   const it = !away && renderer.pickItem(p.x, p.y), guest = away ? null : pcGuestAt(p)?.id ?? null, grab = edit ? grabAt(p) : null;
   const rub = !edit && !away && !G.world.play && SHOP_TYPES[G.state.type].bath && !!bathGuestAt(p, soapy, RUB_SLACK);
-  press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, away, swipe: !edit && !it && !rub && guest == null, guest, rub, at: p, last: p, grab, from: grab && { x: grab.x, y: grab.y } };
+  const pour = !edit && !away && G.state.type === 'cafe' && pourTap(p);
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, away, swipe: !edit && !it && !rub && !pour && guest == null, guest, rub, pour, at: p, last: p, grab, from: grab && { x: grab.x, y: grab.y } };
   if (edit) edit.hot = grab?.id ?? null;
   if (edit?.floor) paintAt(e);
 });
@@ -368,8 +381,9 @@ stage.addEventListener('pointermove', e => {
 });
 stage.addEventListener('pointerup', e => {
   if (press?.id !== e.pointerId) return;
-  const { x, y, moved, swipe, grab, away } = press, edit = G.edit;
+  const { x, y, moved, swipe, grab, away, pour } = press, edit = G.edit;
   press = null;
+  if (pour) { endPour(); return; }
   if (G.world.pcHeld) { pcDrop(); return; }
   if (edit) edit.hot = null;
   const drag = edit?.drag;
@@ -398,12 +412,15 @@ stage.addEventListener('pointerup', e => {
 });
 stage.addEventListener('pointercancel', e => {
   if (press?.id !== e.pointerId) return;
+  if (press.pour) endPour(); // 전화가 와도 부은 데까지는 그려진다
   press = null;
   G.world.pcHeld = null;
   if (G.edit) G.edit.drag = G.edit.hot = null;
 });
 // 안드로이드는 손을 뗀 뒤 그 자리에 click을 한 번 더 보낸다. 방금 열린 창이 그 click을 받아 바로 닫히거나 엉뚱한 것이 골라지지 않게 막는다.
 stage.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); });
+// 커피를 꾹 누르거나 가구를 오래 잡고 있을 때, 길게 누르면 뜨는 메뉴가 누르기를 끊지 않게 막는다.
+stage.addEventListener('contextmenu', e => e.preventDefault());
 
 // ── 소리 장치: 화면을 떠나면 닫고, 돌아오면 새로 만든다 ──
 // 아이폰에서는 화면이 다시 보이고 0.3~0.7초 뒤에야 앱이 켜지는데, 그 전에 만든 장치는 소리가 안 난다(다시 해 주지도 않는다).

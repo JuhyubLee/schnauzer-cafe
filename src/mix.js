@@ -1,5 +1,5 @@
 // 나만의 ○○ 만들기: 고르기만 하면 16×16 그림과 이름이 나온다.
-// PC방의 라면(기본 라면은 sprites.js가 이것으로 그린다)과 분식의 떡볶이, 목욕탕의 샴푸가 쓴다. 고르는 화면은 ui-menu.js.
+// PC방의 라면(기본 라면은 sprites.js가 이것으로 그린다)과 분식의 떡볶이, 목욕탕의 샴푸, 카페의 음료가 쓴다. 고르는 화면은 ui-menu.js.
 // 글자는 나만의 메뉴에 쓸 수 있는 색(sprites.js의 ICON_COLORS)만 쓴다. 고른 결과가 그대로 저장에 들어가기 때문이다.
 // 저장에는 고른 것(mix)도 { 묶음의 key: 고른 것의 이름 } 모양으로 남는다. 여러 개 고르는 묶음(max)은 이름의 배열이다.
 
@@ -166,9 +166,65 @@ const shampoo = {
   marks: ({ scent: id }) => ({ foam: SCENTS[id].foam }),
 };
 
+// ───── 음료 ─────
+
+const BARE = '................';
+// 1 음료, 2 위에 뜬 거품이나 우유. rim: 잔의 맨 윗줄(얹는 것이 이 위에 놓인다), mid: 가운데 칸, whip·straw·pearl: 크림과 빨대와 펄의 자리 [가로, 세로, 그림]
+const CUPS = {
+  mug: {
+    name: '머그잔', rim: 5, mid: 6.5, hot: true, whip: [2, 3, ['...ww....', '.wwwwwww.']], straw: [8, 1, ['..o', '.o.', '.o.', '.o.', 'o..']], pearl: [3, 6, ['B.B.B.B']],
+    rows: [BARE, BARE, BARE, BARE, BARE, '..wwwwwwwwww....', '..w22222222www..', '..w12121212w.w..', '..wwwwwwwwww.w..', '..wwwwwwwwwwww..', '..wwwwwwwwww....', '..wwwwwwwwww....', '...llllllll.....', BARE, BARE, BARE],
+  },
+  glass: {
+    name: '유리컵', rim: 4, mid: 7.5, whip: [4, 1, ['...ww...', '..wwww..', '.wwwwww.']], straw: [9, 0, ['..o', '.o.', '.o.', '.o.', 'o..']], pearl: [5, 9, ['B.B.B.', '.B.B..', 'B.B.B.']],
+    rows: [BARE, BARE, BARE, BARE, '...l22222222l...', '...l22222222l...', '...l21212121l...', '...l11111111l...', '....l111111l....', '....l111111l....', '....l111111l....', '....l111111l....', '.....llllll.....', BARE, BARE, BARE],
+  },
+  togo: {
+    name: '종이컵', rim: 4, mid: 7.5, whip: [4, 1, ['...ww...', '.wwwwww.']], straw: [8, 0, ['.o', '.o', '.o']], pearl: [6, 8, ['B.B', '.B.']],
+    rows: [BARE, BARE, BARE, '....wwwwwwww....', '...wwwwwwwwww...', '...1111111111...', '...1111111111...', '....11222211....', '....12222221....', '....12222221....', '....11222211....', '.....111111.....', '.....111111.....', BARE, BARE, BARE],
+  },
+};
+// plain: 아무것도 안 얹었을 때의 이름, tail: 얹은 것 뒤에 붙는 말, short: 두 가지를 얹었을 때 붙는 말, color·milk: 음료와 거품의 색. rows는 고르는 단추의 그림
+const drinkOf = (name, plain, tail, short, color, milk) => ({ name, plain, tail, short, color, milk, rows: ['22222', '12121', '11111', '.111.', '.111.'].map(r => r.replace(/1/g, color).replace(/2/g, milk)) });
+const DRINKS = {
+  coffee: drinkOf('커피', '포근한 라테', '라테', '라테', 'b', 'c'), berry: drinkOf('딸기', '딸기 라테', '딸기 라테', '딸기', 'r', 'p'), matcha: drinkOf('말차', '말차 라테', '말차 라테', '말차', 'N', 'n'),
+  choco: drinkOf('초코', '초코 라테', '초코 라테', '초코', 'B', 'b'), lemon: drinkOf('레몬', '레몬 에이드', '레몬 에이드', '레몬', 'y', 'w'), soda: drinkOf('소다', '하늘 소다', '하늘 소다', '소다', 'u', 'w'),
+  peach: drinkOf('복숭아', '복숭아 티', '복숭아 티', '복숭아', 'a', 'c'), milk: drinkOf('우유', '따뜻한 우유', '우유', '우유', 'c', 'w'),
+};
+// 얹는 것. big: 잔 위에 올려놓는 그림(sink: 잔 속으로 잠기는 줄 수), say: 이름에 넣는 말(안 적으면 name, 빨대는 빈 글). rows는 고르는 단추의 그림
+const DRINK_TOPS = {
+  whip: { name: '크림', rows: ['..w..', '.www.', '.wwl.', 'wwwww', 'wwwll'] },
+  strawberry: { name: '딸기', big: ['..n.', '.rrr', '.ryr', '..r.'], sink: 0, rows: ['..n..', '.nnn.', 'rryrr', 'ryrry', '.rrr.'] },
+  cookie: { name: '쿠키', big: ['.bb.', 'bBbb', '.bb.'], sink: 0, rows: ['.bbb.', 'bBbbb', 'bbbBb', 'bBbbb', '.bbb.'] },
+  puppy: { name: '강아지', say: '멍멍', big: ['a.....a', 'aaaaaaa', 'aKaaaKa', 'aaaKaaa', '.aaaaa.'], sink: 1, rows: ['a...a', 'aaaaa', 'KaaaK', 'aaKaa', '.aaa.'] },
+  pearl: { name: '펄', rows: ['BB.BB', 'Bb.Bb', '..BB.', '..Bb.', '.....'] },
+  straw: { name: '빨대', say: '', rows: ['...oo', '..o..', '..o..', '.o...', '.o...'] },
+};
+const drink = {
+  word: '음료',
+  groups: [{ key: 'cup', name: '컵', options: CUPS }, { key: 'drink', name: '음료', options: DRINKS, cards: true }, { key: 'tops', name: '얹을 것', options: DRINK_TOPS, max: 2 }],
+  start: { cup: 'mug', drink: 'coffee', tops: ['puppy'] },
+  rows({ cup, drink: id, tops }) {
+    const { rows, rim, mid, ...at } = CUPS[cup], out = fill(rows, { 1: DRINKS[id].color, 2: DRINKS[id].milk });
+    for (const top of ['pearl', 'whip', 'straw']) if (tops.includes(top)) lay(out, ...at[top]);
+    const big = tops.filter(top => DRINK_TOPS[top].big);
+    big.forEach((top, i) => {
+      const { big: art, sink } = DRINK_TOPS[top], w = art[0].length, x = big.length === 1 ? Math.round(mid + 0.5 - w / 2) : i ? Math.round(mid + 5.5 - w) : Math.round(mid - 4.5); // 둘이면 왼쪽과 오른쪽에 나눠 놓는다
+      lay(out, x, rim + sink - art.length, art);
+    });
+    return out.map(r => r.join(''));
+  },
+  // 컵은 이름에 안 들어간다. 딸기 라테에 딸기를 얹었으면 딸기를 두 번 부르지 않는다.
+  title({ drink: id, tops }) {
+    const { name, plain, tail, short } = DRINKS[id], said = tops.map(top => DRINK_TOPS[top].say ?? DRINK_TOPS[top].name).filter(say => say && say !== name);
+    return !said.length ? plain : `${said.join(' ')} ${said.length === 2 ? short : tail}`;
+  },
+  marks: ({ cup }) => ({ drink: true, steam: !!CUPS[cup].hot }),
+};
+
 // 종류 → { word 부르는 말, groups 고르는 것들, start 처음 고른 것, note 고르는 화면에 적는 글, rows(mix) 그림, title(mix) 이름, marks(mix) 메뉴에 붙는 표시 }
 // groups의 하나: max가 있으면 여러 개를 고르고, cards면 그림이 있는 단추로 하나를 고른다. 둘 다 아니면 글자 단추로 하나를 고른다.
-export const MIXES = { ramen, tteok, shampoo };
+export const MIXES = { ramen, tteok, shampoo, drink };
 // 저장에서 읽은 것을 쓸 수 있게 다듬는다. 모르는 것은 빼고, 안 고른 묶음은 처음 고른 것으로 채운다.
 export function cleanMix(kind, mix) {
   const { groups, start } = MIXES[kind];

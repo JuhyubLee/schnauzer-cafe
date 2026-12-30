@@ -5,8 +5,8 @@ import {
   PETS, BONDS, TRICKS, SHOP_TYPES, levelXp, levelOf, shopWords, BATH_OWN_LOVE, THEME_INFO, THEME_STAMPS, GUEST_BOOK_MAX, SCENES, SCENE_STAMPS,
 } from './data.js';
 import { $, setText, setSrc } from './dom.js';
-import { sfx, noise, counting, voice, typing, bathSound } from './sfx.js';
-import { syncMusic } from './music.js';
+import { sfx, noise, counting, voice, typing, bathSound, cafeSound } from './sfx.js';
+import { syncMusic, playRequest } from './music.js';
 import { createEditUI } from './ui-edit.js';
 import { createPetUI } from './ui-pet.js';
 import { createMenuUI } from './ui-menu.js';
@@ -182,6 +182,13 @@ export function initUI({ atlas, renderer }) {
       ['f_tteok', '요리 창에서 손님이 찾는 메뉴와 떨어진 메뉴가 바로 보여요'],
       ['gift_s', '친구가 물어 온 선물은 입에 물고 있어요. 친구를 누르면 받아요'],
     ]],
+    cafe: () => ['카페가 새로워졌어요', [
+      [`face_${G.state.pets[0]?.species || 'schnauzer'}`, '손님이 우리 친구를 찾아요. 말풍선을 누르면 달려가서 곁에 앉아요'],
+      ['i_coffee', '커피 말풍선을 꾹 누르고 있으면 라테에 그림이 그려져요. 끝까지 누르면 우리 친구 얼굴이 나와요'],
+      ['petboard', `카페에 직원 소개판을 ${G.state.inv.petboard > 0 ? '넣어 뒀어요. 꾸미기의 보관함에 있어요' : '놓아 뒀어요'}. 친구들의 얼굴이 차례로 나와요`],
+      ['armchair', '안락의자, 콘센트 조명, 긴 진열장 같은 새 가구를 놓으면 새로운 손님이 와요'],
+      ['i_mydrink', '컵과 음료와 얹을 것을 골라 나만의 음료를 만들 수 있어요'],
+    ]],
   };
   function showNotice() {
     const what = nextNews();
@@ -286,7 +293,12 @@ export function initUI({ atlas, renderer }) {
   on('fire', ({ again }) => noise(again ? 'puff' : 'fire'));
   on('slurp', () => noise('slurp'));
   on('sizzle', () => noise('sizzle'));
-  on('help', ({ request, sticks }) => { if (request === 'bill') counting(sticks, COUNT_STEP); else sfx('serve'); refresh(); });
+  on('help', ({ request, sticks }) => { if (request === 'bill') counting(sticks, COUNT_STEP); else if (!['coffee', 'half', 'taste', 'song', 'pet'].includes(request)) sfx('serve'); refresh(); });
+  // 카페(cafe.js). 커피, 반으로 자르기, 한 입, 신청곡, 친구 부르기는 저마다 제 소리가 있다
+  on('cafe', cafeSound);
+  on('song', playRequest);
+  on('call', pet => voice(pet.species));
+  on('cuddle', pet => { if (PETS[pet.species].cat) noise('purr'); else sfx('serve'); });
   // 목욕탕(bath.js)
   on('bath', what => bathSound(what));
   on('bathAsk', () => sfx('ask'));
@@ -309,7 +321,7 @@ export function initUI({ atlas, renderer }) {
   // 단골: 열 명마다 받는 감사 선물과 첫 단골만 알린다(한 명마다 알리면 너무 잦다).
   on('regular', ({ n, gift }) => {
     if (gift) { sfx('level'); news(`단골이 ${n}명이 됐어요! 감사 선물로 코인 ${number(gift)}개를 받았어요`); }
-    else if (n === 1) news(`첫 단골이 생겼어요! ${SHOP_TYPES[G.state.type].pc ? '하트를 다 채운 손님은' : SHOP_TYPES[G.state.type].bath ? '거품을 왕관까지 키우고 부탁을 다 들어주면' : '시킨 것을 끝까지 챙겨 주면'} 단골이 돼요`);
+    else if (n === 1) news(`첫 단골이 생겼어요! ${SHOP_TYPES[G.state.type].bath ? '거품을 왕관까지 키우고 부탁을 다 들어주면' : '하트를 다 채운 손님은'} 단골이 돼요`);
   });
   // 손님 도감: 단계가 올라 도장을 받을 때와, 첫 손님이 적혔을 때, 다 채웠을 때만 알린다(met: 그 가게 도감의 손님 수).
   on('guest', ({ entry, stage, reward, met }) => {

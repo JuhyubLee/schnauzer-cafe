@@ -39,7 +39,7 @@ export function startPlay(petId, kind, trick = null) {
   for (const c of w.customers) if (c.claim === petId) c.claim = null; // 챙기러 가던 손님은 다른 친구에게 맡긴다
   const home = nearestFree(Math.floor((G.state.cols - 1) / 2), G.state.rows - 1);
   w.play = { kind, pet: petId, trick, home, toy: null, phase: 'wait', t: 1 + Math.random(), done: 0 };
-  Object.assign(p, { state: 'play', target: null, fill: null, goUse: null, errand: null, carry: null, act: null, meet: null, eat: null, path: findPath(Math.round(p.x), Math.round(p.y), (x, y) => x === home.x && y === home.y) || [] });
+  Object.assign(p, { state: 'play', target: null, fill: null, goUse: null, errand: null, carry: null, act: null, meet: null, eat: null, host: null, on: false, sat: false, path: findPath(Math.round(p.x), Math.round(p.y), (x, y) => x === home.x && y === home.y) || [] });
   emit('play', { step: 'start' });
   return true;
 }
@@ -130,7 +130,7 @@ function doTrick(p, trick) {
 export function performTrick(petId, trick) {
   const p = body(petId);
   if (!p || G.edit || G.visit || p.state === 'bath' || !learned(petById(petId), trick)) return false;
-  if (!['serve', 'errand', 'fill'].includes(p.state)) Object.assign(p, { state: 'idle', path: [], goUse: null, t: 1 });
+  if (!['serve', 'errand', 'fill'].includes(p.state)) Object.assign(p, { state: 'idle', path: [], goUse: null, host: null, on: false, sat: false, t: 1 });
   doTrick(p, trick);
   emit('play', { step: 'show' });
   return true;
@@ -236,8 +236,10 @@ export function startUse(p) {
   }
 }
 
-// 친구가 그려지는 곳(칸). 개집 안이나 캣타워 위에 있으면 서 있는 칸과 다르다. using: 쓰고 있는 가구, up: 바닥에서 올라간 높이(px)
+// 친구가 그려지는 곳(칸). 개집 안이나 캣타워 위, 카페 손님의 무릎에 있으면 서 있는 칸과 다르다. using: 쓰고 있는 가구, up: 바닥에서 올라간 높이(px)
 export function petSpot(p) {
+  const host = p.sat && p.on && G.world.customers.find(c => c.id === p.host);
+  if (host) return { x: host.x, y: host.y, up: 4, using: null };
   const it = p.state === 'use' && itemById(p.use), use = it && FURN[it.type].use;
   if (!use) return { x: p.x, y: p.y, up: 0, using: null };
   if (use === 'in') return { x: it.x, y: it.y, up: 0, using: it };

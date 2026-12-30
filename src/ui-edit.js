@@ -191,9 +191,9 @@ export function createEditUI({ icon, coin, toast, renderer, refresh, openPhoto }
         acts: n ? btn('fill', `바닥 모두 바꾸기 ${f.price ? coin(f.price * n) : ''}`, true) : '<span class="muted">바닥이 모두 바뀌었어요</span>',
       };
     }
-    // 머무는 가게(카페)에서는 분위기가 손님이 시키는 횟수를 정하므로 같이 보여 준다.
+    // 머무는 가게(카페)에서는 분위기가 손님이 채우는 하트의 수를 정하므로 같이 보여 준다.
     const { stay, self } = SHOP_TYPES[G.state.type], issue = layoutIssue(), blocked = blockedSeats();
-    const extra = stay ? ` · 주문 ${rounds()}번` : self ? ` · ${rounds()}곳에 들름` : '';
+    const extra = stay ? ` · 하트 ${rounds()}개` : self ? ` · ${rounds()}곳에 들름` : '';
     return {
       name: '가구를 끌어서 옮겨요',
       sub: issue || blocked ? `<span class="warn">${esc(issue || `자리 ${blocked}개는 길이 막혀 있어요`)}</span>` : `분위기 ${charm()} · 자리 ${seatCount()}개${extra}`,

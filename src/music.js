@@ -147,6 +147,11 @@ const SONGS = {
       ...WISH_VERSE, ...WISH_CHORUS, ['G', 'G5:3'], ['G', '-:3'],
     ],
   },
+  // 카페의 신청곡(아래 playRequest). 이 게임을 위해 새로 지은 다섯 마디
+  request: {
+    bpm: 120, bar: 4, arp: [0, 2, 1, 2, 0, 2, 1, 2], voice: 'felt',
+    bars: [['G', 'D5:1 G5:0.5 B5:0.5 A5:1 G5:1'], ['Em', 'E5:1 G5:0.5 A5:0.5 G5:2'], ['C', 'E5:0.5 G5:0.5 C6:1 B5:1 A5:1'], ['D', 'A5:0.5 B5:0.5 A5:1 F#5:1 D5:1'], ['G', 'G5:3 -:1']],
+  },
 };
 
 const SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -240,8 +245,8 @@ function shake(ctx, out, vol, t) {
 // ctx에 곡을 이어 붙여 주는 연주기. pick(n)은 n번째로 들려줄 곡의 이름을 돌려준다(곡이 끝날 때마다 다시 묻는다).
 // fill(until)을 부를 때마다 그 시각까지의 음을 예약한다.
 export function createPlayer(ctx, pick, startAt = ctx.currentTime + 0.1) {
-  const master = ctx.createGain();
-  master.gain.value = 0.16;
+  const master = ctx.createGain(), LOUD = 0.16;
+  master.gain.value = LOUD;
   master.connect(ctx.destination);
   // 은은한 메아리: 곡의 빠르기에 맞춰 반 박 뒤에 울린다
   const delay = ctx.createDelay(1), feedback = ctx.createGain(), wet = ctx.createGain();
@@ -267,8 +272,15 @@ export function createPlayer(ctx, pick, startAt = ctx.currentTime + 0.1) {
         if (++index === song.events.length) { loopStart += song.seconds; next(); }
       }
     },
+    // secs초 동안 소리를 낮춘다(신청곡이 나오는 동안).
+    duck(secs) {
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setTargetAtTime(LOUD / 5, ctx.currentTime, 0.2);
+      master.gain.setTargetAtTime(LOUD, ctx.currentTime + secs, 0.6);
+    },
     stop() {
       try {
+        master.gain.cancelScheduledValues(ctx.currentTime);
         master.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
         wet.gain.cancelScheduledValues(ctx.currentTime);
         wet.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
@@ -284,6 +296,26 @@ function stopPlayer() {
   clearInterval(timer);
   player.stop();
   player = null;
+}
+
+// 카페의 신청곡: 배경 음악을 낮추고 짧은 곡을 한 번 연주한다. 악기(가구)마다 소리가 다르다. 효과음을 껐으면 안 들린다.
+// type을 안 주면 하던 연주를 그친다(연주하는 동안 가게를 옮기거나 악기를 치웠을 때).
+const PLAYERS = { piano: 'felt', turntable: 'marimba', jukebox: 'bell', musicbox: 'box' };
+let request = null; // 연주하고 있는 신청곡의 소리(GainNode)
+export function playRequest(type) {
+  if (request) {
+    request.gain.setTargetAtTime(0, request.context.currentTime, 0.08);
+    request = null;
+    player?.duck(0);
+  }
+  const ctx = type && G.state.sound ? audioCtx() : null;
+  if (!ctx) return;
+  const { events, beat, seconds } = compile('request'), voice = VOICES[PLAYERS[type]], start = ctx.currentTime + 0.1;
+  request = ctx.createGain();
+  request.gain.value = 0.14;
+  request.connect(ctx.destination);
+  for (const ev of events) pluck(ctx, request, ev, voice, start + ev.beat * beat);
+  player?.duck(seconds);
 }
 
 // 설정과 화면 상태에 맞춰 음악을 켜거나 끈다. 켜는 건 화면을 한 번 누른 뒤에만 된다.

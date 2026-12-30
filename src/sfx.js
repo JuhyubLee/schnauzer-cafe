@@ -23,12 +23,15 @@ const SOUNDS = {
   pop: [[523, 0.04], [784, 0.04], [1047, 0.05], [1568, 0.14]], // 드라이룸에서 뽀송하게 부풀어 나올 때
   ribbon: [[1319, 0.05], [1760, 0.05], [2093, 0.12]],
   foam1: [[784, 0.06], [988, 0.1]], foam2: [[880, 0.06], [1175, 0.1]], foam3: [[1047, 0.07], [1319, 0.07], [1568, 0.07], [2093, 0.2]], // 거품이 모자, 뿔, 왕관이 될 때
+  art0: [[784, 0.06], [1047, 0.12]], art1: [[784, 0.06], [988, 0.06], [1319, 0.14]], art2: [[1047, 0.06], [1319, 0.06], [1568, 0.06], [2093, 0.22]], // 라테에 하트, 나뭇잎, 친구 얼굴이 그려졌을 때
+  cup: [[1760, 0.03], [2093, 0.06]], cut: [[1568, 0.03], [1047, 0.06]], // 잔을 내려놓을 때, 케이크를 반으로 자를 때
 };
 // 기본은 네모난 소리(square)를 0.05 크기로 낸다. 여기 적은 소리만 다르게 낸다 [소리 결, 크기].
 // 종, 놓친 소리, 부탁하는 소리, 치우는 소리는 손님마다 나므로 다른 소리보다 작게 낸다.
 const TONES = {
   bell: ['sine', 0.06], miss: ['square', 0.035], ask: ['triangle', 0.09], clean: ['triangle', 0.09], snap: ['square', 0.03],
   pop: ['triangle', 0.1], ribbon: ['triangle', 0.09], foam1: ['triangle', 0.1], foam2: ['triangle', 0.1], foam3: ['triangle', 0.12],
+  art0: ['triangle', 0.1], art1: ['triangle', 0.1], art2: ['triangle', 0.12], cup: ['triangle', 0.05], cut: ['triangle', 0.08],
 };
 
 // 동물 친구의 목소리. 종마다 다르다. 톱니 소리(목청)를 입 모양의 울림 두 개에 통과시켜 만든다.
@@ -205,7 +208,7 @@ function bloop(ac, t, { bloop: from, vol, dur }) {
 }
 // 뽀글뽀글: n방울이 gap초 사이로 이어진다. 높이와 크기가 조금씩 다르다.
 const bloops = (n, vol, gap, at = 0) => Array.from({ length: n }, (_, i) => ({ at: at + i * gap + Math.random() * gap * 0.6, bloop: 420 + Math.random() * 480, vol: vol * (0.55 + Math.random() * 0.45), dur: 0.05 + Math.random() * 0.05 }));
-// 분식집과 목욕탕에서 나는 소리. 자꾸 나는 것(지글지글, 후루룩, 다시 뿜는 불, 뽀글뽀글, 드라이룸)은 작게 낸다. 크기는 목소리처럼 .omp/voice-check.js로 잰다.
+// 분식집과 목욕탕, 카페에서 나는 소리. 자꾸 나는 것(지글지글, 후루룩, 다시 뿜는 불, 뽀글뽀글, 드라이룸, 책장, 골골)은 작게 낸다. 크기는 목소리처럼 .omp/voice-check.js로 잰다.
 const NOISES = {
   fire: () => [{ freq: [500, 1500, 700], q: 0.7, vol: 0.32, attack: 0.05, dur: 0.6 }], // 화르륵
   puff: () => [{ freq: [500, 1300, 700], q: 0.7, vol: 0.14, attack: 0.05, dur: 0.45 }],
@@ -218,7 +221,16 @@ const NOISES = {
   dry: () => [{ freq: [900, 1100, 850], q: 0.5, vol: 0.055, attack: 0.35, dur: 1.5 }], // 드라이룸의 바람
   brush: () => [{ freq: [2200, 3200, 2600], q: 1, vol: 0.09, attack: 0.04, dur: 0.2 }], // 사각
   puffout: () => [{ freq: [500, 900, 400], q: 0.6, vol: 0.26, attack: 0.008, dur: 0.22 }], // 펑
+  pour: () => [{ freq: [1100, 1500, 1900], q: 1.6, vol: 0.07, attack: 0.06, dur: 0.9 }, ...bloops(4, 0.035, 0.18, 0.05)], // 쪼르르
+  page: () => [{ freq: [2400, 3600, 2200], q: 0.8, vol: 0.05, attack: 0.05, dur: 0.2 }], // 사락
+  purr: () => Array.from({ length: 16 }, (_, i) => ({ at: i * 0.05, freq: [620, 780, 560], q: 1.4, vol: 0.075 * Math.sin((i + 1) / 17 * Math.PI), dur: 0.045 })), // 골골
+  blow: () => [{ freq: [1300, 900, 600], q: 0.6, vol: 0.2, attack: 0.07, dur: 0.4 }], // 후
+  clap: () => Array.from({ length: 34 }, (_, i) => ({ at: i * 0.075 + Math.random() * 0.05, freq: [1500, 1200, 900], q: 0.9, vol: (0.06 + Math.random() * 0.08) * Math.min(1, (34 - i) / 12), attack: 0.003, dur: 0.05 })), // 짝짝짝
 };
+// 카페(cafe.js)에서 난 일을 소리로 낸다.
+export function cafeSound(what) {
+  if (what === 'type') typing(); else if (what === 'photo') sfx('snap'); else if (what === 'munch') sfx('eat'); else if (NOISES[what]) noise(what); else sfx(what);
+}
 // 목욕탕(bath.js)에서 난 일을 소리로 낸다.
 export function bathSound(what) {
   if (what === 'pop') { noise('puffout'); sfx('pop'); } else if (what === 'ribbon') sfx('ribbon'); else if (what === 'photo') sfx('snap'); else if (NOISES[what]) noise(what);
