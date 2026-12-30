@@ -614,7 +614,9 @@ hr { border: 0; border-top: var(--edge); margin: 12px 0; }
 #toast.go { pointer-events: auto; cursor: pointer; } /* 누르면 그 창이 열리는 소식 */
 #toast small { display: block; margin-top: 2px; color: var(--orange-l); }
 #hint[hidden] ~ #toast { top: calc(70px + env(safe-area-inset-top)); } /* 안내 줄이 없으면 그만큼 올려서 작은 폰에서 가게를 덜 덮는다 */
-#sheetWrap:not([hidden]) ~ #toast { top: calc(8px + env(safe-area-inset-top)); } /* 창이 열려 있으면 창 제목을 가리지 않게 위쪽 정보 줄에 띄운다 */
+/* 창이 열려 있으면 창 제목을 가리지 않게 위쪽 정보 줄에 띄운다. 닫기 단추와 겹칠 수 있어서 누르지는 못한다. */
+#sheetWrap:not([hidden]) ~ #toast { top: calc(8px + env(safe-area-inset-top)); pointer-events: none; }
+#sheetWrap:not([hidden]) ~ #toast small { display: none; }
 
 /* ── 요리 창의 나만의 메뉴 ── */
 .row-pair { display: flex; gap: 8px; align-items: stretch; }

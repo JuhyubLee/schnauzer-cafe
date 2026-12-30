@@ -5,7 +5,7 @@ import { $, esc, setText } from './dom.js';
 import { sfx } from './sfx.js';
 import { drawAlley } from './render-alley.js';
 
-export function createAlleyUI({ atlas, icon, coin, toast, news, openSheet, closeSheet, refresh, renderer, openVisit, sendInvite }) {
+export function createAlleyUI({ atlas, icon, coin, toast, openSheet, closeSheet, refresh, renderer, openVisit, sendInvite }) {
   // 창가에 놓을 그림: 만들어 둔 것 가운데 많은 것부터 둘. 모자라면 그 가게의 기본 메뉴로 채운다.
   function goodsOf(shop) {
     const made = Object.entries(shop.stock).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([id]) => RECIPE[id]?.icon || (shop === G.state && recipeOf(id)?.icon)).filter(Boolean);
@@ -66,8 +66,6 @@ export function createAlleyUI({ atlas, icon, coin, toast, news, openSheet, close
           sfx('tap');
           closeSheet();
           refresh();
-          // 점장이 그동안 판 소식이 먼저 떴으면 그 뒤에 이어서 보여 준다(toast는 앞의 알림을 덮는다)
-          news(`${shopNo(type)}호점 ${G.state.shopName}에 왔어요`);
         },
         // 코인이 드는 일이라 같은 단추를 한 번 더 눌러야 연다.
         open(el) {
