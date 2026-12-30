@@ -310,6 +310,7 @@ const BAG_COLORS = { r: null, y: { r: '#ffd34d', R: '#e0a520', y: '#e2432c' } };
 for (const [color, pal] of Object.entries(BAG_COLORS)) {
   put(`schoolbag_${color}`, [...blank(10), '.....r....r.....', '.....r....r.....', '..R..r....r..R..', '..R..r....r..R..', '.....R....R.....'], { outline: false, pal });
   put(`schoolbag_${color}_back`, [...blank(9), '.....r....r.....', '....rrrrrrrr....', '....rrrrrrrr....', '....rRRRRRRr....', '....rrryyrrr....', '....RRRRRRRR....'], { outline: false, pal });
+  put(`schoolbag_${color}_side`, [...blank(10), '...rrr..........', '..rrrrr.........', '..rRRRr.........', '..rryrr.........', '...RRR..........', ...blank(1)], { pal });
 }
 // 매운 것을 먹고 뿜는 불. 오른쪽으로 뿜는 그림이고, render.js가 뒤집거나 돌려 쓴다.
 const FIRE = { outline: false };

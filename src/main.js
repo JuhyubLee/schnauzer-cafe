@@ -1,7 +1,7 @@
 // 시작점: 불러오기, 화면 크기 맞추기, 터치 처리, 매 프레임 갱신.
 import {
   G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf, switchShop,
-  askPlace, moveItem, canMove, askPaint, itemById, rugAt, nearSpot, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSeats, petById, josa,
+  askPlace, moveItem, canMove, askPaint, itemById, rugAt, nearSpot, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSeats, petById, josa, freshLook, guestBook, guestStageOf,
 } from './game.js';
 import { playAt, petSpot, playmate } from './play.js';
 import { pcGuest, pcFree, pcPlan, pcSit, pcHelp, pcUseStation, pcClean, messAt } from './pc.js';
@@ -12,6 +12,7 @@ import { savePhoto } from './album.js';
 import { FURN, SHOP_TYPES, PC_PURPOSES, GUESTS, BATH_WASHERS, fmtTime, widthOf, worksIn, noteOf } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
 import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect, bubbleLift } from './render.js';
+import { createOutside } from './outside.js';
 import { initUI } from './ui.js';
 import { sfx, leaveAudio, enterAudio, renewAudio, audioStuck } from './sfx.js';
 import { syncMusic } from './music.js';
@@ -21,6 +22,7 @@ import { restoreMirrored, onBack, onActive } from './device.js';
 await restoreMirrored('schnauzer-cafe-');
 load();
 const canvas = document.getElementById('cv');
+const outCanvas = document.getElementById('out');
 const stage = document.getElementById('stage');
 const atlas = buildAtlas();
 
@@ -33,6 +35,7 @@ on('custom', id => {
 });
 
 const renderer = createRenderer(canvas, atlas);
+const outside = createOutside(outCanvas, atlas);
 const ui = initUI({ atlas, renderer });
 
 // ── 화면 크기: 픽셀이 뭉개지지 않게 기기 픽셀 기준 정수배로 맞춘다 ──
@@ -43,9 +46,17 @@ function fit() {
   const room = Math.min((stage.clientWidth - 6) * dpr / w, (stage.clientHeight - 6) * dpr / h); // 6: 테두리 두께
   let scale = room >= 2 ? Math.floor(room) : room;
   if (G.edit) scale = Math.max(scale, Math.min(room, playScale)); else playScale = scale;
-  canvas.style.width = `${(w * scale) / dpr}px`;
-  canvas.style.height = `${(h * scale) / dpr}px`;
+  const one = scale / dpr; // 게임의 1px
+  canvas.style.width = `${w * one}px`;
+  canvas.style.height = `${h * one}px`;
+  // 바깥 풍경은 가게와 픽셀 칸을 맞춘다: 가게의 왼쪽 위가 바깥 캔버스의 칸 (x, y)에 딱 놓이게 바깥 캔버스를 조금 당긴다.
+  const around = stage.getBoundingClientRect(), shop = canvas.getBoundingClientRect(), left = shop.left - around.left, top = shop.top - around.top;
+  const x = Math.ceil(left / one), y = Math.ceil(top / one), outW = Math.ceil(around.width / one) + 2, outH = Math.ceil(around.height / one) + 2;
+  outside.fit({ w: outW, h: outH, shop: { x, y, w, h } });
+  Object.assign(outCanvas.style, { left: `${left - x * one}px`, top: `${top - y * one}px`, width: `${outW * one}px`, height: `${outH * one}px` });
+  drawOutside(performance.now()); // 크기를 바꾸면 그림이 지워진다. 다음 프레임까지 비어 보이지 않게 바로 그린다
 }
+const drawOutside = now => outside.draw({ sky: renderer.sky(), time: now / 1000, type: G.state.type, name: G.state.shopName, dim: (G.home || G.state).dim, pick: freshLook });
 new ResizeObserver(fit).observe(stage);
 on('resize', fit);
 
@@ -56,17 +67,23 @@ const toView = e => {
 };
 const inRect = (p, x, y, w, h) => p.x >= x && p.x < x + w && p.y >= y && p.y < y + h;
 
-// 누른 곳의 동물 친구: 겹쳐 있으면 가까운 쪽. 선물을 물고 있으면 말풍선까지 눌린다.
+// 누른 곳의 동물 친구: 겹쳐 있으면 가까운 쪽. 선물을 물고 있으면 선물까지 눌린다.
 function petAt(p) {
   let pet = null, petD = Infinity;
   for (const q of G.world.pets) {
     if (q.state === 'bath') continue; // 씻는 중이라 몸이 안 보인다
-    const at = petSpot(q), x = PAD + at.x * TILE, y = WALL_H + at.y * TILE - at.up, up = q.gift ? 22 : 6;
-    if (!inRect(p, x - 3, y - up, TILE + 6, TILE + up + 2)) continue;
+    const at = petSpot(q), x = PAD + at.x * TILE, y = WALL_H + at.y * TILE - at.up, side = q.gift ? 8 : 3;
+    if (!inRect(p, x - side, y - 6, TILE + side * 2, TILE + 8)) continue;
     const d = Math.hypot(p.x - (x + 8), p.y - (y + 8));
     if (d < petD) { pet = q; petD = d; }
   }
   return pet;
+}
+
+// 손님을 눌렀을 때 보여 줄 글: 도감에 있는 사람이면 이름을 부른다. label: 온 까닭(없는 가게도 있다)
+function guestLine({ look }, label) {
+  const known = guestBook().find(g => g.look === look), what = label || (known ? guestStageOf(known) : '처음 보는 손님');
+  return known ? `${josa(known.name, '이에요', '예요')} · ${what}` : josa(what, '이에요', '예요');
 }
 
 // ── PC방 ──
@@ -87,7 +104,16 @@ function pcSeatAt(p, seats) {
   }
   return best;
 }
-// 기다리는 손님이나 빈자리를 누르면 앉히고, 부탁하는 손님을 누르면 들어주고, 어질러진 자리를 누르면 치운다. 할 일이 있었으면 true.
+// 부탁하는 손님을 누르면 들어주고, 어질러진 자리를 누르면 치운다. 말풍선은 뒷줄 손님 위에 겹쳐 떠서, 몸보다 말풍선을 먼저 본다. 할 일이 있었으면 true.
+function pcAnswer(p) {
+  const asking = G.world.customers.filter(c => c.state === 'pc_request');
+  const calls = [...asking.map(c => c.seat), ...pcSeats().filter(s => messAt(s.id))];
+  const above = renderer.callAt(p), call = calls.find(s => s.id === above) || pcSeatAt(p, calls);
+  if (!call) return false;
+  if (messAt(call.id)) pcClean(call.id, true); else pcHelp(asking.find(c => c.seat.id === call.id), true);
+  return true;
+}
+// 기다리는 손님이나 빈자리를 누르면 앉히고, 가구나 이용하는 손님을 누르면 하는 일을 알려 준다. 할 일이 있었으면 true.
 function pcTap(p, pet) {
   const guest = pcGuest();
   if (pcGuestAt(p)) {
@@ -96,24 +122,17 @@ function pcTap(p, pet) {
     else ui.toast(G.world.mess.length ? '그릇이 남은 자리를 치우면 앉을 수 있어요' : '지금은 앉을 자리가 없어요. 조금만 기다려 주세요');
     return true;
   }
-  // 말풍선이 뜬 자리(부탁하는 손님, 치울 자리). 말풍선은 뒷줄 손님 위에 겹쳐 떠서, 몸보다 말풍선을 먼저 본다.
-  const users = G.world.customers.filter(c => c.state === 'pc_request' || c.state === 'pc_use');
-  const calls = [...users.filter(c => c.state === 'pc_request').map(c => c.seat), ...pcSeats().filter(s => messAt(s.id))];
-  const call = calls.find(s => inRect(p, PAD + s.tx * TILE - 2, WALL_H + s.ty * TILE - 22, TILE + 4, 22)) || pcSeatAt(p, calls);
-  if (call) {
-    if (messAt(call.id)) pcClean(call.id, true); else pcHelp(users.find(c => c.seat.id === call.id), true);
-    return true;
-  }
+  if (pcAnswer(p)) return true;
   const free = guest && pcSeatAt(p, pcFree());
   if (free) { pcSit(guest, free.id); return true; }
   if (pet || G.visit) return false;
   const it = renderer.pickItem(p.x, p.y), f = FURN[it?.type];
   if (f?.pcDesk || f?.pcService) {
-    if (!pcUseStation(it)) { sfx('tap'); ui.openCook(null, 'pcStock'); }
+    if (!pcUseStation(it)) { sfx('tap'); ui.openCook(null, 'stock'); }
     return true;
   }
-  const seat = pcSeatAt(p, pcSeats()), user = seat && users.find(c => c.seat.id === seat.id);
-  if (seat) ui.toast(user ? `${PC_PURPOSES[user.purpose].label}이에요. 다 쓰면 이용료를 내고 가요` : '빈자리예요. 손님이 오면 여기에 앉혀 주세요');
+  const seat = pcSeatAt(p, pcSeats()), user = seat && G.world.customers.find(c => c.state === 'pc_use' && c.seat.id === seat.id);
+  if (seat) ui.toast(user ? `${guestLine(user, PC_PURPOSES[user.purpose].label)}. 다 쓰면 이용료를 내고 가요` : '빈자리예요. 손님이 오면 여기에 앉혀 주세요');
   return !!seat;
 }
 // 기다리는 손님을 끌고 다닌다. 그사이 친구가 데려갔으면 놓친 것이다.
@@ -151,21 +170,24 @@ function rubTo(p) {
   if (c) rubBath(c, Math.min(d, MAX_RUB));
 }
 // 손님이나 씻고 있는 친구를 눌렀을 때 보여 줄 글
-function bathLine({ kind, friend, clean, pet: { act, need } }) {
+function bathLine(c) {
+  const { kind, friend, clean, pet: { act, need } } = c;
   if (friend != null) return `${josa(petById(friend).name, '이', '가')} 씻는 중이에요`;
   if (act === 'hold' && need === 'dryer') return '드라이룸이 비기를 기다려요. 드라이룸은 욕조 두 개에 하나가 알맞아요';
   if (act === 'hold' && BATH_WASHERS.includes(need) && !clean) return '씻을 자리가 비기를 기다려요. 욕조를 더 놓으면 덜 기다려요';
-  return josa(GUESTS.bath[kind].label, '이에요', '예요');
+  return guestLine(c, GUESTS.bath[kind].label);
 }
-// 부탁하는 손님을 누르면 들어주고, 거품이 난 손님을 톡 누르면 조금 문지르고, 가구를 누르면 하는 일을 알려 준다. 할 일이 있었으면 true.
+// 부탁하는 손님을 누르면 들어준다. 줄 샴푸가 없는 손님의 말풍선이 솥을 덮고 있으면 솥을 누른 것으로 친다. 할 일이 있었으면 true.
+function bathAnswer(p) {
+  const asking = bathGuestAt(p, c => c.request);
+  if (!asking || (asking.request === 'soap' && !(G.state.stock[asking.order] > 0) && renderer.pickItem(p.x, p.y)?.type === 'stove')) return false;
+  bathHelp(asking, true);
+  return true;
+}
+// 거품이 난 손님을 톡 누르면 조금 문지르고, 가구를 누르면 하는 일을 알려 준다. 할 일이 있었으면 true.
 function bathTap(p, pet) {
-  const { customers } = G.world, asking = bathGuestAt(p, c => c.request), it = renderer.pickItem(p.x, p.y);
-  if (asking) {
-    // 줄 샴푸가 없는 손님의 말풍선이 솥을 덮고 있으면 솥을 누른 것으로 친다.
-    if (it?.type === 'stove' && asking.request === 'soap' && !(G.state.stock[asking.order] > 0)) return false;
-    bathHelp(asking, true);
-    return true;
-  }
+  if (bathAnswer(p)) return true;
+  const { customers } = G.world, it = renderer.pickItem(p.x, p.y);
   const foam = bathGuestAt(p, soapy);
   if (foam) { rubBath(foam, TAP_RUB); return true; }
   if (pet || it?.type === 'stove') return false;
@@ -177,30 +199,16 @@ function bathTap(p, pet) {
   return true;
 }
 
-function playTap(p) {
-  const w = G.world;
-  // 친구와 노는 동안에는 바닥을 누른 곳으로 공을 던지거나 낚싯대를 드리운다. 재주를 가르칠 때는 아무 데나 눌러도 된다.
-  if (w.play) {
-    const t = tileAt(p.x, p.y);
-    playAt(t.x, Math.max(0, t.y));
-    return;
-  }
-
-  // 다 된 요리는 말풍선을 눌러도 꺼낸다.
-  for (const st of stoves()) {
-    if (cookState(st) === 'done' && inRect(p, PAD + st.x * TILE, WALL_H + st.y * TILE - 28, TILE, 28 + TILE)) {
-      collect(st.id);
-      return;
-    }
-  }
-
-  const pet = petAt(p);
-  if (SHOP_TYPES[G.state.type].pc && pcTap(p, pet)) return;
-  if (SHOP_TYPES[G.state.type].bath && bathTap(p, pet)) return;
-
-  // 말풍선이 뜬 손님(기다리는 손님, 부탁하는 손님, 편의점에서는 계산을 기다리는 손님): 말풍선까지 포함해서 가장 가까운 손님
+// 다 된 것은 말풍선을 눌러도 꺼낸다. 꺼냈으면 true.
+function takeTap(p) {
+  const done = stoves().find(st => cookState(st) === 'done' && inRect(p, PAD + st.x * TILE, WALL_H + st.y * TILE - 28, TILE, 28 + TILE));
+  if (done) collect(done.id);
+  return !!done;
+}
+// 말풍선이 뜬 손님(기다리는 손님, 부탁하는 손님, 편의점에서는 계산을 기다리는 손님)을 누르면 챙긴다. 말풍선까지 포함해서 가장 가까운 손님. 할 일이 있었으면 true.
+function serveTap(p) {
   let best = null, bestD = Infinity;
-  for (const c of w.customers) {
+  for (const c of G.world.customers) {
     if (c.state !== 'wait' && c.state !== 'pay' && c.state !== 'ask') continue;
     const lift = c.state === 'pay' ? 0 : bubbleLift(c);
     const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE, up = 30 + lift;
@@ -208,12 +216,28 @@ function playTap(p) {
     const d = Math.hypot(p.x - (x + 8), p.y - (y - 6 - lift));
     if (d < bestD) { best = c; bestD = d; }
   }
-  if (best) {
-    // 시킨 것이 아직 없는 손님의 말풍선이 만드는 기구를 덮고 있으면 기구를 누른 것으로 친다(새 가게의 첫 화구가 그 자리다).
-    const behind = best.state === 'wait' && !(G.state.stock[best.order] > 0) && renderer.pickItem(p.x, p.y);
-    if (behind?.type !== 'stove') { ({ pay: checkout, ask: help, wait: serve })[best.state](best, true); return; }
-  }
+  // 시킨 것이 아직 없는 손님의 말풍선이 만드는 기구를 덮고 있으면 기구를 누른 것으로 친다.
+  if (!best || (best.state === 'wait' && !(G.state.stock[best.order] > 0) && renderer.pickItem(p.x, p.y)?.type === 'stove')) return false;
+  ({ pay: checkout, ask: help, wait: serve })[best.state](best, true);
+  return true;
+}
 
+function playTap(p) {
+  const w = G.world, { pc, bath } = SHOP_TYPES[G.state.type];
+  // 친구와 노는 동안에는 바닥을 누른 곳으로 공을 던지거나 낚싯대를 드리운다. 그동안에도 말풍선이 뜬 것은 누르면 챙긴다.
+  // 재주를 가르칠 때는 아무 데나 눌러도 된다.
+  if (w.play) {
+    if (w.play.kind !== 'train' && (takeTap(p) || (pc && pcAnswer(p)) || (bath && bathAnswer(p)) || serveTap(p))) return;
+    const t = tileAt(p.x, p.y);
+    playAt(t.x, Math.max(0, t.y));
+    return;
+  }
+  if (takeTap(p)) return;
+
+  const pet = petAt(p);
+  if (pc && pcTap(p, pet)) return;
+  if (bath && bathTap(p, pet)) return;
+  if (serveTap(p)) return;
   if (pet) { petPet(pet.id); return; }
 
   if (G.visit) return; // 구경 중에는 남의 화구와 액자를 건드리지 않는다
@@ -226,7 +250,7 @@ function playTap(p) {
   // 진열하는 가게의 마네킹: 누르면 입힐 것을 고른다. 비어 있을 때 떠 있는 말풍선까지 받는다.
   if (SHOP_TYPES[G.state.type].display) {
     const stand = G.state.items.find(i => FURN[i.type].show
-      && inRect(p, PAD + i.x * TILE, WALL_H + i.y * TILE - (i.show ? 0 : 18), TILE, TILE + (i.show ? 0 : 18)));
+      && inRect(p, PAD + i.x * TILE, WALL_H + i.y * TILE - (i.show ? 7 : 25), TILE, TILE + (i.show ? 7 : 25)));
     if (stand) { sfx('tap'); ui.openDisplay(stand.id); return; }
   }
   // 편의점: 진열대나 냉장고를 누르면 창고의 물건을 채우고(위에 뜬 상자 말풍선까지 받는다), 계산대를 누르면 맨 앞 손님을 계산한다.
@@ -241,10 +265,10 @@ function playTap(p) {
       return;
     }
   }
-  // 말풍선이 없는 분식 손님을 누르면 어떤 손님인지 알려 준다
-  const diner = w.customers.find(c => c.kind && ['eat', 'rest', 'nibble'].includes(c.state) && inRect(p, PAD + c.x * TILE - 1, WALL_H + c.y * TILE - 8, TILE + 2, TILE + 8));
-  if (diner) { sfx('tap'); ui.toast(`${GUESTS[G.state.type][diner.kind].label}이에요`); return; }
+  // 말풍선이 없는 손님을 누르면 누구인지 알려 준다. 걸어가는 손님은 그 아래에 가구가 없을 때만 눌린다.
   const it = renderer.pickItem(p.x, p.y);
+  const guest = w.customers.find(c => (['eat', 'rest', 'nibble'].includes(c.state) || !it) && c.state !== 'fit' && inRect(p, PAD + c.x * TILE - 1, WALL_H + c.y * TILE - 8, TILE + 2, TILE + 8));
+  if (guest) { sfx('tap'); ui.toast(guestLine(guest, GUESTS[G.state.type]?.[guest.kind]?.label)); return; }
   if (FURN[it?.type]?.use === 'toy') { ui.play(playmate()); return; }
   // 분식의 정수기, 단무지 통, 어묵 통 같은 것: 기다리는 손님이 있으면 챙기고, 없으면 하는 일을 알려 준다
   if (FURN[it?.type]?.role && worksIn(G.state.type, it.type)) { useStation(it); return; }
@@ -320,14 +344,14 @@ function paintAt(e) {
 // 손가락은 하나만 따라간다. 끄는 중에 닿은 다른 손가락(폰을 쥔 엄지)은 모른 척한다. isPrimary면 앞의 손가락은 이미 다 떨어진 것이다.
 let press = null;
 stage.addEventListener('pointerdown', e => {
-  const edit = G.edit;
-  if ((!edit && e.target !== canvas) || (press?.moved && !e.isPrimary)) return;
+  if (press?.moved && !e.isPrimary) return;
+  const edit = G.edit, away = !edit && e.target !== canvas; // away: 가게 밖의 골목에서 시작한 누르기. 옆으로 밀어 가게를 넘기는 것만 받는다
   stage.setPointerCapture(e.pointerId);
   const p = toView(e);
   // 가구나 PC방 손님을 누른 채 끌거나, 목욕탕에서 거품을 문지르거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.
-  const it = renderer.pickItem(p.x, p.y), guest = pcGuestAt(p)?.id ?? null, grab = edit ? grabAt(p) : null;
-  const rub = !edit && !G.world.play && SHOP_TYPES[G.state.type].bath && !!bathGuestAt(p, soapy, RUB_SLACK);
-  press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, swipe: !edit && !it && !rub && guest == null, guest, rub, at: p, last: p, grab, from: grab && { x: grab.x, y: grab.y } };
+  const it = !away && renderer.pickItem(p.x, p.y), guest = away ? null : pcGuestAt(p)?.id ?? null, grab = edit ? grabAt(p) : null;
+  const rub = !edit && !away && !G.world.play && SHOP_TYPES[G.state.type].bath && !!bathGuestAt(p, soapy, RUB_SLACK);
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, away, swipe: !edit && !it && !rub && guest == null, guest, rub, at: p, last: p, grab, from: grab && { x: grab.x, y: grab.y } };
   if (edit) edit.hot = grab?.id ?? null;
   if (edit?.floor) paintAt(e);
 });
@@ -342,7 +366,7 @@ stage.addEventListener('pointermove', e => {
 });
 stage.addEventListener('pointerup', e => {
   if (press?.id !== e.pointerId) return;
-  const { x, y, moved, swipe, grab } = press, edit = G.edit;
+  const { x, y, moved, swipe, grab, away } = press, edit = G.edit;
   press = null;
   if (G.world.pcHeld) { pcDrop(); return; }
   if (edit) edit.hot = null;
@@ -367,7 +391,7 @@ stage.addEventListener('pointerup', e => {
     } else ui.toast(dx < 0 ? '다음 가게가 없어요' : '이전 가게가 없어요');
     return;
   }
-  if (moved || G.edit?.floor) return;
+  if (moved || away || G.edit?.floor) return;
   if (G.edit) editTap(toView(e)); else playTap(toView(e));
 });
 stage.addEventListener('pointercancel', e => {
@@ -455,6 +479,7 @@ function frame(now) {
   last = now;
   tick(dt);
   renderer.draw();
+  drawOutside(now);
   takeShot();
   if ((uiT += dt) > 0.25) { uiT = 0; ui.refresh(); checkAudio(); }
   if (G.state.started && !G.visit && saveText() !== saved) saved = save();

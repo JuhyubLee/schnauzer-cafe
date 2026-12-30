@@ -457,7 +457,7 @@ export const BATH_ART = ART;
 
 // ───── 씻는 동물의 모습 ─────
 // 꾸질꾸질(dirty) → 쭈글쭈글(wet) → 뽀송(fluff). 종마다 새로 그리지 않고, 지금 있는 그림(sprites.js의 PET_ROWS와 PET_LEGS)의 털 칸을 고쳐서 만든다.
-// body: 몸 11줄, legs: 다리 3줄. 글자는 sprites.js의 동물 그림과 같은 역할이다(g G l s w가 털).
+// body: 몸 11줄, legs: 다리(짧은 종은 2줄, 보통 3줄, 긴 종은 4줄). 글자는 sprites.js의 동물 그림과 같은 역할이다(g G l s w가 털).
 const isFur = ch => 'gGlsw'.includes(ch);
 const HEAD_X = 6; // 이 칸부터 오른쪽이 머리
 const join = grid => grid.map(r => r.join(''));

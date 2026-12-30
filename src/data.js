@@ -38,7 +38,7 @@ export const RECIPES = [
   { id: 'jeans', name: '청바지', icon: 'f_jeans', lv: 5, cost: 160, time: 900, n: 10, price: 36, xp: 45, shop: 'clothes', worn: { bottom: '#5b9bd8' } },
   { id: 'dress', name: '원피스', icon: 'f_dress', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70, shop: 'clothes', worn: { top: ['#f7a8a0', '#e07a78'], skirt: '#f7a8a0' } },
   { id: 'coat', name: '코트', icon: 'f_coat', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110, shop: 'clothes', worn: { top: ['#9a6842', '#6b4329'] } },
-  { id: 'hanbok', name: '한복', icon: 'f_hanbok', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, shop: 'clothes', worn: { top: ['#ffd34d', '#e0a520'], bottom: '#e2432c' } },
+  { id: 'hanbok', name: '한복', icon: 'f_hanbok', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, shop: 'clothes', worn: { top: ['#ffd34d', '#e0a520'], skirt: '#e2432c' } },
   // 편의점(4호점). keep: 놓이는 곳. 'cold'는 냉장고·냉동고에, 안 적은 것은 진열대에 놓인다.
   { id: 'water', name: '생수', icon: 'f_water', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3, shop: 'conv', keep: 'cold' },
   { id: 'samgak', name: '삼각김밥', icon: 'f_samgak', lv: 1, cost: 20, time: 40, n: 5, price: 9, xp: 5, shop: 'conv' },
@@ -405,17 +405,15 @@ export const WEEKLY = {
 };
 export const WEEKLY_COUNT = 3;
 
-// 손님 도감. 이름과 보상은 개인정보가 아니라 게임 안에서만 쓰는 고정 목록이다.
-export const GUEST_BOOK_MAX = 12;
-export const GUEST_NAMES = [
-  '모카', '두부', '구름', '보리', '코코', '호두', '라떼', '밤이',
-  '구슬', '토리', '콩이', '소금', '초코', '단추', '하루', '몽실',
-  '별이', '누리', '자두', '유자',
-];
+// 손님 도감. 얼굴 하나가 한 사람이고, 여섯 가게 어디서나 같은 이름이다. GUEST_NAMES의 차례가 손님 그림의 번호(sprites-people.js의 PEOPLE)라서 바꾸지 않는다.
+// 이름과 보상은 개인정보가 아니라 게임 안에서만 쓰는 고정 목록이다.
+export const GUEST_NAMES = ['모카', '두부', '구름', '보리', '코코', '호두', '라떼', '밤이', '구슬', '토리', '콩이', '소금'];
+export const GUEST_BOOK_MAX = GUEST_NAMES.length;
+// '단골'은 카페·PC방·목욕탕에서 끝까지 잘 챙긴 손님을 부르는 말이라 여기서는 쓰지 않는다.
 export const GUEST_MILESTONES = [
   { visits: 1, name: '얼굴 익은 손님', stamps: 0 },
   { visits: 3, name: '다시 온 손님', stamps: 1 },
-  { visits: 6, name: '단골', stamps: 2 },
+  { visits: 6, name: '자주 오는 손님', stamps: 2 },
   { visits: 10, name: '가게 친구', stamps: 5 },
 ];
 
@@ -428,7 +426,7 @@ export const GIFTS_PER_DAY = 3;
 export const MAX_PINNED_FRIENDS = 3;
 
 // 앱 정보. 버전은 스토어에 올릴 때마다 올린다(android/app/build.gradle, ios 프로젝트와 같이).
-export const APP_VERSION = '2.4.0';
+export const APP_VERSION = '2.5.0';
 // 웹 버전이 있는 주소. 초대장 링크와 개인정보 처리방침이 여기에 있다. 바꾸면 이미 보낸 초대장이 안 열린다.
 export const SITE_URL = 'https://juhyublee.github.io/schnauzer-cafe/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
@@ -550,32 +548,32 @@ export const PHOTO_MAX_CHARS = 12000;
 const FOOD_TIERS = { quick: '간단 메뉴', meal: '든든 메뉴', special: '특별 메뉴' };
 export const SHOP_TYPES = {
   bunsik: {
-    name: '분식', icon: 'f_tteok', make: '요리', unit: '그릇', maker: { name: '화구', sprite: 'stove', pan: true }, look: { wall: 'orange', floor: 'tile' },
+    name: '분식', icon: 'f_tteok', make: '요리', unit: '그릇', maker: { name: '화구', sprite: 'stove', pan: true }, look: { wall: 'orange', floor: 'tile' }, awning: ['#f58a1f', '#fff7ea', '#cf6410'],
     eat: 16, roles: ['water', 'radish', 'eomuk', 'tv', 'togo', 'pan'],
     trait: '손님마다 사정이 달라요. 매워하면 물을, 찾으면 단무지를 챙겨 줘요.',
     custom: { item: '메뉴', sample: '마라탕', tiers: FOOD_TIERS, mix: 'tteok', templates: ['bowl', 'plate', 'cup', 'blank'] },
   },
   cafe: {
-    name: '카페', icon: 'f_latte', make: '요리', unit: '개', stay: true, maker: { name: '커피 머신', sprite: 'espresso' }, look: { wall: 'sage', floor: 'parquet' },
+    name: '카페', icon: 'f_latte', make: '요리', unit: '개', stay: true, maker: { name: '커피 머신', sprite: 'espresso' }, look: { wall: 'sage', floor: 'parquet' }, awning: ['#c98a7a', '#fff1ea', '#a56a5c'],
     trait: '손님이 머물며 여러 번 시켜요. 끝까지 챙기면 단골이 돼요.',
     custom: { item: '메뉴', sample: '딸기 라테', tiers: FOOD_TIERS, templates: ['cup', 'plate', 'bowl', 'blank'] },
     opens: { after: 'bunsik', lv: 12, price: 15000 },
   },
   clothes: {
-    name: '옷가게', icon: 'f_tshirt', make: '만들기', unit: '벌', stand: true, display: true, maker: { name: '재봉틀', sprite: 'sewing', cloth: true }, look: { wall: 'lilac', floor: 'carpet' },
+    name: '옷가게', icon: 'f_tshirt', make: '만들기', unit: '벌', stand: true, display: true, maker: { name: '재봉틀', sprite: 'sewing', cloth: true }, look: { wall: 'lilac', floor: 'carpet' }, awning: ['#9a7fc4', '#f4ecff', '#7a5fa6'],
     trait: '마네킹에 입힌 옷이 잘 팔려요. 손님이 입어 보고 입은 채로 나가요.',
     custom: { item: '옷', sample: '멜빵바지', tiers: { quick: '간단한 옷', meal: '멋진 옷', special: '특별한 옷' }, templates: ['shirt', 'dress', 'blank'] },
     opens: { after: 'cafe', lv: 12, price: 20000 },
   },
   conv: {
-    name: '편의점', icon: 'f_samgak', make: '발주', unit: '개', stand: true, self: true, maker: { name: '발주대', sprite: 'orderdesk' }, look: { wall: 'sky', floor: 'vinyl' },
+    name: '편의점', icon: 'f_samgak', make: '발주', unit: '개', stand: true, self: true, maker: { name: '발주대', sprite: 'orderdesk' }, look: { wall: 'sky', floor: 'vinyl' }, awning: ['#5b9bd8', '#f1f8ff', '#3f6fb3'],
     trait: '손님이 직접 골라 담아요. 진열대를 채우고 계산해 줘요.',
     words: { done: '도착', take: '받기', stocked: '창고에 넣었어요', first: '주문해' },
     custom: { item: '상품', sample: '옛날 과자', tiers: { quick: '간단 상품', meal: '인기 상품', special: '특별 상품' }, templates: ['blank', 'cup', 'bowl'] },
     opens: { after: 'clothes', lv: 12, price: 30000 },
   },
   pc: {
-    name: 'PC방', icon: 'pi_pc', navIcon: 'f_ramen', make: '요리', unit: '개', pc: true, look: { wall: 'pcgrid', floor: 'pccarpet' },
+    name: 'PC방', icon: 'pi_pc', navIcon: 'f_ramen', make: '요리', unit: '개', pc: true, look: { wall: 'pcgrid', floor: 'pccarpet' }, awning: ['#4a5ab8', '#dfe6ff', '#333f86'],
     maker: { name: '라면 조리기', sprite: 'cooker' },
     trait: '손님을 자리에 앉히고 라면을 끓여 줘요. 잘 챙긴 손님은 단골이 돼요.',
     words: { stocked: '만들어 뒀어요' },
@@ -583,7 +581,7 @@ export const SHOP_TYPES = {
     opens: { after: 'conv', lv: 12, price: 40000 },
   },
   bath: {
-    name: '목욕탕', icon: 'bi_bath', navIcon: 'f_berryshampoo', make: '만들기', unit: '개', bath: true, look: { wall: 'bathwall', floor: 'bathtile' },
+    name: '목욕탕', icon: 'bi_bath', navIcon: 'f_berryshampoo', make: '만들기', unit: '개', bath: true, look: { wall: 'bathwall', floor: 'bathtile' }, awning: ['#63b3a0', '#effbf6', '#3f8a78'],
     maker: { name: '샴푸 솥', sprite: 'soappot', foam: true }, roles: ['towel', 'duck', 'shampoo', 'milk', 'bubble'],
     trait: '흙투성이 손님을 씻기고 말려요. 뽀송하게 부풀면 데려가요.',
     words: { stocked: '만들어 뒀어요' },
@@ -612,11 +610,12 @@ export const POSE_TIME = 1.5; // 새 옷을 입고 나와 탈의실 앞에서 �
 // seat: 앉거나 서는 자리의 종류(의자의 sits나, 곁에 서는 가구의 role), needs: 놓여 있어야 오는 가구의 role, weight: 오는 비율
 // again: 한 그릇 더 시킨다, two: 둘이 같이 온다. 가구를 놓을 때마다 손님이 한 종류씩 는다.
 // 목욕탕(bath)에서는 needs가 가구의 role이나 station이고, course가 그 손님의 동물이 차례로 들르는 곳(station)이다.
+// looks: 그 까닭에 어울리는 얼굴들(GUEST_NAMES의 번호). 안 적으면 누구나 온다
 export const GUESTS = {
   bunsik: {
     meal: { label: '한 끼 먹으러 온 손님', seat: 'stool', weight: 4 },
     spicy: { label: '매운맛에 도전하는 손님', seat: 'stool', weight: 3 },
-    pair: { label: '하굣길 친구 둘', seat: 'bench', weight: 3, two: true },
+    pair: { label: '하굣길 친구 둘', seat: 'bench', weight: 3, two: true, looks: [0, 1, 2, 3, 4, 5, 9] },
     eomuk: { label: '어묵 먹으러 온 손님', seat: 'eomuk', weight: 1 },
     solo: { label: '혼자 와서 TV 보는 손님', seat: 'stool', needs: 'tv', weight: 2, again: true },
     togo: { label: '포장하러 온 손님', seat: 'togo', weight: 1.2 },
@@ -637,8 +636,8 @@ export const REQUESTS = {
   radish: { from: 'radish', icon: 'i_radish', hint: '단무지를 찾아요. 손님을 누르면 가져다줘요' },
   bill: { from: null, icon: 'pay', hint: '다 먹었대요. 손님을 누르면 꼬치를 세고 돈을 받아요' },
 };
-// 그 가게에 놓으면 새로운 손님이 오는 가구인지(누구나 앉는 스툴은 빼고)
-export const bringsGuest = (shopType, { role, sits, station }) => Object.values(GUESTS[shopType] || {}).some(k => [k.seat, k.needs].some(x => x && x !== 'stool' && (x === role || x === sits || x === station)));
+// 그 가게에 놓으면 새로 오는 손님(누구나 앉는 스툴은 빼고). 그런 가구가 아니면 undefined
+export const guestOf = (shopType, { role, sits, station }) => Object.values(GUESTS[shopType] || {}).find(k => [k.seat, k.needs].some(x => x && x !== 'stool' && (x === role || x === sits || x === station)));
 export const ASK_TIME = 18; // 부탁을 들어줄 때까지 기다려 주는 시간(초). 못 들어줘도 하던 것을 마저 한다
 export const ASK_TIP = 0.15; // 부탁을 들어주면 음식값의 이만큼을 더 받는다
 export const EOMUK_PRICE = 2; // 어묵 꼬치 하나의 값
@@ -792,6 +791,7 @@ export const EXPAND_DIRS = { up: '위로', down: '아래로', left: '왼쪽으�
 // 누적 경험치 기준. LEVEL_XP[i] 이상이면 레벨 i+1. 메뉴·가구·넓히기는 이 표의 마지막 레벨(TOP_LEVEL)까지에서 다 열린다.
 export const LEVEL_XP = [0, 20, 60, 140, 280, 500, 850, 1400, 2200, 3400, 5200, 8000];
 export const TOP_LEVEL = LEVEL_XP.length;
+export const levelReward = lv => 50 * lv; // 레벨이 오르면 받는 코인
 // 그 뒤로도 레벨은 끝없이 오른다(2026-11-16 사용자). 새로 열리는 것은 없고 레벨 선물만 받는다.
 // TOP_LEVEL 다음 레벨은 LATER_XP만큼, 그다음부터는 레벨마다 LATER_STEP씩 더 모아야 오른다(하루 30분쯤이면 3~4일에 한 레벨).
 export const LATER_XP = 3000;

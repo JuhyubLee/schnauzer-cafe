@@ -29,7 +29,7 @@ export function createVisitUI({ toast, openSheet, closeSheet, refresh, coin, clo
 
   // 가게로 구경을 간다. 서버에 더 새로운 모습이 있으면 그 모습으로 간다. 갈 수 없으면 알려 주고 false.
   async function visit(snap) {
-    if (isBlocked(snap.s)) { toast('차단한 가게예요. 놀러 가기에서 차단을 풀 수 있어요'); sfx('err'); return false; }
+    if (isBlocked(snap.s)) { toast('차단한 가게예요. 골목의 놀러 가기에서 차단을 풀 수 있어요'); sfx('err'); return false; }
     toast('가게로 가는 중이에요');
     const fresh = await latestOf(snap);
     if (!fresh) { toast('운영자가 가려 둔 가게라서 볼 수 없어요'); sfx('err'); return false; }
@@ -100,6 +100,8 @@ export function createVisitUI({ toast, openSheet, closeSheet, refresh, coin, clo
   }
   const syncShop = keepalive => pushShop(keepalive).then(tell);
 
+  // 공유가 꺼져 있으면 초대장을 보내기 전에 켤지 먼저 묻는다.
+  const invite = () => { if (sharing()) sendInvite(); else askSharing(sendInvite); };
   async function sendInvite() {
     const url = inviteLink(await encode(makeSnapshot()));
     const text = `${G.state.shopName}에 놀러 오세요!`;
@@ -115,7 +117,7 @@ export function createVisitUI({ toast, openSheet, closeSheet, refresh, coin, clo
     openSheet('최신 모습 공유', `<div class="stack">
         <p>초대장을 받은 친구가 올 때마다 <b>그때의 우리 가게 모습</b>을 보게 할까요?</p>
         <p class="muted">켜면 가게 이름, 동물 친구의 종류·이름·옷, 가구와 바닥·벽지, 직접 만든 메뉴의 이름과 그림이 서버에 올라가고, 가게를 고칠 때마다 새로 올라가요. 코인, 의견, 액자 사진은 올라가지 않아요.</p>
-        <p class="muted">욕설이나 불쾌한 이름·그림은 올리면 안 돼요. 신고가 들어오면 운영자가 확인해서 가게를 가립니다. 놀러 가기에서 언제든 끄고 서버에서 지울 수 있어요.</p>
+        <p class="muted">욕설이나 불쾌한 이름·그림은 올리면 안 돼요. 신고가 들어오면 운영자가 확인해서 가게를 가립니다. 골목의 놀러 가기에서 언제든 끄고 서버에서 지울 수 있어요.</p>
         <button type="button" class="btn primary big" data-act="on">동의하고 공유 켜기</button>
         <button type="button" class="btn" data-act="off">${then ? '지금 모습만 보내기' : '켜지 않기'}</button>
       </div>`, {
@@ -166,11 +168,10 @@ export function createVisitUI({ toast, openSheet, closeSheet, refresh, coin, clo
       <hr>
       <h3 class="sheet-section-title">다녀온 가게</h3>
       <ul class="list">${rows}</ul>
-        <p class="muted">구경하고 오면 방문 선물로 ${coin(VISIT_GIFT)}개를 받아요. 가게마다 하루 한 번, 하루에 ${GIFTS_PER_DAY}번까지예요. 이번 주에는 서로 다른 친구 가게 ${alleyGoal?.need || 2}곳을 구경하면 목표를 끝낼 수 있어요.</p>
+        <p class="muted">구경하고 오면 방문 선물로 ${coin(VISIT_GIFT)}개를 받아요. 가게마다 하루 한 번, 하루에 ${GIFTS_PER_DAY}번까지예요.</p>
       ${blocked}`, {
       actions: {
-        // 공유가 꺼져 있으면 초대장을 보내기 전에 켤지 먼저 묻는다.
-        invite() { if (sharing()) sendInvite(); else askSharing(sendInvite); },
+        invite,
         go() { follow(codeFromText($('inviteText').value)); },
         revisit(el) { follow(list.find(e => e.sid === el.dataset.sid).code); },
         pin(el) {
@@ -206,9 +207,9 @@ export function createVisitUI({ toast, openSheet, closeSheet, refresh, coin, clo
         <p class="muted">Lv ${snap.l} · 동물 친구 ${snap.p.length}마리</p>
         <button type="button" class="btn primary big" data-act="go">구경하러 가기</button>
         <button type="button" class="btn" data-act="later">나중에</button>
-        <p class="muted">나중에 가려면 놀러 가기의 다녀온 가게에서 찾을 수 있어요.</p>
+        <p class="muted">나중에 가려면 골목의 놀러 가기에 있는 다녀온 가게에서 찾을 수 있어요.</p>
       </div>`, { actions: { go() { visit(snap); }, later: closeSheet } });
   }
 
-  return { openNeighbors, handleInvite, syncShop };
+  return { openNeighbors, invite, handleInvite, syncShop };
 }

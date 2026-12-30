@@ -6,7 +6,7 @@ import { RIM, PANE, BRUSH_TOP } from './sprites-bath.js';
 import { bathSprite, facedSprite } from './sprites.js';
 import { stationOf } from './care.js';
 import { bathSpot, foamy, LESSON_RUB, NO_SOAP_AFTER, PRINT_TIME } from './bath.js';
-import { TILE, PAD, WALL_H } from './render.js';
+import { TILE, PAD, WALL_H, goingSide, blinking } from './render.js';
 
 const left = x => PAD + x * TILE, bottom = y => WALL_H + (y + 1) * TILE;
 const RIBBON_TOP = 9; // 리본대의 판이 시작하는 줄. 동물이 여기에 올라선다
@@ -22,7 +22,7 @@ export function askPoint(c) {
   return { x: left(x) + 8, y: bottom(y) - (station ? TAIL[station] : PET_TAIL) };
 }
 
-export function createBathPainter({ g, atlas, spr, sprOnTile, bubble, patienceLine, steam, guestStar }) {
+export function createBathPainter({ g, atlas, spr, sprOnTile, bubble, patienceLine, steam, guestStar, shadow }) {
   const petIn = it => G.world.customers.find(c => c.pet?.at === it.id)?.pet;
   const beat = (time, hz) => Math.floor(time * hz) % 2;
   const jolt = (p, time) => (p?.act === 'door' ? (beat(time, 9) ? 1 : -1) * (time % 1.2 < 0.5) : 0); // 다 부푼 동물이 문을 밀어서 드라이룸이 들썩인다
@@ -98,6 +98,7 @@ export function createBathPainter({ g, atlas, spr, sprOnTile, bubble, patienceLi
     const moving = p.path.length > 0 && !(p.act === 'run' && p.rest > 0), legs = moving && beat(p.walk, 8) ? 'b' : 'a', shake = p.act === 'shake' ? (beat(time, 16) ? 1 : -1) : 0;
     const hop = p.act === 'pop' ? Math.sin(Math.min(1, p.t / 0.6) * Math.PI) * 6 : p.act === 'meet' ? 2 * beat(time, 7) : 0;
     const at = hug ? { x: c.x + side * 0.6, y: c.y, flip: side > 0 } : p;
+    if (!hug) shadow(left(at.x) + 1, bottom(at.y), 13);
     const b = body(c, left(at.x) + 8 + shake, bottom(at.y) - 1 - Math.round(hop), time, { legs, ...(hug && { flip: at.flip }) });
     if (p.act === 'run' || p.act === 'back') { if (c.foam) spr(`bt_foam_${c.foam}`, b.x, b.y + 4); } // 거품을 묻힌 채 뛰어다닌다
     else if (p.look === 'wet' && !p.towel) for (let i = 0; i < 2; i++) { // 물이 뚝뚝 떨어진다
@@ -116,10 +117,11 @@ export function createBathPainter({ g, atlas, spr, sprOnTile, bubble, patienceLi
   }
 
   // 주인: 의자에 앉아 기다리고, 뽀송해진 동물을 보면 웃는다.
-  function drawOwner(c) {
-    const seated = c.state === 'bath' && c.seat, step = c.path.length && beat(c.walk, 6) ? 'a' : 'b', back = c.up && !seated;
-    const base = `cust${c.look}_${back ? 'back_' : ''}${seated ? 'sit' : step}`;
-    sprOnTile(c.face && !back ? facedSprite(atlas, base, c.face) : base, c.x, c.y, seated ? -5 : 0);
+  function drawOwner(c, time) {
+    const seated = c.state === 'bath' && c.seat, step = c.path.length && beat(c.walk, 6) ? 'a' : 'b', side = seated ? 0 : goingSide(c), view = side ? 'side_' : c.up && !seated ? 'back_' : '';
+    const base = `cust${c.look}_${view}${seated ? 'sit' : step}`, face = view ? null : c.face || (blinking(time, c.id + c.look) ? 'blink' : null);
+    if (!seated) shadow(left(c.x) + 3, bottom(c.y), 10);
+    sprOnTile((face ? facedSprite(atlas, base, face) : base) + (side < 0 ? '~' : ''), c.x, c.y, seated ? -5 : 0);
   }
 
   const draws = { tub: inTub, basin: inTub, spa: inTub, dryer: inDryer, brush: onTop, ribbon: onTop, photo: onTop };
@@ -128,7 +130,7 @@ export function createBathPainter({ g, atlas, spr, sprOnTile, bubble, patienceLi
     const list = [];
     for (const c of w.customers) {
       const p = c.pet, it = p.in && G.state.items.find(i => i.id === p.at);
-      if (c.friend == null) list.push({ key: c.y + (c.state === 'bath' && c.seat ? 0.6 : 0.55), draw: () => drawOwner(c) });
+      if (c.friend == null) list.push({ key: c.y + (c.state === 'bath' && c.seat ? 0.6 : 0.55), draw: () => drawOwner(c, time) });
       if (!it) { list.push({ key: hugging(c) ? c.y + 0.62 : p.y + 0.56, draw: () => drawPet(c, time) }); continue; }
       const { station } = FURN[it.type];
       list.push({ key: it.y + 0.55, draw: () => draws[station](c, it, time) });

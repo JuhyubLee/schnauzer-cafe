@@ -9,9 +9,11 @@ const SUN_HOURS = { spring: [6, 18.5], summer: [5.5, 19.5], autumn: [6.5, 18], w
 const TWILIGHT = 0.75; // 해 뜨고 지는 앞뒤로 밝기가 바뀌는 시간(시간 단위)
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
-const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+// 색 도우미(바깥 풍경과 골목 그림도 같이 쓴다): '#rrggbb'를 [r, g, b]로, 두 색을 t만큼 섞기, 캔버스에 쓰는 글로
+export const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+export const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+export const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+export const NIGHT = rgb('#141a36'); // 밤하늘의 색. 밤에는 바깥 것들이 이 색으로 물든다
 
 // season: 계절, dark: 0(낮)~1(밤), glow: 노을·새벽빛 0~1, dawn: 오전인지,
 // sunT·moonT: 해·달이 하늘을 지나온 정도 0~1 (떠 있지 않으면 null)
@@ -32,7 +34,7 @@ export function skyAt(date) {
 
 const SKY = {
   dayTop: rgb('#7fbdee'), dayLow: rgb('#c4e6f8'),
-  nightTop: rgb('#141a36'), nightLow: rgb('#2a3766'),
+  nightTop: NIGHT, nightLow: rgb('#2a3766'),
   duskTop: rgb('#e9795c'), duskLow: rgb('#ffcf8f'),
   dawnTop: rgb('#f2a7a6'), dawnLow: rgb('#ffe4b8'),
 };
@@ -65,7 +67,7 @@ const FALLING = { spring: [rgb('#fbd0dc'), 2.4], autumn: [rgb('#e8852f'), 3], wi
 // 창밖 풍경을 (x, y)에서 VIEW_W×VIEW_H 크기로 그린다. time은 흘러간 시간(초)이고 움직임에만 쓴다.
 export function drawView(g, x, y, sky, time) {
   const { top, low } = skyColors(sky);
-  const shade = c => css(mix(c, SKY.nightTop, sky.dark * 0.65)); // 밤에는 바깥 것들이 어두워진다
+  const shade = c => css(mix(c, NIGHT, sky.dark * 0.65)); // 밤에는 바깥 것들이 어두워진다
   const dot = (dx, dy, w = 1, h = 1) => g.fillRect(x + dx, y + dy, w, h);
 
   g.save();

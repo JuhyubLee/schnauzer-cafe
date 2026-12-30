@@ -10,14 +10,13 @@
 // 사람이 손대지 않아도 친구가 손님을 빈자리로 데려다주고, 부탁을 들어주고, 자리를 치운다. 직접 하면 더 빠르고, 앉고 싶은 자리에 앉힐 수 있다.
 import {
   G, WALK_SPEED, emit, fail, findPath, blockGrid, stepAlong, pcSeats, patience, leave, addXp, completeGuest, becomeRegular,
-  allRecipes, recipeOf, priceOf, itemById, stoves, josa,
+  allRecipes, recipeOf, priceOf, itemById, stoves, josa, freshLook,
 } from './game.js';
 import {
   FURN, PC_USE_TIME, PC_FIRST_TIME, PC_REQUEST_TIME, PC_REQUEST_BONUS, PC_BASE_PRICE, PC_HEARTS, PC_FIX_TAPS, PC_STOCK_MAX, PC_ORDER_N, PC_ORDER_COST,
   PC_SEATS, PC_REQUEST_XP, PC_CLEAN_TIP, PC_FOOD_PULL, PC_PURPOSES, PC_REQUESTS, pcSuits,
 } from './data.js';
 import { handOver, startErrand, endErrand, runFetch, pathBeside, scene, HELP_AFTER } from './care.js';
-import { CUSTOMER_LOOKS } from './sprites.js';
 import { bump } from './daily.js';
 
 export const PC_EAT = 7; // 받은 음식을 먹는 모습이 보이는 시간(초)
@@ -104,16 +103,16 @@ export function pcSeatSelf() {
 
 // ───── 손님 ─────
 
-// 문으로 들어오는 새 손님. 기다리는 손님이 있거나 앉을 자리가 없으면 null.
-export function newPcGuest() {
+// 문으로 들어오는 새 손님. 기다리는 손님이 있거나 앉을 자리가 없으면 null. returning: 다시 온 손님이면 손님 도감의 그 손님
+export function newPcGuest(returning) {
   const w = G.world, { door } = G.state;
   if (pcGuest()) return null;
   const free = pcFree().filter(s => walkTo({ x: door, y: 0 }, s.x, s.y));
   const purposes = Object.keys(PC_PURPOSES).filter(p => free.some(s => fits(p, s)));
   if (!purposes.length) return null;
-  const purpose = pick(purposes), look = rand(CUSTOMER_LOOKS), c = { x: door, y: -1 };
+  const purpose = pick(purposes), look = returning?.look ?? freshLook(), c = { x: door, y: -1 };
   return Object.assign(c, {
-    id: w.nextCid++, look, mate: isPair(purpose) ? (look + 1 + rand(CUSTOMER_LOOKS - 1)) % CUSTOMER_LOOKS : null,
+    id: w.nextCid++, look, mate: isPair(purpose) ? freshLook(undefined, look) : null,
     path: walkTo(c, ...waitSpot()), state: 'pc_wait', pc: true, purpose, seat: null, plan: null, planT: 0, hearts: 0,
     t: 0, dir: -1, up: false, walk: 0, claim: null, sulk: 0, food: null, order: null, react: null,
   });

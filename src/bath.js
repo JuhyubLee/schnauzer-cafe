@@ -11,14 +11,13 @@
 // 가만히 두어도 친구가 부탁을 들어준다. 못 들어줘도 다음 차례로 넘어간다. 잃는 것은 팁뿐이다. 샴푸가 없으면 맹물로 씻고 조금만 낸다.
 import {
   G, WALK_SPEED, emit, fail, level, charm, findPath, blockGrid, stepAlong, nearestFree, bathSeats, leave, addXp, completeGuest, becomeRegular,
-  allRecipes, recipeOf, priceOf, itemById, petById, stoves, josa, addLove, rejoice,
+  allRecipes, recipeOf, priceOf, itemById, petById, stoves, josa, addLove, rejoice, freshLook, guestBook,
 } from './game.js';
 import {
   FURN, PETS, GUESTS, SHOP_TYPES, SHOP_RECIPES, BATH_WASH_TIME, BATH_SOAK_TIME, BATH_DRY_TIME, BATH_ASK_TIME, BATH_RUBS, BATH_FOAM_BONUS, BATH_WATER_PRICE, BATH_SPA_PRICE,
   BATH_MILK_PRICE, BATH_XP, BATH_OWN_LOVE, BATH_REQUESTS, BATH_WASHERS, dayKey, widthOf,
 } from './data.js';
 import { stationOf, handOver, startErrand, runFetch, scene, HELP_AFTER } from './care.js';
-import { CUSTOMER_LOOKS } from './sprites.js';
 import { playing, endPlay } from './play.js';
 import { bump } from './daily.js';
 
@@ -94,16 +93,17 @@ export function newBathGuest(returning) {
   const taken = new Set(w.customers.filter(c => c.seat && c.state !== 'out').map(c => c.seat.key));
   const seats = bathSeats().filter(s => !taken.has(s.key)).map(seat => ({ seat, path: findPath(door, 0, (x, y) => x === seat.x && y === seat.y) })).filter(s => s.path);
   if (!seats.length) return null;
-  const species = returning?.pet && PETS[returning.pet] ? returning.pet : null;
+  const petOf = g => (g?.pet && PETS[g.pet] ? g.pet : null), look = returning?.look ?? freshLook(), species = petOf(returning);
   // 고양이 대야와 온천탕은 하나씩이라, 비어 있을 때만 그 손님이 온다. 욕조는 차 있어도 곁에서 기다린다. 가구에 막혀 갈 수 없는 곳을 쓰는 손님은 안 온다.
   const used = new Set(w.customers.map(c => c.pet.at)), open = station => placesOf(station).some(it => (station === 'tub' || !used.has(it.id)) && wayTo({ x: door, y: -1 }, it));
   const kinds = Object.entries(GUESTS.bath).filter(([id, k]) => (!k.needs || has(k.needs)) && open(k.course[0]) && (id !== 'cat' || !species || isCat(species)) && (!lesson() || id === 'walk'));
   if (!kinds.length) return null;
   let k = Math.random() * kinds.reduce((sum, [, v]) => sum + v.weight, 0);
   const [kind] = kinds.find(([, v]) => (k -= v.weight) < 0) || kinds[0], { seat, path } = pick(seats);
-  const animal = species || pick(kind === 'cat' || Math.random() < 0.15 ? CATS : DOGS);
+  // 도감에 있는 사람은 별이 없는 날에도 같은 동물을 데려온다. 고양이를 씻기러 온 날만 고양이를 데려온다(강아지를 데려온 사람만 아는 가게에도 고양이 손님이 끊기지 않게).
+  const mine = petOf(guestBook().find(g => g.look === look)), animal = species || (kind !== 'cat' && mine) || pick(kind === 'cat' || Math.random() < 0.15 ? CATS : DOGS);
   // 주인이 먼저 들어오고 동물이 바로 뒤따라 들어온다.
-  const c = newGuest(kind, newPet(animal, kind === 'spa' ? '' : 'dirty', door, -1.6), { look: rand(CUSTOMER_LOOKS), seat, x: door, y: -1, path: [{ x: door, y: 0 }, ...path], state: 'in' });
+  const c = newGuest(kind, newPet(animal, kind === 'spa' ? '' : 'dirty', door, -1.6), { look, seat, x: door, y: -1, path: [{ x: door, y: 0 }, ...path], state: 'in' });
   if (!go(c)) c.pet.path = wayTo(c.pet, seat) || []; // 씻을 자리가 없으면 주인 곁에서 기다린다
   return c;
 }

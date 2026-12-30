@@ -1,5 +1,5 @@
 // 캔버스 그리기. 논리 해상도(1칸 = 16px)로 그리고, 확대는 CSS가 한다.
-import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf, heldOn, canRestock, queueLine, pcSeats, wallSlots, WALL_ROW, doneThemes } from './game.js';
+import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf, heldOn, canRestock, queueLine, pcSeats, wallSlots, WALL_ROW, doneThemes, lessonMaker } from './game.js';
 import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES, SHELF_CAP, EMPTY_WAIT, PC_REQUEST_TIME, PC_HEARTS, PC_FIX_TAPS, ASK_TIME, widthOf, worksIn } from './data.js';
 import { createBathPainter } from './render-bath.js';
 import { washedToday } from './bath.js';
@@ -8,7 +8,7 @@ import { FLY_TIME, PUFF_EVERY, panFull } from './care.js';
 import { SHOT_W, SHOT_H } from './album.js';
 import { LESSON_SEAT, PC_EAT, pcGuest, pcEmpty, pcHungry, messAt } from './pc.js';
 import { petSpot, playing, throwRatio, pounceRatio } from './play.js';
-import { wornSprite, facedSprite, tintedSprite, petPaw } from './sprites.js';
+import { wornSprite, facedSprite, tintedSprite, petPaw, napFrame, blinkFrame, NAP_DROP } from './sprites.js';
 import { skyAt, skyCSS, drawView } from './sky.js';
 
 export const TILE = 16;
@@ -38,6 +38,10 @@ const HAT_ROOM = 3; // 모자가 동물 그림 위로 올라가는 줄 수
 const TREAT_DROP = 0.5; // 받은 간식이 입까지 내려오는 시간(초)
 const CHAIR_TUCK = 3; // PC석 의자와 앉은 손님을 책상 쪽으로 당기는 높이(px)
 const PUFF_TIME = 1.6; // 물을 기다리는 손님이 한 번에 불을 뿜는 시간(초)
+// 옆으로 걷는 손님(동물)이 보는 쪽: 왼쪽 -1, 오른쪽 1. 옆으로 걷는 중이 아니면 0
+export const goingSide = ({ x, y, path: [to] }) => (to && Math.abs(to.x - x) > 0.02 && Math.abs(to.y - y) < 0.02 ? Math.sign(to.x - x) : 0);
+// 사람과 동물이 눈을 깜박이는 순간인지. id가 다르면 때가 다르다.
+export const blinking = (time, id) => (time + id * 1.7) % 3.7 < 0.13;
 // 동물 친구가 가만히 있을 때 하는 짓의 그림. 서 있는 그림의 세로줄(왼쪽이 꼬리, 오른쪽이 머리)을 몇 줄씩 아래로 내려 만든다.
 // 바닥 아래로 내려간 다리는 잘려서, 엉덩이를 내리면 앉은 모습이 되고 앞쪽을 내리면 기지개를 켜는 모습이 된다.
 const PET_POSES = {
@@ -344,6 +348,8 @@ export function createRenderer(canvas, atlas) {
     const s = atlas[name];
     spr(name, PAD + tx * TILE + (TILE * w - s.width) / 2, WALL_H + (ty + 1) * TILE - s.height + dy);
   };
+  // 발밑 그림자: 서 있거나 걷는 사람과 동물이 바닥에 붙어 보인다. (x, foot)은 그림자의 왼쪽 끝과 그 칸의 아래
+  const shadow = (x, foot, w) => { g.fillStyle = 'rgba(59,43,43,0.22)'; g.fillRect(Math.round(x), Math.round(foot) - 2, w, 2); };
   // ty줄에 놓인 PC석 그림의 맨 위(모니터 윗변)
   const deskTop = ty => WALL_H + (ty + 1) * TILE - atlas.pcseat.height;
   // 벽 장식을 그 자리의 가운데에 그린다. 창문은 창밖 풍경까지 그린다.
@@ -371,11 +377,13 @@ export function createRenderer(canvas, atlas) {
   }
 
   // 동물 한 마리를 옷과 함께 그린다. (x, y)는 동물 그림의 왼쪽 위. 모자는 그 위로 올라간다.
+  // 웅크려 자는 그림(nap)에는 등에 멘 것과 옷 대신 담요가 들어 있고, 머리가 내려온 만큼 모자와 안경도 내려 그린다.
   function petAt(ctx, x, y, species, frame, worn, flip = false) {
-    const f = flip ? '~' : '';
+    const f = flip ? '~' : '', nap = frame.startsWith('nap');
     ctx.drawImage(atlas[`pet_${species}_${frame}${f}`], x, y);
-    if (worn.back) ctx.drawImage(atlas[`wear_${worn.back}${f}`], x, y);
-    if (worn.body) ctx.drawImage(atlas[`wear_${worn.body}${f}`], x, y);
+    if (worn.back && !nap) ctx.drawImage(atlas[`wear_${worn.back}${f}`], x, y);
+    if (worn.body && !nap) ctx.drawImage(atlas[`wear_${worn.body}${f}`], x, y);
+    if (nap) y += NAP_DROP;
     if (worn.neck) ctx.drawImage(atlas[`wear_${worn.neck}${f}`], x, y);
     if (worn.face) ctx.drawImage(atlas[`wear_${worn.face}${f}`], x, y);
     if (worn.hat) ctx.drawImage(atlas[`wear_${worn.hat}${f}`], x, y - HAT_ROOM + PETS[species].hatDy);
@@ -488,15 +496,15 @@ export function createRenderer(canvas, atlas) {
   }
   const numWidth = text => String(text).length * 4 - 1;
 
-  // 말풍선: (cx, bottom)이 꼬리 끝. 안에 16×13 아이콘이 들어간다.
-  function bubble(cx, bottom, icon, alpha = 1) {
-    const x = Math.round(cx - 9), y = Math.round(bottom - 19);
+  // 말풍선: (cx, bottom)이 꼬리 끝. 안에 16×13 아이콘이 들어간다. aside: 꼬리는 그대로 두고 풍선만 옆으로 비키는 폭(px)
+  function bubble(cx, bottom, icon, alpha = 1, aside = 0) {
+    const x = Math.round(cx - 9) + aside, y = Math.round(bottom - 19), tail = x + 7 - Math.max(-6, Math.min(6, aside));
     g.fillStyle = INK;
     g.fillRect(x + 1, y, 16, 17); g.fillRect(x, y + 1, 18, 15);
-    g.fillRect(x + 7, y + 17, 4, 1); g.fillRect(x + 8, y + 18, 2, 1);
+    g.fillRect(tail, y + 17, 4, 1); g.fillRect(tail + 1, y + 18, 2, 1);
     g.fillStyle = '#fff7ea';
     g.fillRect(x + 1, y + 1, 16, 15);
-    g.fillRect(x + 8, y + 16, 2, 1);
+    g.fillRect(tail + 1, y + 16, 2, 1);
     g.globalAlpha = alpha;
     g.drawImage(atlas[icon], 0, 2, 16, 13, x + 1, y + 2, 16, 13);
     g.globalAlpha = 1;
@@ -619,6 +627,8 @@ export function createRenderer(canvas, atlas) {
       if (c.state !== 'pc_use' && c.state !== 'pc_request') continue;
       g.drawImage(glowOf('#9fd0ff'), PAD + c.seat.tx * TILE + 8 - SCREEN_R, deskTop(c.seat.ty) + 5 - SCREEN_R, SCREEN_R * 2, SCREEN_R * 2);
     }
+    // 만드는 중인 화구와 조리기의 불빛
+    for (const it of s.items) if (it.type === 'stove' && it.cook) g.drawImage(glowOf('#ffb35c'), PAD + it.x * TILE + 8 - SCREEN_R, WALL_H + it.y * TILE + 2 - SCREEN_R, SCREEN_R * 2, SCREEN_R * 2);
     for (const [x, y] of bath.lit()) g.drawImage(glowOf('#ffdf9e'), x - SCREEN_R, y - SCREEN_R, SCREEN_R * 2, SCREEN_R * 2);
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
@@ -705,7 +715,7 @@ export function createRenderer(canvas, atlas) {
     g.globalAlpha = 1;
   }
 
-  const bath = createBathPainter({ g, atlas, spr, sprOnTile, bubble, patienceLine, steam, guestStar });
+  const bath = createBathPainter({ g, atlas, spr, sprOnTile, bubble, patienceLine, steam, guestStar, shadow });
 
   function drawItem(it, time) {
     const f = furnOf(it.type);
@@ -735,9 +745,9 @@ export function createRenderer(canvas, atlas) {
       }
       const mess = f.pcSeat && !user && messAt(it.id);
       if (mess) spr(mess.icon, x + 2, deskTop(it.y) + 5);
-      // 마네킹에 걸어 둔 옷은 몸통 위에 겹쳐 그린다.
+      // 마네킹에 입혀 둔 옷은 몸통 위에 겹쳐 그린다. 모자는 머리에 씌운다.
       const shown = it.show && recipeOf(it.show);
-      if (shown) g.drawImage(atlas[shown.icon], x, bottom - TILE);
+      if (shown) g.drawImage(atlas[shown.icon], x, bottom - atlas.mannequin.height + (shown.worn?.cap ? -8 : 5));
       // 탈의실에 손님이 들어가 있으면 커튼 아래로 신발이 보인다.
       if (f.fit && G.world.customers.some(c => c.state === 'fit' && c.room === it.id)) {
         g.fillStyle = '#1e1616';
@@ -767,6 +777,9 @@ export function createRenderer(canvas, atlas) {
   const biteOf = (c, time, shift = 0) => (time * 0.7 + c.id * 0.37 + shift) % 1;
   // 둘이 나란히 앉은 손님 가운데 테이블 쪽에 앉은 친구가 얼마나 비켜 앉았는지(px). 혼자면 0
   const nearOf = c => (c.mate == null ? 0 : c.seat?.tx > c.seat?.x ? 4 : -4);
+  // 앉은 키(그림의 높이). 꼬마는 다른 손님보다 작아서 입과 머리의 높이를 이만큼 맞춰야 한다.
+  const sitH = look => atlas[`cust${look}_sit`].height;
+  const shortOf = c => sitH(0) - sitH(c.look);
   // 손님의 표정(sprites.js의 facedSprite): 매우면 불을 뿜고(fire) 얼굴이 빨개지고(hot), 챙겨 주면 웃는다(smile). 물을 기다리는 동안에는 되풀이해서 뿜는다.
   function moodOf(c) {
     if (c.state === 'ask' && c.request === 'water') return c.t >= PUFF_EVERY && c.t % PUFF_EVERY < PUFF_TIME ? 'fire' : 'hot';
@@ -787,22 +800,26 @@ export function createRenderer(canvas, atlas) {
     const eating = (c.state === 'eat' && c.seat.stand) || (inPc && !react && c.got?.hot && time >= c.got.at && time < c.got.at + PC_EAT);
     const bob = eating ? Math.floor(time * 4) % 2 : dining && biteOf(c, time) > 0.55 ? Math.floor(time * 5) % 2 : mood === 'fire' || mood === 'hot' ? Math.floor(time * 8) % 2 : 0;
     const pose = react === 'win' ? -2 * beat : react === 'lose' ? 4 : 0, sway = react === 'lol' ? beat : 0;
-    const dy = seated ? -5 + bob + pose - (c.up && inPc ? CHAIR_TUCK : 0) : posing && Math.floor(time * 6) % 2 ? -1 : 0;
+    // 옆으로 걸을 때는 옆모습이다. 테이블이 옆에 있으면 먹고 쉬는 동안 테이블 쪽을 보고 앉는다(기다릴 때와 표정을 지을 때는 앞을 본다).
+    const toTable = seated && !inPc && !c.up && !mood && c.mate == null && (c.state === 'eat' || c.state === 'rest') ? c.seat.tx - c.seat.x : 0;
+    const side = still ? toTable : goingSide(c), view = side ? 'side_' : c.up ? 'back_' : '', flip = side < 0 ? '~' : '';
+    const dy = seated ? -5 + bob + pose - (c.up && inPc ? CHAIR_TUCK : 0) + (toTable ? 1 : 0) : posing && Math.floor(time * 6) % 2 ? -1 : 0; // 옆모습으로 앉으면 다리가 한 줄 길다
+    if (!seated) shadow(PAD + c.x * TILE + (c.mate == null ? 3 : 0), WALL_H + (c.y + 1) * TILE, c.mate == null ? 10 : 18);
     // 둘이 온 손님은 나란히 다니고 나란히 앉는다.
     const people = c.mate == null ? [[c.look, 0]] : [[c.mate, seated ? 4 : 5], [c.look, seated ? -4 : -3]];
     for (const [i, [look, dx]] of people.entries()) {
-      const base = `cust${look}_${c.up ? 'back_' : ''}${frame}`, bite = biteOf(c, time, i * 0.45), mate = c.mate != null && i === 0;
+      const base = `cust${look}_${view}${frame}`, bite = biteOf(c, time, i * 0.45), mate = c.mate != null && i === 0;
       // 앞을 보는 손님은 표정이 있다. 둘이 왔으면 테이블 쪽 친구가 불을 뿜고, 옆의 친구는 그것을 보고 웃는다.
-      const face = c.up ? null : mood ? (c.mate == null || dx === nearOf(c) ? mood : 'smile') : dining && bite > 0.42 && bite < 0.62 ? 'eat' : null;
+      const face = view ? null : mood ? (c.mate == null || dx === nearOf(c) ? mood : 'smile') : dining && bite > 0.42 && bite < 0.62 ? 'eat' : blinking(time, c.id + look) ? 'blink' : null;
       // 입어 보고 산 손님은 그 옷을 입은 모습으로 나간다.
-      sprOnTile(c.worn ? wornSprite(atlas, base, c.worn) : face ? facedSprite(atlas, base, face) : base, c.x + (dx + sway) / TILE, c.y, dy);
+      sprOnTile((c.worn ? wornSprite(atlas, base, c.worn) : face ? facedSprite(atlas, base, face) : base) + flip, c.x + (dx + sway) / TILE, c.y, dy);
       // 하굣길 친구 둘은 책가방을 멨다.
-      if (c.kind === 'pair') spr(`schoolbag_${mate ? 'y' : 'r'}${c.up ? '_back' : ''}`, PAD + c.x * TILE + dx, WALL_H + (c.y + 1) * TILE - atlas[base].height + dy);
+      if (c.kind === 'pair') spr(`schoolbag_${mate ? 'y' : 'r'}${view && `_${view.slice(0, -1)}`}${flip}`, PAD + c.x * TILE + dx, WALL_H + (c.y + 1) * TILE - atlas[base].height + dy);
     }
     if (dining && !c.up) drawBite(c, time);
     if (c.bag) spr('togobag', PAD + c.x * TILE + (c.dir > 0 ? 8 : -4), WALL_H + c.y * TILE + 4);
     // PC방에서 빌린 헤드셋은 나갈 때 두고 간다.
-    if (inPc && time >= c.headset) spr('pcheadset', PAD + (c.x + (c.mate == null ? 0 : -4 / TILE)) * TILE + sway, WALL_H + (c.y + 1) * TILE - atlas.cust0_sit.height + dy);
+    if (inPc && time >= c.headset) spr('pcheadset', PAD + (c.x + (c.mate == null ? 0 : -4 / TILE)) * TILE + sway, WALL_H + (c.y + 1) * TILE - sitH(c.look) + dy);
     // 서서 고르는 가게: 받은 것을 몸에 대 보고(eat), 탈의실로 들고 가고(try), 입지 않는 것은 들고 나간다(bought)
     if ((c.state === 'eat' && c.seat.stand) || c.state === 'try' || (c.state === 'out' && c.bought)) {
       const x = PAD + c.x * TILE + (c.dir > 0 ? 8 : -1), y = WALL_H + c.y * TILE + 4 - bob;
@@ -823,7 +840,7 @@ export function createRenderer(canvas, atlas) {
   }
   // 젓가락(포크)으로 집은 것이 접시에서 입으로 올라간다. 면이면 가닥이 늘어진다. 어묵 손님은 꼬치를 들고 먹는다.
   function drawBite(c, time) {
-    const k = biteOf(c, time), left = PAD + c.x * TILE, top = WALL_H + (c.y + 1) * TILE - 18, side = c.dir > 0 ? 1 : -1;
+    const k = biteOf(c, time), left = PAD + c.x * TILE, top = WALL_H + (c.y + 1) * TILE - 18 + shortOf(c), side = c.dir > 0 ? 1 : -1;
     if (c.state === 'nibble') {
       spr('skewer', left + (side > 0 ? 11 : 0), top + (k > 0.4 && k < 0.65 ? 3 : 6));
       return;
@@ -850,22 +867,28 @@ export function createRenderer(canvas, atlas) {
     const { x, y, tx, ty } = c.seat, dir = tx > x ? 'right' : tx < x ? 'left' : ty > y ? 'down' : 'up';
     const age = c.state === 'ask' ? c.t % PUFF_EVERY : 9; // 다시 뿜기 시작한 뒤 지난 시간
     const img = flame(age < 0.15 ? 'fire_s' : Math.floor(time * 9) % 2 ? 'fire_a' : 'fire_b', dir);
-    const cx = PAD + c.x * TILE + 8 + nearOf(c), top = WALL_H + (c.y + 1) * TILE - 5 - atlas.cust0_sit.height;
+    const cx = PAD + c.x * TILE + 8 + nearOf(c), top = WALL_H + (c.y + 1) * TILE - 5 - sitH(nearOf(c) > 0 ? c.mate : c.look);
     const at = { right: [cx + 3, top + 8 - (img.height >> 1)], left: [cx - 3 - img.width, top + 8 - (img.height >> 1)], down: [cx - (img.width >> 1), top + 10], up: [cx - (img.width >> 1), top + 3 - img.height] }[dir];
     g.drawImage(img, Math.round(at[0]), Math.round(at[1]));
   }
 
+  // 자는 친구가 덮는 담요는 입고 있던 옷이나 등에 멘 것의 색이다. 아무것도 안 입었으면 담요 없이 잔다.
+  const blanketOf = ({ wear }) => { const own = wear.body || wear.back; return own && colorOf(atlas[`wear_${own}`]); };
   // 동물 그림은 pet_<종>_<다리><꼬리><얼굴>이다(sprites.js). 꼬리는 신나 있거나 손님을 반길 때 흔들고, 얼굴은 기쁠 때 웃는다.
   function drawPet(p, time) {
     if (p.state === 'bath') return; // 목욕탕에서 씻는 중이다(render-bath.js가 그린다)
     const pet = petById(p.id), spot = petSpot(p), use = spot.using && FURN[spot.using.type].use;
-    if (use === 'in') { drawInHouse(pet, spot.using, time); return; }
+    if (use === 'in') {
+      drawInHouse(pet, spot.using, time);
+      if (p.gift) drawGift(PAD + spot.x * TILE + 9, WALL_H + (spot.y + 1) * TILE - 10, false, time);
+      return;
+    }
     const napping = p.state === 'nap';
     const walking = p.state === 'serve' || p.state === 'errand' || p.state === 'fill' || (p.state === 'walk' && !p.eat) || (p.state === 'play' && p.path.length > 0);
     const legs = walking && Math.floor(p.walk * 8) % 2 ? 'b' : 'a';
     // 개는 꼬리를 빠르게, 고양이는 느긋하게 흔든다.
     const tail = p.boost > 0 || p.wag > 0 ? 1 + Math.floor(time * (PETS[pet.species].cat ? 2.5 : 9)) % 2 : '';
-    const frame = napping ? 'sleep' : `${legs}${tail}${p.joy > 0 ? 'h' : ''}`;
+    const awake = `${legs}${tail}${p.joy > 0 ? 'h' : ''}`, frame = napping ? napFrame(atlas, pet.species, blanketOf(pet)) : p.joy <= 0 && blinking(time, p.id) ? blinkFrame(atlas, pet.species, awake) : awake;
     // 간식은 머리 위에서 입으로 내려오고(TREAT_DROP초), 그 뒤로는 고개를 까딱이며 씹는다.
     const chewing = (p.eat && p.eat.t <= TREAT_TIME - TREAT_DROP) || use === 'eat';
     const play = playing(p) && G.world.play, pounce = play?.toy?.state === 'pounce' ? Math.sin(pounceRatio(play.toy) * Math.PI) * 9 : 0;
@@ -879,12 +902,13 @@ export function createRenderer(canvas, atlas) {
     const flip = (p.dir < 0) !== (Math.floor(p.spin * 6) % 2 === 1 || (trick === 'dance' && Math.floor(time * 2.5) % 2 === 1));
     const h = atlas[`pet_${pet.species}_${frame}`].height;
     const x = Math.round(PAD + spot.x * TILE), y = Math.round(WALL_H + (spot.y + 1) * TILE - h - 1 + dy - spot.up);
+    if (!spot.up) shadow(x + 1, WALL_H + (spot.y + 1) * TILE, 12);
     if (trick === 'bang') {
       // 빵야: 배를 보이고 벌렁 눕는다(그림을 위아래로 뒤집는다)
       g.save();
       g.translate(x, WALL_H + (spot.y + 1) * TILE - 2);
       g.scale(1, -1);
-      petAt(g, 0, 0, pet.species, 'sleep', { ...pet.wear, hat: undefined }, flip);
+      petAt(g, 0, 0, pet.species, 'flop', { ...pet.wear, hat: undefined }, flip);
       g.restore();
       return;
     }
@@ -913,7 +937,7 @@ export function createRenderer(canvas, atlas) {
     if (napping) {
       const t = time % 1.6 / 1.6;
       g.globalAlpha = 1 - t;
-      spr('zzz', x + 11, y - 2 - t * 6);
+      spr('zzz', x + 11, y - 2 + NAP_DROP - t * 6);
       g.globalAlpha = 1;
     }
     // 목욕탕에서 씻은 날에는 털이 반짝인다.
@@ -925,9 +949,17 @@ export function createRenderer(canvas, atlas) {
     // 서빙하러 갈 때는 손님이 시킨 음식을 작게 줄여 입에 물고 간다.
     // 편의점에서 계산하러 갈 때는 빈손이고(시킨 것이 없다), 진열대를 채우러 갈 때는 상자를 물고 간다.
     const customer = p.state === 'serve' && G.world.customers.find(c => c.id === p.target);
-    if (customer?.order) g.drawImage(miniOf(atlas[recipeOf(customer.order).icon]), flip ? x - 2 : x + 8, y + 5);
-    const carried = p.state === 'fill' ? 'box' : p.carry;
+    const carried = customer?.order ? recipeOf(customer.order).icon : p.state === 'fill' ? 'box' : p.carry;
     if (carried) g.drawImage(miniOf(atlas[carried]), flip ? x - 2 : x + 8, y + 5);
+    if (!p.gift) return;
+    if (carried || p.eat || play?.toy?.state === 'mouth') drawGift(flip ? x + 6 : x, y - 3, flip, time); // 입에 다른 것을 물고 있으면 등에 얹는다
+    else drawGift(flip ? x - 5 : x + 11, y + (napping ? 6 : 4), flip, time);
+  }
+  // 친구가 물어 온 선물: 반짝인다. 친구를 누르면 받는다.
+  function drawGift(x, y, flip, time) {
+    const top = y - Math.floor(time * 3) % 2, sx = flip ? x - 1 : x + 10;
+    spr('gift_s', x, top);
+    if (Math.floor(time * 2.5) % 3) { g.fillStyle = '#fff3c4'; g.fillRect(sx - 1, top - 2, 3, 1); g.fillRect(sx, top - 3, 1, 3); }
   }
 
   // 개집 안에서 자는 친구: 문 안에 얼굴만 보인다.
@@ -935,7 +967,7 @@ export function createRenderer(canvas, atlas) {
     const house = atlas.doghouse, x = PAD + it.x * TILE, top = WALL_H + (it.y + 1) * TILE - house.height;
     g.save();
     g.beginPath(); g.rect(x + 4, top + 9, 8, 7); g.clip();
-    petAt(g, x - 2, top + 8, pet.species, 'sleep', { ...pet.wear, hat: undefined });
+    petAt(g, x - 2, top + 8 - NAP_DROP, pet.species, napFrame(atlas, pet.species), { ...pet.wear, hat: undefined });
     g.restore();
     const t = time % 1.6 / 1.6;
     g.globalAlpha = 1 - t;
@@ -973,9 +1005,28 @@ export function createRenderer(canvas, atlas) {
     }
   }
 
+  // PC방은 자리가 붙어 있어서 말풍선이 뒷줄 손님의 얼굴이나 먼저 뜬 말풍선을 덮는다. 덜 덮는 쪽으로 조금 비켜 띄운다.
+  let faces = [], calls = []; // 지금 화면에 있는 손님의 얼굴 [x, y, w, h]과 말풍선 { r: [x, y, w, h], id: 누르면 해결할 자리 }
+  const overlap = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+  function call(cx, bottom, icon, up, id = null) {
+    let aside = 0, least = Infinity;
+    for (const dx of [0, -6, 6, -9, 9]) {
+      const r = [cx - 9 + dx, bottom - 19, 18, 17];
+      if (r[0] < 0 || r[0] + 18 > canvas.width) continue;
+      const covered = Math.abs(dx) + faces.reduce((n, f) => n + overlap(r, f), 0) + calls.reduce((n, o) => n + overlap(r, o.r) * 1.5, 0);
+      if (covered < least) { least = covered; aside = dx; }
+    }
+    calls.push({ r: [cx - 9 + aside, bottom - 19, 18, 19], id });
+    return bubble(cx, bottom - up, icon, 1, aside);
+  }
+  // 화면 좌표에 떠 있는 부탁·치우기 말풍선의 자리(가구 id). 없으면 null
+  const callAt = p => calls.findLast(({ r, id }) => id != null && p.x >= r[0] - 2 && p.x < r[0] + r[2] + 2 && p.y >= r[1] - 2 && p.y < r[1] + r[3] + 2)?.id ?? null;
+
   // PC방: 이용 시간과 하트, 부탁 말풍선, 자리를 기다리는 손님, 빈 선반, 치울 자리를 보여 준다.
   function drawPcOverlays(s, w, time) {
     const quiet = G.edit || G.visit, beat = Math.floor(time * 2) % 2;
+    calls = [];
+    faces = w.customers.filter(c => !c.path.length).map(c => [PAD + c.x * TILE + (c.mate == null ? 2 : -2), WALL_H + (c.y + 1) * TILE - 24, c.mate == null ? 12 : 20, 12]);
     for (const c of w.customers) {
       if (c.state !== 'pc_use' && c.state !== 'pc_request') continue;
       const left = PAD + c.seat.tx * TILE, top = deskTop(c.seat.ty);
@@ -985,7 +1036,7 @@ export function createRenderer(canvas, atlas) {
         if (c.react) drawReact(c, PAD + c.x * TILE + 8, WALL_H + (c.y + 1) * TILE - 24, time);
         continue;
       }
-      const b = bubble(left + 8, top + 1 - beat, c.icon);
+      const b = call(left + 8, top + 1, c.icon, beat, c.seat.id);
       patienceLine(b, 1 - c.t / PC_REQUEST_TIME);
       // 멈춘 컴퓨터: 몇 번 두드렸는지 점으로 보여 준다.
       for (let i = 0; i < (c.request === 'fix' ? PC_FIX_TAPS : 0); i++) {
@@ -997,15 +1048,15 @@ export function createRenderer(canvas, atlas) {
     // 먹고 간 자리: 누르면 치운다.
     for (const m of w.mess) {
       const it = s.items.find(i => i.id === m.id);
-      if (it) bubble(PAD + it.x * TILE + 8, deskTop(it.y) + 1 - beat, 'pi_clean');
+      if (it) call(PAD + it.x * TILE + 8, deskTop(it.y) + 1, 'pi_clean', beat, it.id);
     }
     // 간식이나 음료가 떨어진 선반: 누르면 채운다. 먹을 것이 하나도 없으면 조리기에도 말풍선을 띄운다.
     for (const it of s.items) {
       if (it.y === WALL_ROW || !pcEmpty(it)) continue;
-      bubble(PAD + it.x * TILE + 8, WALL_H + (it.y + 1) * TILE - atlas[FURN[it.type].sprite].height + 4 + beat, 'box');
+      call(PAD + it.x * TILE + 8, WALL_H + (it.y + 1) * TILE - atlas[FURN[it.type].sprite].height + 4, 'box', -beat);
     }
     const cooker = pcHungry() && s.items.find(i => i.type === 'stove');
-    if (cooker) bubble(PAD + cooker.x * TILE + 8, WALL_H + (cooker.y + 1) * TILE - 21 + beat, 'pi_cook');
+    if (cooker) call(PAD + cooker.x * TILE + 8, WALL_H + (cooker.y + 1) * TILE - 21, 'pi_cook', -beat);
     const c = pcGuest();
     if (!c?.plan?.best) return;
     const { best, picky } = c.plan;
@@ -1013,7 +1064,7 @@ export function createRenderer(canvas, atlas) {
     if (picky || s.tut === LESSON_SEAT) spr('here', PAD + best.tx * TILE + 2, deskTop(best.ty) - 11 - Math.abs(Math.round(Math.sin(time * 5) * 3)));
     if (w.pcHeld?.id === c.id || c.path.length) return;
     // 앉고 싶은 자리를 의자 색으로 보여 준다.
-    patienceLine(bubble(PAD + c.x * TILE + 8, WALL_H + (c.y + 1) * TILE - 23, `pi_seat_${best.kind}`), patienceLeft(c));
+    patienceLine(call(PAD + c.x * TILE + 8, WALL_H + (c.y + 1) * TILE - 23, `pi_seat_${best.kind}`, 0), patienceLeft(c));
   }
   // 말풍선 아래의 남은 시간. 얼마 안 남으면 빨개진다.
   function patienceLine(b, left) {
@@ -1046,7 +1097,7 @@ export function createRenderer(canvas, atlas) {
     const { id, x, y } = w.pcHeld, c = w.customers.find(o => o.id === id);
     if (!c) return;
     const step = Math.floor(time * 8) % 2 ? 'a' : 'b';
-    for (const [look, dx] of c.mate == null ? [[c.look, 0]] : [[c.mate, 5], [c.look, -4]]) spr(`cust${look}_${step}`, x - 8 + dx, y - 20);
+    for (const [look, dx] of c.mate == null ? [[c.look, 0]] : [[c.mate, 5], [c.look, -4]]) spr(`cust${look}_${step}`, x - 8 + dx, y - atlas[`cust${look}_${step}`].height);
   }
 
   function drawOverlays(s, w, time) {
@@ -1067,7 +1118,7 @@ export function createRenderer(canvas, atlas) {
     // 진열하는 가게: 비어 있는 마네킹 위에 흐린 옷 말풍선을 띄워, 눌러서 옷을 입힐 수 있음을 알린다.
     if (!G.edit && !G.visit && SHOP_TYPES[s.type].display) {
       for (const it of s.items) {
-        if (FURN[it.type].show && !it.show) bubble(PAD + it.x * TILE + 8, WALL_H + it.y * TILE + 3 + (Math.floor(time * 2) % 2), SHOP_TYPES[s.type].icon, 0.4);
+        if (FURN[it.type].show && !it.show) bubble(PAD + it.x * TILE + 8, WALL_H + it.y * TILE - 4 + (Math.floor(time * 2) % 2), SHOP_TYPES[s.type].icon, 0.4);
       }
     }
     // 편의점: 텅 빈 진열대 위에, 창고에 채울 것이 있으면 상자 말풍선을 띄운다. 누르면 채운다. (덜 빈 것은 그림으로만 보인다)
@@ -1081,7 +1132,7 @@ export function createRenderer(canvas, atlas) {
     if (SHOP_TYPES[s.type].pc) drawPcOverlays(s, w, time);
     if (SHOP_TYPES[s.type].bath) bath.overlays(s, w, time);
     else for (const c of [...w.customers].sort((a, b) => a.y - b.y)) {
-      const cx = PAD + c.x * TILE + 8, headTop = WALL_H + (c.y + 1) * TILE - 5 - 17 - bubbleLift(c);
+      const cx = PAD + c.x * TILE + 8, headTop = WALL_H + (c.y + 1) * TILE - 5 - 17 + shortOf(c) - bubbleLift(c);
       // 머무는 가게: 몇 번 시켰는지 발밑의 하트로 보여 준다(다 차면 단골). 쉬는 동안에는 머리 옆으로 음표가 떠오른다.
       if (SHOP_TYPES[s.type].stay && (c.state === 'wait' || c.state === 'eat' || c.state === 'rest')) {
         hearts(cx, WALL_H + (c.y + 1) * TILE - 4, c.state === 'wait' ? c.round - 1 : c.round, c.rounds);
@@ -1099,8 +1150,8 @@ export function createRenderer(canvas, atlas) {
         g.fillRect(b.x + 2, b.y + 14, Math.max(1, Math.round(14 * (1 - c.t / EMPTY_WAIT))), 1);
       }
       if (c.state === 'pay') {
-        const left = patienceLeft(c), top = WALL_H + (c.y + 1) * TILE - 5 - 17;
-        const b = bubble(cx + (left < 0.25 && Math.floor(time * 10) % 2 ? 1 : 0), top - 1, 'pay');
+        const left = patienceLeft(c);
+        const b = bubble(cx + (left < 0.25 && Math.floor(time * 10) % 2 ? 1 : 0), headTop + bubbleLift(c) - 1, 'pay');
         patienceLine(b, left);
       }
       if (c.state === 'wait') {
@@ -1119,11 +1170,9 @@ export function createRenderer(canvas, atlas) {
         guestStar(cx, headTop, ['wait', 'pay', 'ask'].includes(c.state) || (c.state === 'pc_wait' && !c.path.length), c.specialRequest && !c.specialDone, time);
       }
     }
-    // 친구가 물어 온 선물: 머리 위 말풍선. 친구를 누르면 받는다.
-    for (const p of w.pets) {
-      const at = petSpot(p);
-      if (p.gift) bubble(PAD + at.x * TILE + 8, WALL_H + (at.y + 1) * TILE - 15 - at.up - (Math.floor(time * 3) % 2), 'gift');
-    }
+    // 첫 안내가 만드는 기구를 누르라고 하는 동안: 어느 것인지 화살표로 가리킨다.
+    const maker = !G.edit && !G.visit && lessonMaker();
+    if (maker) spr('here', PAD + maker.x * TILE + 2, WALL_H + (maker.y + 1) * TILE - 36 - Math.abs(Math.round(Math.sin(time * 5) * 3)));
     drawFloats(w);
   }
   // 떠오르는 하트와 코인, 날아가는 물건
@@ -1310,16 +1359,17 @@ export function createRenderer(canvas, atlas) {
   const floorURL = id => floors[id].toDataURL();
   const wallURL = id => makeCanvas(16, 16, c => c.drawImage(walls[id], 0, 0)).toDataURL();
 
-  // 화면 밖(버튼, 옷장)에 쓸 동물 그림. worn을 주면 그 옷차림으로, headOnly면 얼굴 쪽만 잘라서.
-  const petURLs = new Map();
-  function petURL(species, worn = {}, headOnly = false) {
-    const key = [species, worn.hat, worn.face, worn.neck, worn.body, worn.back, headOnly].join('|');
-    if (!petURLs.has(key)) {
-      const full = makeCanvas(16, 14 + HAT_ROOM, c => petAt(c, 0, HAT_ROOM, species, 'a', worn));
-      petURLs.set(key, (headOnly ? makeCanvas(11, 14, c => c.drawImage(full, -5, 0)) : full).toDataURL());
-    }
-    return petURLs.get(key);
+  // 화면 밖(버튼, 옷장)에 쓸 동물 그림. worn을 주면 그 옷차림으로, headOnly면 얼굴 쪽만 잘라서. frame: 몸짓(sprites.js의 pet_<종>_<몸짓>)
+  // 종마다 다리 길이가 달라도 같은 크기로 보이게, 가장 큰 종에 맞춘 그림 판의 바닥에 세운다.
+  const PET_H = 16 + HAT_ROOM, cards = new Map();
+  const cardOf = (key, w, h, paint) => { if (!cards.has(key)) cards.set(key, makeCanvas(w, h, paint).toDataURL()); return cards.get(key); };
+  function petURL(species, worn = {}, headOnly = false, frame = 'a') {
+    const key = [species, worn.hat, worn.face, worn.neck, worn.body, worn.back, headOnly, frame].join('|');
+    return headOnly ? cardOf(key, 11, 14, c => petAt(c, -5, HAT_ROOM, species, frame, worn))
+      : cardOf(key, 16, PET_H, c => petAt(c, 0, PET_H - atlas[`pet_${species}_${frame}`].height, species, frame, worn));
   }
+  // 손님 도감에 쓸 얼굴: 머리와 어깨까지
+  const faceURL = look => cardOf(`face|${look}`, 16, 15, c => c.drawImage(atlas[`cust${look}_b`], 0, 0));
 
   // 장면 앨범에 넣을 사진: 지금 화면에서 그 칸을 가운데 두고 작게 잘라 낸다. wide면 가로와 세로를 두 배로 넓게 담는다.
   function snap({ x, y, wide }) {
@@ -1328,5 +1378,5 @@ export function createRenderer(canvas, atlas) {
     return makeCanvas(w, h, c => c.drawImage(canvas, -left, -top)).toDataURL();
   }
 
-  return { draw, snap, pickItem, slotNear, slotMid, floorURL, wallURL, petURL };
+  return { draw, snap, pickItem, slotNear, slotMid, callAt, floorURL, wallURL, petURL, faceURL, sky: () => sky };
 }

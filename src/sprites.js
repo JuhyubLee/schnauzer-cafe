@@ -1,8 +1,9 @@
 // 픽셀 스프라이트. 글자 하나가 픽셀 하나이고, PAL이 글자를 색으로 바꾼다.
 // 새 그림을 추가할 때는 def()로 등록하면 된다. outline 기본값은 true(바깥선 자동 추가).
-// 1.9.0에서 더한 가구와 벽 장식은 sprites-furn.js에, 2.3.0에서 더한 앞 가게 그림은 sprites-shops.js에, 목욕탕 그림은 sprites-bath.js에 있다.
+// 1.9.0에서 더한 가구와 벽 장식은 sprites-furn.js에, 2.3.0에서 더한 앞 가게 그림은 sprites-shops.js에, 목욕탕 그림은 sprites-bath.js에, 손님은 sprites-people.js에 있다.
 import { FURN_ART } from './sprites-furn.js';
 import { SHOP_ART } from './sprites-shops.js';
+import { CUSTOMER_LOOKS, PERSON_POSES, person, darker } from './sprites-people.js';
 import { BATH_ART, MORE_FUR, dirty, wet, fluff, headOf } from './sprites-bath.js';
 import { MIXES } from './mix.js';
 
@@ -564,24 +565,32 @@ def('mirror', [
   '................',
 ]);
 
+// 옷을 입히는 몸통(render.js가 입힌 옷을 그 위에 겹쳐 그린다). 어깨가 7번 줄에 있다.
 def('mannequin', [
   '................',
-  '.......cc.......',
-  '.....oooooo.....',
-  '....oooooooo....',
-  '....oooooooo....',
-  '.....oooooo.....',
-  '.....oooooo.....',
-  '....oooooooo....',
-  '...oooOooOooo...',
-  '...oooooooooo...',
-  '..oooOooooOooo..',
-  '.......GG.......',
-  '.......GG.......',
-  '.......GG.......',
-  '.....GGGGGG.....',
+  '......hooo......',
+  '.....hhoooo.....',
+  '.....hooooO.....',
+  '.....ooooOO.....',
+  '......OOOO......',
+  '.......OO.......',
+  '....hooooooO....',
+  '...hhoooooooO...',
+  '...hooooooooO...',
+  '...hooooooooO...',
+  '....hoooooOO....',
+  '....hoooooOO....',
+  '....hooooooO....',
+  '...hooooooooO...',
+  '...OOOOOOOOOO...',
+  '.......tT.......',
+  '.......tT.......',
+  '.......tT.......',
+  '.......tT.......',
+  '.....ttttTT.....',
+  '....tTTTTTTT....',
   '................',
-]);
+], { pal: { h: '#fdf0d8', o: '#eed9b6', O: '#c9a67c' } });
 
 def('fitting', [
   '................',
@@ -686,6 +695,35 @@ const XMAS_TREE_ROWS = [
 def('xmas_tree', XMAS_TREE_ROWS);
 def('xmas_tree_b', XMAS_TREE_ROWS, { pal: { r: PAL.y, y: PAL.u, u: PAL.r } });
 
+def('nav_alley', [ // 골목 단추: 차양을 단 가게
+  '................',
+  '................',
+  '..oowwoowwooww..',
+  '..oowwoowwooww..',
+  '..oowwoowwooww..',
+  '..OOllOOllOOll..',
+  '..cccccccccccc..',
+  '..cbbbbcUUUUUc..',
+  '..cbbbbcUwUUUc..',
+  '..cbbbbcUUUUUc..',
+  '..cbbybccccccc..',
+  '..cbbbbccccccc..',
+  '..BBBBBBBBBBBB..',
+  '................',
+  '................',
+  '................',
+]);
+def('gift_s', [ // 친구가 입에 문 선물
+  '.........',
+  '...y.y...',
+  '....y....',
+  '.rrryrrr.',
+  '.rrryrrr.',
+  '.yyyyyyy.',
+  '.rrryrrr.',
+  '.RRRYRRR.',
+  '.........',
+]);
 def('gift', [
   '................',
   '................',
@@ -1024,11 +1062,15 @@ const PET_ROWS = {
     '.ggggwwwww......',
   ],
 };
+// 다리 길이가 종의 키를 정한다(안 적으면 보통). 큰 개는 배도 한 줄 두껍다. 머리와 몸은 위에서부터 같은 줄이라 옷은 그대로 맞는다.
+const PET_SIZE = { corgi: 'low', maltese: 'low', pome: 'low', bichon: 'low', golden: 'tall', jindo: 'tall' };
 const PET_LEGS = {
-  a: ['.ff.F..F.ff.....', '.qq.f..f.qq.....', '................'],
-  b: ['..ff.FF.ff......', '..qq.ff.qq......', '................'],
-  sleep: ['................'], // 다리를 접고 엎드린 모습
+  low: { a: ['.qq.f..f.qq.....', '................'], b: ['..qq.ff.qq......', '................'] },
+  mid: { a: ['.ff.F..F.ff.....', '.qq.f..f.qq.....', '................'], b: ['..ff.FF.ff......', '..qq.ff.qq......', '................'] },
+  tall: { a: ['.ff.F..F.ff.....', '.ff.F..F.ff.....', '.qq.f..f.qq.....', '................'], b: ['..ff.FF.ff......', '..ff.FF.ff......', '..qq.ff.qq......', '................'] },
 };
+const legsOf = (id, legs) => PET_LEGS[PET_SIZE[id] || 'mid'][legs];
+const bodyOf = (id, rows) => (PET_SIZE[id] === 'tall' ? [...rows, rows.at(-1)] : rows);
 // 그림의 몇 칸만 바꾼다. edits: [[줄, 칸, '글자들'], …]
 const patch = (rows, edits) => {
   const out = [...rows];
@@ -1080,6 +1122,45 @@ export const PET_IDS = Object.keys(PET_PAL);
 export const petPaw = id => PET_PAL[id][1].f; // 앞발 색(내민 발을 그릴 때)
 // 웃는 눈은 털 색과 구분되는 색으로 긋는다(검은 턱시도 고양이는 눈 색 그대로).
 const smileEyes = id => (id === 'tuxedo' ? '#ffd34d' : DARK);
+
+// 웅크려 자는 모습: 둥글게 만 등 앞에 머리를 바닥에 내려놓고 꼬리를 감는다. 머리는 서 있는 그림(1~9줄, 6칸부터)에서 그대로 떼어 와서 종마다 알아볼 수 있다.
+export const NAP_DROP = 3; // 머리를 내린 줄 수. 모자와 안경도 이만큼 내려 그리면 맞는다
+const NAP_BACK = ['....gggggg......', '..gggggggggg....', '.gggggggggggg...', '.gggggggggggg...', 'ggggggggggggg...', 'ggggggggggggg...', 'ggggggggggggg...', '.gggggggggggg...']; // 등. 4~11줄
+function curl(rows, cat, blanket) {
+  const H = 13, out = Array.from({ length: H }, () => [...EMPTY]);
+  // 등의 무늬는 서 있는 몸(6~10줄, 1~8칸)에서 가져온다. 담요(1, 술은 2)는 그 위를 덮는다.
+  NAP_BACK.forEach((line, i) => [...line].forEach((ch, x) => {
+    if (ch === '.') return;
+    const fur = rows[6 + Math.round(i * 4 / 7)][Math.max(1, Math.min(8, x))];
+    out[4 + i][x] = blanket && i >= 1 && i <= 6 && x <= 9 ? (i === 6 ? '2' : '1') : '.w'.includes(fur) ? 'g' : fur;
+  }));
+  for (const [y, x, chars] of cat ? [[11, 1, 'GG'], [12, 2, 'GGGGGG']] : [[11, 0, 'GG'], [12, 1, 'GGGG']]) [...chars].forEach((ch, i) => { out[y][x + i] = ch; }); // 앞으로 감은 꼬리
+  // 머리 둘레에는 바깥선을 넣어 등과 갈라 보이게 한다.
+  const head = (x, y) => (x >= 6 && y >= 1 && y <= 9 && !(x < 7 && y > 7) && rows[y][x] !== '.' ? rows[y][x] : null);
+  for (let y = 0; y <= 9; y++) for (let x = 5; x < 16; x++) {
+    const at = y + NAP_DROP, ch = head(x, y);
+    if (ch) out[at][x] = ch === 'e' ? 'g' : ch;
+    else if (y > 1 && out[at][x] !== '.' && (head(x + 1, y) || head(x - 1, y) || head(x, y + 1) || head(x, y - 1))) out[at][x] = 'k';
+  }
+  for (const x of [7, 8, 12, 13]) out[6 + NAP_DROP][x] = 'z'; // 감은 눈. 뜬 눈은 5번 줄의 8, 12번 칸에 있다
+  return [...out.map(r => r.join('')), EMPTY];
+}
+// 자는 친구의 그림을 atlas에 만들어 두고 frame 이름(render.js의 petAt이 쓴다)을 돌려준다. blanket: 덮은 담요의 색, 없으면 안 덮는다.
+export function napFrame(atlas, species, blanket) {
+  const frame = `nap${blanket ? `|${blanket}` : ''}`, name = `pet_${species}_${frame}`;
+  if (!atlas[name]) {
+    const [body, pal] = PET_PAL[species];
+    put(atlas, name, paint(withOutline(curl(PET_ROWS[body], body === 'cat', !!blanket)), { ...pal, z: smileEyes(species), ...(blanket && { 1: blanket, 2: darker(blanket) }) }, name));
+  }
+  return frame;
+}
+// 눈을 깜박인 순간의 그림. frame: 눈을 뜬 그림(a, b1 같은 것)
+export function blinkFrame(atlas, species, frame) {
+  const name = `pet_${species}_${frame}|blink`, src = RAW[`pet_${species}_${frame}`];
+  if (!atlas[name]) put(atlas, name, paint(withOutline(src.rows), { ...src.pal, e: src.pal.G }, name));
+  return `${frame}|blink`;
+}
+
 // 그림 이름은 pet_<종>_<다리 a|b><꼬리 없음|1|2><기쁜 얼굴이면 h>. 예: pet_shiba_a, pet_shiba_b2h
 for (const [id, [body, basePal]] of Object.entries(PET_PAL)) {
   const pal = { ...basePal, z: smileEyes(id) };
@@ -1087,11 +1168,11 @@ for (const [id, [body, basePal]] of Object.entries(PET_PAL)) {
   const tails = { '': rest, 1: patch(rest, PET_TAILS[body][0]), 2: patch(rest, PET_TAILS[body][1]) };
   for (const [tail, rows] of Object.entries(tails)) {
     for (const legs of ['a', 'b']) {
-      def(`pet_${id}_${legs}${tail}`, [...rows, ...PET_LEGS[legs]], { pal });
-      def(`pet_${id}_${legs}${tail}h`, [...patch(rows, PET_HAPPY[body]), ...PET_LEGS[legs]], { pal });
+      def(`pet_${id}_${legs}${tail}`, [...bodyOf(id, rows), ...legsOf(id, legs)], { pal });
+      def(`pet_${id}_${legs}${tail}h`, [...bodyOf(id, patch(rows, PET_HAPPY[body])), ...legsOf(id, legs)], { pal });
     }
   }
-  def(`pet_${id}_sleep`, [...rest, ...PET_LEGS.sleep], { pal: { ...pal, e: pal.G } }); // 눈을 감는다
+  def(`pet_${id}_flop`, [...bodyOf(id, rest), ...legsOf(id, 'a')], { pal: { ...pal, e: pal.G } }); // 빵야: 눈을 감고 뒤집혀 눕는다
 }
 
 // ───── 옷 ─────
@@ -1251,75 +1332,10 @@ def('dog_face', [
 
 // ───── 손님 ─────
 
-const HEAD_SHORT = [
-  '................',
-  '.....hhhhhh.....',
-  '....hhhhhhhh....',
-  '...hhhhhhhhhh...',
-  '...hhsssssshh...',
-  '...hssssssssh...',
-  '...hsessssesh...',
-  '...sspsssspss...',
-  '....ssssssss....',
-  '.....ssssss.....',
-  '....vvvvvvvv....',
-  '...vvvvvvvvvv...',
-  '...svvvvvvvvs...',
-  '...svvvvvvvvs...',
-  '....VVVVVVVV....',
-];
-const HEAD_LONG = [
-  '................',
-  '.....hhhhhh.....',
-  '....hhhhhhhh....',
-  '...hhhhhhhhhh...',
-  '..hhhsssssshhh..',
-  '..hhsssssssshh..',
-  '..hhsesssseshh..',
-  '..hhspsssspshh..',
-  '..hhhsssssshhh..',
-  '..hh.ssssss.hh..',
-  '..hhvvvvvvvvhh..',
-  '..hvvvvvvvvvvh..',
-  '...svvvvvvvvs...',
-  '...svvvvvvvvs...',
-  '....VVVVVVVV....',
-];
-const LEGS = {
-  a: ['....jjjjjjjj....', '....jjj..jjj....', '....KKK..jjj....', '.........KKK....', '................'],
-  b: ['....jjjjjjjj....', '....jjj..jjj....', '....jjj..KKK....', '....KKK.........', '................'],
-  sit: ['....jjjjjjjj....', '....KKK..KKK....', '................'],
-};
-// 뒷모습: 얼굴 줄(4~8)의 피부·눈·볼을 머리카락으로 덮고, 뒤통수에 윤기(H)를 준다.
-const SHINE = { 4: [5, 'HHHH'], 5: [4, 'HH'] };
-const toBack = head => head.map((r, i) => {
-  const row = i >= 4 && i <= 8 ? r.replace(/[sep]/g, 'h') : r, [at, shine] = SHINE[i] || [0, ''];
-  return row.slice(0, at) + shine + row.slice(at + shine.length);
-});
-
-// 두 팔을 번쩍 든 뒷모습(PC방에서 게임을 이겼을 때)
-const armsUp = head => head.map((r, i) => {
-  if (i < 2 || i > 10) return r;
-  const arm = i < 4 ? 'ss' : 'vv';
-  return r[0] + arm + r.slice(3, 13) + arm + r[15];
-});
-const HAIR = [['#4a3328', '#6b4c3b'], ['#2b2530', '#4b4358'], ['#a9713f', '#c68f59'], ['#e3b04b', '#f5cf7a'], ['#7a4a6e', '#9a668d'], ['#c2552d', '#dd7a50']];
-const SHIRT = [['#6aa0e0', '#3f6fb3'], ['#66ad5c', '#3f7a45'], ['#f7a8a0', '#e07a78'],
-  ['#ffd34d', '#e0a520'], ['#fff7ea', '#cfd2d9'], ['#b48be0', '#8560b8']];
-const PANTS = ['#3d4a6b', '#5f626e', '#6b4329'];
-
-export const CUSTOMER_LOOKS = 12;
-for (let i = 0; i < CUSTOMER_LOOKS; i++) {
-  const head = i % 2 ? HEAD_LONG : HEAD_SHORT;
-  const [v, V] = SHIRT[(i * 5 + 1) % SHIRT.length];
-  const [h, H] = HAIR[(i * 7) % HAIR.length], pal = { h, H, v, V, j: PANTS[i % PANTS.length] };
-  def(`cust${i}_a`, [...head, ...LEGS.a], { pal });
-  def(`cust${i}_b`, [...head, ...LEGS.b], { pal });
-  def(`cust${i}_sit`, [...head, ...LEGS.sit], { pal });
-  def(`cust${i}_back_a`, [...toBack(head), ...LEGS.a], { pal });
-  def(`cust${i}_back_b`, [...toBack(head), ...LEGS.b], { pal });
-  def(`cust${i}_back_sit`, [...toBack(head), ...LEGS.sit], { pal });
-  def(`cust${i}_back_cheer`, [...armsUp(toBack(head)), ...LEGS.sit], { pal });
+export { CUSTOMER_LOOKS };
+for (let i = 0; i < CUSTOMER_LOOKS; i++) for (const pose of PERSON_POSES) {
+  const { rows, pal } = person(i, pose);
+  def(`cust${i}_${pose}`, rows, { pal });
 }
 
 // ───── 음식 ─────
@@ -1357,17 +1373,17 @@ def('f_cheesetteok', [
   '.RrryywwyyyyRrr.',
   ...BOWL_WHITE,
 ]);
-def('f_buldak', [
+def('f_buldak', [ // 검은 그릇에서 젓가락으로 집어 올린 빨간 면
   '................',
-  '................',
-  '................',
-  '................',
-  '....rrrrrrrr....',
-  '..rrarrrarrrrr..',
-  '.rarrrarrrarrar.',
-  '.rrrarrrNrrrarr.',
-  '.GrarrrarrrarrG.',
-  '.GGGrrrrrrrrGGG.',
+  '......b..b......',
+  '......b..b......',
+  '.....oRoRoRo....',
+  '.....oRoRoRo....',
+  '....ooRoRoRoo...',
+  '..ooRoRoRoRoRoo.',
+  '.oRRooRoRoRooRo.',
+  '.GooRRoooooRRoG.',
+  '.GGooooRRRoooGG.',
   '.GGGGGGGGGGGGGG.',
   '..GGGGGGGGGGGG..',
   '..KGGGGGGGGGGK..',
@@ -1383,44 +1399,56 @@ const PLATE = [
   '................',
   '................',
 ];
+// 한 줄 아래에 놓인 접시: 위에 담긴 것을 한 줄 더 높게 그린다.
+const PLATE_LOW = [
+  '.wwwwwwwwwwwwww.',
+  '..llwwwwwwwwll..',
+  '....llllllll....',
+  '................',
+  '................',
+];
+// 파스타: 포크에 돌돌 말린 면이 보이고, 저마다 다른 고명이 올라간다.
 def('f_rose', [
-  '................',
-  '................',
-  '................',
-  '................',
-  '......nn........',
-  '.....PPnPPP.....',
-  '....PPaPPaPP....',
-  '...PaPPaPPPaP...',
-  '...PPaPPPaPPP...',
-  '.wwwPPPaPPPPwww.',
-  ...PLATE,
+  '..........l.....',
+  '..........l.....',
+  '........llgll...',
+  '.......pPpPpPp..',
+  '.......pPpPpPp..',
+  '..aa...pPpPpPp..',
+  '.aOoa.ppPpPpPp..',
+  '..aoppPpPpPpPpp.',
+  '.pPPPppPpPpPPPp.',
+  '.wppPPPpppppnpw.',
+  '.wwpppPPPPpnNww.',
+  ...PLATE_LOW,
 ]);
 def('f_cream', [
-  '................',
-  '................',
-  '................',
-  '................',
-  '........K.......',
-  '.....ccPcccc....',
-  '....ccyccPccc...',
-  '...cyccKcccycc..',
-  '...ccPcccyccPc..',
-  '.wwwccycccccwww.',
-  ...PLATE,
+  '..........l.....',
+  '..........l.....',
+  '........llgll...',
+  '.......cCcCcCc..',
+  '.......cCcCcCc..',
+  '.......cCcCcCc..',
+  '..PPp.ccCcCcCc..',
+  '.PppPcCcCcCcCcc.',
+  '.ccCCccCcCcCCBb.',
+  '.wccCCCcccccbbw.',
+  '.wwcccCCCCcccww.',
+  ...PLATE_LOW,
 ]);
 def('f_buldakpasta', [
-  '................',
-  '................',
-  '................',
-  '.......rr.......',
-  '......rRn.......',
-  '.....aaoaara....',
-  '....aoaaraaoa...',
-  '...araaoaaaraa..',
-  '...aaoaaraaoaa..',
-  '.wwwaaraaaoawww.',
-  ...PLATE,
+  '..........l.....',
+  '..........l.....',
+  '........llgll...',
+  '.......aOaOaOa..',
+  '.......aOaOaOa..',
+  '...n...aOaOaOa..',
+  '..rr..aaOaOaOa..',
+  '.rRraaOaOaOaOaa.',
+  '.aOOOaaOaOaOOyy.',
+  '.waaOOOaaaaayyw.',
+  '.wwaaaOOOOaaaww.',
+  ...PLATE_LOW,
 ]);
 def('f_americano', [
   '................',
@@ -1440,20 +1468,20 @@ def('f_americano', [
   '................',
   '................',
 ]);
-def('f_coolpis', [
+def('f_coolpis', [ // 유리컵과 복숭아
   '................',
-  '................',
-  '......pppp......',
-  '.....pppppp.....',
-  '....PPPPPPPP....',
-  '....pppppppp....',
-  '....pwwwwwwp....',
-  '....pwaawwwp....',
-  '....pwaawnwp....',
-  '....pwwwwwwp....',
-  '....pppppppp....',
-  '....pppppppp....',
-  '....PPPPPPPP....',
+  '..........rr....',
+  '.........r......',
+  '......llrlllll..',
+  '......lwwwwwwl..',
+  '......laaaaaal..',
+  '......lacaaaal..',
+  '...nN.laaaacal..',
+  '.ppPnpppaaaaal..',
+  '.pppPpppacaaal..',
+  '.pcpPpppaaaaal..',
+  '.pppPpppaaacal..',
+  '..PpPpP.llllll..',
   '................',
   '................',
   '................',
@@ -1553,22 +1581,22 @@ def('f_friedrice', [
   '................',
   '................',
 ]);
-def('f_skewer', [
+def('f_skewer', [ // 소시지와 떡이 번갈아 꽂혀 있다
   '................',
-  '................',
-  '....RrrrrrrR....',
-  '....rpprrrrr....',
-  '....wwwwwwww....',
-  '....wowwwwol....',
-  '....RrrrrrrR....',
-  '....rpprrrrr....',
-  '....wwwwwwww....',
-  '....wwowwwol....',
-  '....RrrrrrrR....',
-  '....rpprrrrr....',
-  '.......cc.......',
-  '.......cC.......',
-  '................',
+  '......rprrr.....',
+  '.....rprrrrR....',
+  '......rrrRR.....',
+  '......wwwww.....',
+  '.....wwwowwl....',
+  '......wwwll.....',
+  '......rprrr.....',
+  '.....rprrrrR....',
+  '......rrrRR.....',
+  '......wwwww.....',
+  '.....wowwwwl....',
+  '......wwwll.....',
+  '.......tT.......',
+  '.......tT.......',
   '................',
 ]);
 def('f_katsudon', [
@@ -1725,31 +1753,33 @@ def('f_pudding', [
   '.wwyyyyyyyyYYww.',
   ...PLATE,
 ]);
-def('f_tart', [
+def('f_tart', [ // 바삭한 테두리 안에 과일이 하나씩 보인다
   '................',
   '................',
   '................',
   '................',
-  '................',
-  '...rrynnuurry...',
-  '..trrynnuurryt..',
-  '..ttttttttttTT..',
-  '..tTtTtTtTtTtT..',
-  '.wwTTTTTTTTTTww.',
-  ...PLATE,
+  '.....rr..nn.....',
+  '...yrRryynNnyy..',
+  '..tyrryyUUynyut.',
+  '..tyyuUyUUyrryt.',
+  '..tTynnyyyrRrTt.',
+  '..tTtTtTtTtTtTt.',
+  '...tTtTtTtTtTt..',
+  ...PLATE_LOW,
 ]);
-def('f_cheesecake', [
+def('f_cheesecake', [ // 네모난 조각 위에 블루베리 소스
   '................',
   '................',
   '................',
-  '........n.......',
-  '.......rr.......',
-  '....aaaaaaaa....',
-  '...ccccccccca...',
-  '..cccccccccccc..',
-  '..ccccccccccCC..',
-  '.wwttttttttttww.',
-  ...PLATE,
+  '.......UU.......',
+  '......UuUU......',
+  '...aaaUUUUaaaa..',
+  '...aaaaUaaUaaa..',
+  '...ccccUccccCC..',
+  '...ccccccccccC..',
+  '...ccccccccccC..',
+  '.wwtTtTtTtTtTtw.',
+  ...PLATE_LOW,
 ]);
 def('f_tiramisu', [
   '................',
@@ -1923,39 +1953,39 @@ def('f_dress', [
   '................',
   '................',
 ]);
-def('f_coat', [
+def('f_coat', [ // 긴 소매와 깃, 허리띠
   '................',
-  '.....bb..bb.....',
-  '...bbbbccbbbb...',
-  '..bbbbbbbbbbbb..',
-  '..bb.bbybbb.bb..',
-  '..bb.bbbbbb.bb..',
-  '..bb.bbybbb.bb..',
-  '.....bbbbbb.....',
-  '.....bbybbb.....',
-  '.....bbbbbb.....',
-  '.....bbbbbb.....',
-  '.....bbbbbb.....',
-  '.....BBBBBB.....',
-  '................',
+  '.....bccccb.....',
+  '...bbbBccBbbb...',
+  '..bbbbbBBbbbbb..',
+  '..bbBbbbbbbBbb..',
+  '..bbBbbybbbBbb..',
+  '..bbBbbbbbbBbb..',
+  '..bbBBBBBBBBbb..',
+  '..bbBbbybbbBbb..',
+  '..bbBbbbbbbBbb..',
+  '..ccBbbybbbBcc..',
+  '....bbbbbbbb....',
+  '....bbbbbbbb....',
+  '....BBBBBBBB....',
   '................',
   '................',
 ]);
-def('f_hanbok', [
+def('f_hanbok', [ // 넓은 소매의 저고리와 고름, 퍼지는 치마
   '................',
-  '......w..w......',
-  '....yyywwyyy....',
-  '...yyyywwyyyy...',
-  '..yyyyyyryyyyy..',
-  '....rrrrrrrr....',
-  '....rrrrrRrr....',
-  '...rrrrrrrrrr...',
-  '...rrrrrrrrrr...',
-  '..rrrrrrrrrrrr..',
-  '..rrrrrrrrrrrr..',
-  '.rrrrrrrrrrrrrr.',
+  '......wwww......',
+  '....yywyywyy....',
+  '..yyyyywwyyyyy..',
+  '.yyyyyyyrryyyyy.',
+  '.yyyyyyyryyyyyy.',
+  '.wwyrrrrrrrryww.',
+  '....rRrrRrrR....',
+  '...rrRrrRrrRr...',
+  '...rrRrrRrrRr...',
+  '..rrRrrrRrrrRr..',
+  '..rrRrrrRrrrRr..',
+  '.rrrRrrrRrrrRrr.',
   '.RRRRRRRRRRRRRR.',
-  '................',
   '................',
   '................',
 ]);
@@ -2466,20 +2496,20 @@ def('f_icebar', [
   '................',
   '................',
 ]);
-def('f_sandwich', [
+def('f_sandwich', [ // 세모로 자른 모양
   '................',
   '................',
-  '....cccccccc....',
-  '...cccccccccc...',
-  '...wwwwwwwwww...',
-  '...nnnnnnnnnn...',
-  '...rrprrprrpr...',
-  '...yyyyyyyyyy...',
-  '...wwwwwwwwww...',
-  '...cccccccccc...',
-  '....cccccccc....',
-  '................',
-  '................',
+  '.......ww.......',
+  '......wccw......',
+  '.....wccccw.....',
+  '....wccccccw....',
+  '...wccccccccw...',
+  '..wwwwwwwwwwww..',
+  '..nNnnnNnnnnNn..',
+  '..rrrprrrrprrr..',
+  '..yyyyyyyyyyyy..',
+  '..wwwwwwwwwwww..',
+  '..CCCCCCCCCCCC..',
   '................',
   '................',
   '................',
@@ -2701,36 +2731,25 @@ export function setSprite(atlas, name, rows) {
   put(atlas, name, paint(withOutline(rows), null, name));
 }
 
-// 산 옷을 입은 손님 그림을 atlas에 만들어 두고 그 이름을 돌려준다. base는 손님 그림 이름(cust3_a 같은 것).
-// worn(data.js의 메뉴에 적는다): top 윗옷 [밝은 색, 어두운 색], bottom 바지 색, skirt 치마 색(다리가 보인다), cap 모자 [색, 챙 색]
-const HIP_ROW = HEAD_SHORT.length; // 다리 그림의 첫 줄(허리)
+// 산 옷을 입은 손님 그림을 atlas에 만들어 두고 그 이름을 돌려준다. base는 손님 그림 이름(cust3_a 같은 것), worn은 data.js의 메뉴에 적은 것.
 export function wornSprite(atlas, base, worn) {
   const name = `${base}|${JSON.stringify(worn)}`;
   if (!atlas[name]) {
-    const src = RAW[base];
-    const rows = src.rows.map((r, y) => {
-      if (worn.cap && y >= 1 && y <= 3) return r.replace(/h/g, y === 3 ? '2' : '1');
-      if (worn.skirt && y >= HIP_ROW) return r.replace(/j/g, y === HIP_ROW ? '3' : 's');
-      return r;
-    });
-    const pal = { ...src.pal };
-    if (worn.top) [pal.v, pal.V] = worn.top;
-    if (worn.bottom) pal.j = worn.bottom;
-    if (worn.cap) [pal[1], pal[2]] = worn.cap;
-    if (worn.skirt) pal[3] = worn.skirt;
+    const [, look, pose] = base.match(/^cust(\d+)_(.+)$/), { rows, pal } = person(Number(look), pose, worn);
     put(atlas, name, paint(withOutline(rows), pal, name));
   }
   return name;
 }
 
 // 손님의 표정: 앞을 보는 손님의 얼굴 줄에 덧그린다(patch와 같은 [줄, 칸, 글자]).
-// fire 불을 뿜는 얼굴, hot 매워서 빨개진 얼굴, smile 웃는 얼굴, eat 입을 벌린 얼굴
+// fire 불을 뿜는 얼굴, hot 매워서 빨개진 얼굴, smile 웃는 얼굴, eat 입을 벌린 얼굴, blink 눈을 깜박인 순간
 const HOT_SKIN = { s: '#f39a7c', p: '#e2432c' };
 const FACES = {
   fire: { edits: [[5, 4, 'KK'], [5, 10, 'KK'], [6, 5, 'K'], [6, 10, 'K'], [7, 6, 'KKKK'], [8, 6, 'KKKK']], pal: HOT_SKIN },
   hot: { edits: [[5, 4, 'KK'], [5, 10, 'KK'], [8, 7, 'RR']], pal: HOT_SKIN },
   smile: { edits: [[6, 4, 'ee'], [6, 10, 'ee'], [8, 7, 'rr']] },
   eat: { edits: [[7, 7, 'ee'], [8, 7, 'ee']] },
+  blink: { edits: [[6, 5, '4'], [6, 10, '4']], pal: { 4: '#b5795a' } },
 };
 // 표정을 지은 손님 그림을 atlas에 만들어 두고 그 이름을 돌려준다. base는 앞을 보는 손님 그림 이름(cust3_sit 같은 것).
 export function facedSprite(atlas, base, face) {
@@ -2749,7 +2768,7 @@ export function bathSprite(atlas, species, look, legs) {
   const name = `bath_${species}_${look}_${legs}`;
   if (!atlas[name]) {
     const [body, basePal] = PET_PAL[species], happy = look.endsWith('h'), kind = happy ? look.slice(0, -1) : look;
-    const rows = happy ? patch(PET_ROWS[body], PET_HAPPY[body]) : PET_ROWS[body], feet = PET_LEGS[legs === 'b' ? 'b' : 'a'], pal = { ...basePal, z: smileEyes(species) };
+    const rows = bodyOf(species, happy ? patch(PET_ROWS[body], PET_HAPPY[body]) : PET_ROWS[body]), feet = legsOf(species, legs === 'b' ? 'b' : 'a'), pal = { ...basePal, z: smileEyes(species) };
     // 젖은 털은 어둡고 푸르스름하다. 흙(b, B)은 종의 색과 상관없이 갈색이다.
     if (kind === 'wet') for (const ch of 'gGlswfFq') pal[ch] = blend(basePal[ch], '#3f4a6e', 0.3);
     const full = { dirty: () => dirty(rows, feet), wet: () => wet(rows, feet), fluff: () => fluff(rows, feet, MORE_FUR.includes(species)), '': () => [...rows, ...feet] }[kind]();
@@ -2761,10 +2780,7 @@ export function bathSprite(atlas, species, look, legs) {
 // 1과 2로 칠한 칸을 color(#rrggbb)와 그보다 어두운 색으로 물들인 그림(재봉틀을 지나가는 천, 샴푸 솥의 거품)
 export function tintedSprite(atlas, base, color) {
   const name = `${base}|${color}`;
-  if (!atlas[name]) {
-    const dark = '#' + [1, 3, 5].map(i => Math.round(parseInt(color.slice(i, i + 2), 16) * 0.78).toString(16).padStart(2, '0')).join('');
-    put(atlas, name, paint(RAW[base].rows, { 1: color, 2: dark }, name));
-  }
+  if (!atlas[name]) put(atlas, name, paint(RAW[base].rows, { 1: color, 2: darker(color) }, name));
   return name;
 }
 

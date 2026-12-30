@@ -17,7 +17,7 @@
 <body>
   <div id="app">
     <header id="hud">
-      <button id="shopBtn" type="button" aria-label="가게 정보와 설정">
+      <button id="shopBtn" type="button" aria-label="우리 가게와 설정">
         <img class="px" id="shopIcon" alt="">
         <span id="shopName"></span>
       </button>
@@ -34,6 +34,7 @@
     <p id="hint" role="status" hidden></p>
 
     <main id="stage">
+      <canvas id="out" aria-hidden="true"></canvas>
       <canvas id="cv" aria-label="가게"></canvas>
     </main>
 
@@ -41,7 +42,7 @@
       <button type="button" data-nav="cook"><img class="px" alt=""><span>요리</span></button>
       <button type="button" data-nav="edit"><img class="px" alt=""><span>꾸미기</span></button>
       <button type="button" data-nav="pet"><img class="px" id="petIcon" alt=""><span id="petLabel"></span></button>
-      <button type="button" data-nav="visit"><img class="px" alt=""><span>놀러가기</span></button>
+      <button type="button" data-nav="alley"><img class="px" alt=""><span>골목</span><i class="dot" id="alleyDot" hidden></i></button>
       <button type="button" data-nav="daily"><img class="px" alt=""><span id="dailyLabel">주문</span></button>
     </nav>
 

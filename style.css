@@ -39,6 +39,8 @@ body {
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
+  word-break: keep-all; /* 낱말 가운데서 줄을 바꾸지 않는다 */
+  overflow-wrap: break-word;
 }
 button, input, textarea { font: inherit; color: inherit; border-radius: 0; }
 button { cursor: pointer; }
@@ -119,13 +121,19 @@ small { font-size: 14px; }
 
 /* ── 가게 화면 ── */
 #stage {
+  position: relative;
   flex: 1;
   min-height: 0;
-  background: conic-gradient(var(--cream) 25%, #f8d9ac 0 50%, var(--cream) 0 75%, #f8d9ac 0) 0 0 / 32px 32px;
+  background: #c4e6f8;
   display: grid;
   place-items: center;
+  overflow: hidden;
+  touch-action: none;
 }
+/* 가게 바깥 풍경(src/outside.js). 자리와 크기는 main.js의 fit()이 가게에 맞춘다 */
+#out { position: absolute; image-rendering: pixelated; pointer-events: none; }
 #cv {
+  position: relative;
   display: block;
   image-rendering: pixelated;
   touch-action: none;
@@ -142,6 +150,7 @@ small { font-size: 14px; }
   border-top: var(--edge);
 }
 #bar button {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -155,6 +164,7 @@ small { font-size: 14px; }
 }
 #bar button img { width: 32px; height: 32px; object-fit: contain; }
 #bar button span { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { position: absolute; top: 5px; right: 7px; width: 12px; height: 12px; background: var(--red); border: 2px solid var(--ink); } /* 다른 가게에 다 된 것이 있다 */
 #bar button:active, .btn:active, .card:active, .row:active, #shopBtn:active { transform: translateY(2px); box-shadow: none; }
 #shopBtn:disabled { color: inherit; cursor: default; }
 
@@ -268,11 +278,14 @@ small { font-size: 14px; }
   padding: 3px 0 4px;
   background: var(--cream);
   border: var(--edge);
-  font-size: 11px;
+  font-size: 13px;
+  letter-spacing: -0.5px;
   line-height: 1.1;
   white-space: nowrap;
 }
 .cat:last-child { margin-right: 0; }
+/* 좁은 폰에서는 분류 단추가 44px보다 작아지지 않게 두 줄로 놓는다 */
+@media (max-width: 374px) { #editCats { grid-template-columns: repeat(4, 1fr); } .cat { margin-bottom: -3px; } .cat:nth-child(4) { margin-right: 0; } }
 .cat img { height: 24px; max-width: 28px; object-fit: contain; }
 .cat.on { background: var(--orange); font-weight: 700; }
 #editShow { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 8px; }
@@ -308,6 +321,91 @@ small { font-size: 14px; }
 .segments button.on { background: var(--orange-l); font-weight: 700; }
 .segments.main button { min-height: 48px; font-size: 16.5px; }
 .segments.main button.on { background: var(--orange); }
+
+/* ── 요리 창 ── */
+.stoves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stove-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px 8px; align-items: center; padding: 6px 8px 9px; background: #fff; border: var(--edge); }
+.stove-card:only-child { grid-column: 1 / -1; }
+.stove-card > img { width: 44px; height: 44px; object-fit: contain; }
+.stove-card b, .stove-card small { display: block; line-height: 1.25; }
+.stove-card b { font-size: 14px; }
+.stove-card small { color: var(--muted); }
+.stove-card .xpbar { grid-column: 1 / -1; }
+.stove-card.idle { background: var(--cream); }
+.stove-card.done { background: var(--orange-l); }
+.stove-card.done small { color: var(--ink); }
+.stove-card .btn { grid-column: 1 / -1; padding: 6px 4px 9px; }
+.busy .row { opacity: 0.55; }
+.tag { display: inline-block; padding: 1px 5px 2px; background: var(--red); color: #fff; font-size: 13px; font-style: normal; font-weight: 400; line-height: 1.2; }
+.row .right .tag { color: #fff; }
+.tag.want { background: var(--orange); color: var(--ink); }
+
+/* ── 골목 창: 그림(render-alley.js) 위에 가게마다 누르는 칸을 얹는다 ── */
+.alley { position: relative; margin: -10px -10px 0; border-bottom: var(--edge); }
+.alley canvas { display: block; width: 100%; image-rendering: pixelated; }
+.lots { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
+.lots button { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; padding: 0 2px 1.4%; background: none; border: 0; line-height: 1.2; }
+.lots button:active { background: rgba(255, 247, 234, 0.35); }
+.lots b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.lots small { font-size: 13px; white-space: nowrap; }
+.lots .coin img { width: 14px; height: 14px; }
+.night .lots { color: var(--paper); }
+.flag { position: absolute; top: 11%; left: 38%; padding: 2px 6px 3px; background: var(--red); color: #fff; border: 2px solid var(--ink); font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.flag.here { background: var(--orange); color: var(--ink); font-weight: 700; }
+
+/* ── 우리 가게와 설정 ── */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.stats span { padding: 8px 2px 9px; background: #fff; border: 2px solid var(--ink); font-size: 14px; }
+.stats b { display: block; font-size: 22px; line-height: 1.2; }
+.doors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.doors button { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 76px; padding: 6px 8px 9px; text-align: left; background: var(--cream); border: var(--edge); box-shadow: inset 0 -3px 0 var(--cream-d); }
+.doors button:active { transform: translateY(2px); box-shadow: none; }
+.doors img { width: 48px; height: 48px; object-fit: contain; }
+.doors b, .doors small { display: block; }
+.doors small { color: var(--muted); }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 56px; padding: 4px 0; text-align: left; background: none; border: 0; border-bottom: 2px dashed var(--cream-d); }
+.switch > i { flex: none; position: relative; width: 56px; height: 30px; background: var(--orange); border: var(--edge); }
+.switch > i::after { content: ''; position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; background: var(--paper); border: 2px solid var(--ink); }
+.switch[aria-checked="false"] > i { background: var(--cream-d); }
+.switch[aria-checked="false"] > i::after { right: auto; left: 2px; }
+.btn.wide { display: block; width: 100%; text-align: left; white-space: normal; }
+
+/* ── 손님 도감 ── */
+.faces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.faces .card { min-height: 118px; padding: 6px 2px 8px; }
+.face { flex: none; display: block; width: 60px; height: 56px; overflow: hidden; background: #ffd79a; border: 2px solid var(--ink); }
+.face img { display: block; width: 56px; height: auto; }
+.card.none { box-shadow: none; }
+.none .face { display: grid; place-items: center; background: var(--cream-d); font-size: 24px; }
+.hearts { display: flex; gap: 1px; }
+.hearts img { width: 15px; height: 15px; }
+.hearts .off { opacity: 0.22; }
+.who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 8px; background: #fff; border: var(--edge); }
+.who .face { width: 84px; height: 79px; }
+.who .face img { width: 80px; }
+.who p { margin-top: 2px; }
+
+/* ── 레벨, 레벨 업 ── */
+.party { position: relative; padding: 12px 0 4px; text-align: center; overflow: hidden; }
+.party .hero { display: block; width: 96px; margin: -18px auto 8px; } /* 그림 위쪽의 빈칸(모자 자리)만큼 끌어 올린다 */
+.party h3 { font-size: 33px; line-height: 1.1; }
+.party i { position: absolute; width: 6px; height: 6px; animation: flutter 0.7s ease-out backwards; }
+@keyframes flutter { from { transform: translateY(-90px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .party i { animation: none; } }
+.prizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.prizes.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.prizes:empty { display: none; }
+.prize { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px; background: var(--cream); border: var(--edge); box-shadow: inset 0 -3px 0 var(--cream-d); text-align: center; line-height: 1.3; }
+.prize:only-child { grid-column: 1 / -1; }
+.prize > img { width: 64px; height: 64px; object-fit: contain; }
+.three .prize { padding: 8px 3px; font-size: 14px; }
+.three .prize > img { width: 48px; height: 48px; }
+.prize small { color: var(--muted); }
+.prize.hot { background: var(--orange-l); box-shadow: inset 0 -3px 0 var(--orange); }
+.prize.hot small { color: var(--ink); }
+.icons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.icons img { width: 100%; height: 52px; padding: 4px; object-fit: contain; background: var(--cream); border: 2px solid var(--ink); }
+.pinned { position: sticky; bottom: calc(-14px - env(safe-area-inset-bottom)); margin: 8px -10px calc(-14px - env(safe-area-inset-bottom)); padding: 8px 10px calc(14px + env(safe-area-inset-bottom)); background: var(--paper); }
 .row.trick { grid-template-columns: minmax(0, 1fr) auto; }
 .row.trick .xpbar { display: block; margin-top: 4px; }
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 6px; align-content: start; }
@@ -319,11 +417,11 @@ small { font-size: 14px; }
   padding: 1px 4px 2px;
   background: var(--ink);
   color: var(--paper);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.2;
 }
 .cards .card .badge.new { background: var(--red); }
-.cards .card .charm { color: var(--muted); font-size: 11px; word-break: keep-all; }
+.cards .card .charm { color: var(--muted); font-size: 13px; }
 .cards h4, .cards .note { grid-column: 1 / -1; margin: 4px 0 0; font-size: 15px; }
 .cards .note { color: var(--muted); font-size: 14px; word-break: keep-all; }
 .card.try { background: var(--orange); }
@@ -342,7 +440,7 @@ small { font-size: 14px; }
   font-size: 14px;
   line-height: 1.2;
 }
-.card img:not(.coin img) { height: 40px; width: 40px; object-fit: contain; }
+.card img:not(.coin img, .face img, .hearts img) { height: 40px; width: 40px; object-fit: contain; }
 .card b { font-weight: 400; word-break: keep-all; text-align: center; }
 .card.on { background: var(--orange-l); box-shadow: inset 0 0 0 3px var(--paper); }
 .card.wide { flex: 1 0 100%; flex-direction: row; justify-content: center; gap: 10px; min-height: 64px; }
@@ -384,7 +482,7 @@ small { font-size: 14px; }
   -webkit-overflow-scrolling: touch;
 }
 #sheetBody > * + * { margin-top: 8px; }
-#sheetBody > * + .stack { margin-top: 18px; } /* PC방의 요리 창에 덧붙는 칸(간식과 음료) */
+#sheetBody > * + .sheet-section-title { margin-top: 16px; }
 .row {
   display: grid;
   grid-template-columns: 44px 1fr auto;
@@ -398,10 +496,6 @@ small { font-size: 14px; }
   border: var(--edge);
   box-shadow: inset 0 -3px 0 var(--cream-d);
 }
-.row.guest-row {
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
 .row > img { width: 44px; height: 44px; }
 .row .meta { min-width: 0; }
 .row .meta b, .row .meta small { display: block; }
@@ -409,15 +503,6 @@ small { font-size: 14px; }
 .row .right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .row.poor .coin { color: var(--red); }
 .row.locked { opacity: 0.6; }
-.stove-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 2px 0;
-  font-size: 14px;
-}
 .center { text-align: center; }
 .center img.hero { width: 96px; height: 96px; object-fit: contain; }
 .center img.photo { width: 176px; height: 144px; }
@@ -469,33 +554,9 @@ small { font-size: 14px; }
   flex-wrap: wrap;
   gap: 8px;
 }
-.settings-stack { display: grid; gap: 0; }
-.settings-section {
-  padding: 2px 0 12px;
-  border-bottom: 2px solid var(--cream-d);
-}
-.settings-section + .settings-section { padding-top: 12px; }
-.settings-section:last-child { border-bottom: 0; padding-bottom: 0; }
-.settings-title { margin: 0 0 7px; font-size: 17px; }
-.settings-section > .field, .settings-section > .btn, .settings-note + .settings-actions { margin-top: 8px; }
-.settings-summary {
-  display: grid;
-  gap: 3px;
-  padding: 8px;
-  background: var(--cream);
-  border: 2px solid var(--cream-d);
-  line-height: 1.4;
-}
-.settings-actions { display: grid; gap: 8px; }
-.settings-btn {
-  width: 100%;
-  text-align: left;
-  white-space: normal;
-}
-.settings-note { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; word-break: keep-all; }
-.settings-actions .field { margin-top: 2px; }
 .pair { display: flex; gap: 8px; }
 .pair > * { flex: 1; }
+.pair .btn { min-width: 0; padding-inline: 6px; white-space: normal; line-height: 1.2; }
 .field { display: block; font-size: 14px; }
 .field input, textarea, #intro input {
   display: block;
@@ -553,6 +614,8 @@ hr { border: 0; border-top: var(--edge); margin: 12px 0; }
   transition: opacity 0.15s;
 }
 #toast.show { opacity: 1; }
+#toast.show.go { pointer-events: auto; cursor: pointer; } /* 누르면 그 창이 열리는 소식 */
+#toast small { display: block; margin-top: 2px; color: var(--orange-l); }
 #sheetWrap:not([hidden]) ~ #toast { top: calc(8px + env(safe-area-inset-top)); } /* 창이 열려 있으면 창 제목을 가리지 않게 위쪽 정보 줄에 띄운다 */
 
 /* ── 요리 창의 나만의 메뉴 ── */
@@ -577,7 +640,7 @@ hr { border: 0; border-top: var(--edge); margin: 12px 0; }
 .chip img { width: 28px; height: 28px; object-fit: contain; }
 .chip.on { background: var(--orange-l); box-shadow: inset 0 0 0 3px var(--paper); }
 .wrap { display: flex; flex-wrap: wrap; gap: 8px; }
-#sheetBody .card img:not(.coin img) { width: 56px; height: 56px; }
+#sheetBody .card img:not(.coin img, .face img, .hearts img) { width: 56px; height: 56px; }
 
 /* ── 아이콘 그리기 ── */
 .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -633,7 +696,7 @@ hr { border: 0; border-top: var(--edge); margin: 12px 0; }
 .shot .frame img.icon { width: 48%; height: 60%; }
 .shot:disabled { background: var(--cream); color: var(--muted); }
 .shot:disabled .frame { font-size: 28px; opacity: 0.7; }
-.shot small { font-size: 12px; }
+.shot small { font-size: 13px; }
 .center img.shot-big { width: min(100%, 280px); height: auto; aspect-ratio: 56 / 44; background: var(--cream-d); border: 6px solid #fff; outline: var(--edge); object-fit: contain; }
 .more summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 700; }
 .swatches { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
