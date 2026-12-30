@@ -6,7 +6,7 @@ import { ARM_ROWS, ARM_W, BOARD_FACE, CHALK, CASE_SLOTS } from './sprites-cafe.j
 import { latteSprite, napFrame, PET_IDS } from './sprites.js';
 import { skinOf } from './sprites-people.js';
 import { stationOf } from './care.js';
-import { BLOW_AT } from './cafe.js';
+import { BLOW_AT, artOf, firstArt } from './cafe.js';
 import { TILE, PAD, WALL_H } from './render.js';
 
 const left = x => PAD + x * TILE, bottom = y => WALL_H + (y + 1) * TILE;
@@ -35,7 +35,7 @@ export function createCafePainter({ g, canvas, atlas, spr, steam, miniOf, petAt,
   function pose(c, time) {
     if (!inCafe()) return {};
     const arm = SITTING.includes(c.state) && !c.stop && chairOf(c) === 'arm', kind = doing(c), base = { front: arm };
-    if (clapping(c, time)) return { front: !c.up || arm, face: 'smile', arms: beat(time + c.id * 0.13, 7) ? 'clap' : 'clap2', dy: -beat(time + c.id * 0.2, 3.5) };
+    if (clapping(c, time)) { const front = !c.up || arm; return { front, face: 'smile', arms: !front ? null : beat(time + c.id * 0.13, 7) ? 'clap' : 'clap2', dy: -beat(time + c.id * 0.2, 3.5) }; } // 등을 보인 손님은 손이 안 보인다
     if (asleep(c)) return { front: true, face: 'nap', dy: beat(time, 0.7) };
     if (c.stop && c.state !== 'in') return c.tasted ? { front: true, face: beat(time, 5) ? 'eat' : 'smile', dy: -beat(time, 5) } : { dy: -(beat(time, 2.5) && time % 1.6 < 0.8) };
     if (c.state === 'with') {
@@ -210,14 +210,12 @@ export function createCafePainter({ g, canvas, atlas, spr, steam, miniOf, petAt,
   // 손님마다의 표시. (cx, headTop)은 머리의 가운데 위
   function marks(c, cx, headTop, time) {
     const kind = doing(c);
-    if (!c.host && !c.stop && SITTING.includes(c.state)) pips(cx, bottom(c.y) - (c.seat.ty > c.seat.y ? 6 : 2), c.hearts, c.rounds); // 테이블이 아래에 있으면 그 위의 것을 가리지 않게 올린다
+    if (!c.host && !c.stop && SITTING.includes(c.state) && kind !== 'party') pips(cx, bottom(c.y) - (c.seat.ty > c.seat.y ? 6 : 2), c.hearts, c.rounds); // 테이블이 아래에 있으면 그 위의 것을 가리지 않게 올린다
     if (asleep(c)) { const k = (time * 0.6 + c.id * 0.3) % 1; g.globalAlpha = 1 - k; spr('zzz', cx + 3 + k * 3, headTop + 1 - k * 8); g.globalAlpha = 1; }
     if (kind === 'listen') { const n = time * 0.6 + c.id * 0.37, k = n % 1; note(Math.floor(n), cx + 4, headTop - 1 - k * 8, k); }
     if (c.pal && chatting(c) && laughing(c, time) >= 0 && c.state !== 'out') spr('rx_lol', left((c.seat.x + c.pal.seat.x) / 2) + 2, WALL_H + c.seat.ty * TILE - 13 - beat(time, 6));
     if (c.state === 'peek') for (const [i, dx] of [-9, 9].entries()) spark(cx + dx, headTop + 7 + i * 3, time, i * 0.4);
   }
-  // 라테 아트를 몇 번 그려 볼 때까지 커피 말풍선 옆에 "꾹"을 붙인다.
-  const teaching = c => inCafe() && c.request === 'coffee' && !G.visit && (G.state.stats.arts || 0) < 3;
   // 신청곡을 연주하는 악기에서 음표가 피어오른다.
   function playing(w, time) {
     const it = w.song && itemById(w.song.id);
@@ -257,12 +255,12 @@ export function createCafePainter({ g, canvas, atlas, spr, steam, miniOf, petAt,
   const stageDots = ({ x, y }, n) => { for (let i = 0; i < LATTE.length; i++) { g.fillStyle = INK; g.fillRect(x + 3 + i * 6, y + CUP_H + 1, 5, 5); g.fillStyle = i < n ? '#f58a1f' : '#fff7ea'; g.fillRect(x + 4 + i * 6, y + CUP_H + 2, 3, 3); } };
   // 누르고 있는 동안: 주전자에서 우유가 흐르고 그림이 위에서부터 그려진다.
   function pouring(w, time) {
-    const { t, at } = w.pour, n = LATTE.filter(l => t >= l.at).length, from = LATTE[n - 1], to = LATTE[n]?.at ?? from.at, k = to > from.at ? (t - from.at) / (to - from.at) : 1;
+    const { t, at } = w.pour, n = artOf(w.pour), from = n === firstArt() ? 0 : LATTE[n].at, to = LATTE[n + 1]?.at ?? from, k = to > from ? (t - from) / (to - from) : 1;
     const step = Math.max(1, Math.min(4, Math.ceil(k * 5))), tilt = beat(time, 5);
-    spr(latteSprite(atlas, from.art, w.pour.species, step), at.x, at.y);
-    g.fillStyle = FOAM; g.fillRect(at.x + 10 + (n > 1 ? Math.round(Math.sin(time * 14)) : 0), at.y - 3, 2, 9 + step);
+    spr(latteSprite(atlas, LATTE[n].art, w.pour.species, step), at.x, at.y);
+    g.fillStyle = FOAM; g.fillRect(at.x + 10 + (n ? Math.round(Math.sin(time * 14)) : 0), at.y - 3, 2, 9 + step);
     spr('cf_pitcher', at.x + 9, at.y - 10 + tilt);
-    stageDots(at, n);
+    stageDots(at, n + 1);
   }
   // 떠오르는 것들(G.world.floats). 여기서 그렸으면 true.
   function float(f, time) {
@@ -291,5 +289,5 @@ export function createCafePainter({ g, canvas, atlas, spr, steam, miniOf, petAt,
   // 밤에 촛불이 밝히는 자리 [가운데 x, y]
   const lit = () => (inCafe() ? G.world.customers.filter(c => doing(c) === 'party' && c.act.t < BLOW_AT).map(c => [left(c.seat.tx) + 8, WALL_H + c.seat.ty * TILE - 4]) : []);
 
-  return { pose, over, table, parts, item, floor, marks, teaching, overlays, front, float, lit, cupSpot };
+  return { pose, over, table, parts, item, floor, marks, overlays, front, float, lit, cupSpot };
 }

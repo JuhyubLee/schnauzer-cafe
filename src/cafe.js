@@ -38,6 +38,8 @@ const own = c => GUESTS.cafe[c.kind].own;
 const bodyOf = id => G.world.pets.find(p => p.id === id);
 // 부르면 바로 갈 수 있는 친구인지. 재주를 보여 주는 중이면 마치고 간다.
 const free = p => ['idle', 'walk', 'nap', 'use'].includes(p.state) && !p.eat && !playing(p) && p.act?.kind !== 'trick';
+// 반으로 잘라 나눠 먹을 수 있는 것. 직접 그린 메뉴는 마실 것인지 알 수 없어서 자르지 않는다.
+export const cuttable = r => !r.drink && !r.custom;
 // 만들어 둔 것 가운데 마실 것이 아닌 것
 const foods = () => allRecipes().filter(r => !r.drink && G.state.stock[r.id] > 0);
 const finest = () => foods().reduce((a, b) => (!a || priceOf(b) > priceOf(a) ? b : a), null);
@@ -100,7 +102,7 @@ const last = c => c.round >= c.rounds;
 // 시킨 것을 받았을 때(game.js의 serve)
 export function startTreat(c) {
   c.hearts++;
-  const half = c.slots[c.round] === 'own' && own(c) === 'half' && !recipeOf(c.order).drink;
+  const half = c.slots[c.round] === 'own' && own(c) === 'half' && cuttable(recipeOf(c.order));
   Object.assign(c, { ate: 0, act: null, mug: null, split: null, plan: half ? 'half' : null });
   if (c.pal) emit('cafe', 'photo');
 }
@@ -152,6 +154,7 @@ export function updateCafe(c, dt) {
     c.ate += dt;
     if (c.plan && c.ate > HALF_AT) { c.plan = null; c.round++; ask(c, 'half'); } else if (c.t <= 0) {
       pay(c);
+      c.split = null; // 반쪽도 다 먹었다
       if (last(c)) goodbye(c); else relax(c, IDLE[c.kind], STAY_REST);
     }
   } else if (c.state === 'rest') {
@@ -194,15 +197,15 @@ function updatePal(o, dt) {
 
 // ───── 부탁 들어주기 ─────
 
-// care.js의 help가 부른다. byHand: 플레이어가 누른 것, art: 라테 아트의 단계(LATTE의 차례)
-export function helpCafe(c, byHand, art) {
+// care.js의 help가 부른다. byHand: 플레이어가 누른 것, art: 라테 아트의 단계(LATTE의 차례), pressed: 손님 대신 누른 가구
+export function helpCafe(c, byHand, art, pressed) {
   const w = G.world, s = G.state, { request } = c, dish = recipeOf(c.order) || finest() || SHOP_RECIPES.cafe[0], short = last(c) ? SHORT_REST : STAY_REST;
   const tip = Math.max(1, Math.round(priceOf(dish) * (request === 'coffee' ? LATTE[art].tip : ASK_TIP)));
   if (learning(request)) s.tut = request === 'pet' ? LESSON_POUR : LESSON_END;
   if (request === 'pet') { callPet(c, byHand, tip); return; }
   c.hearts++;
   addXp(1);
-  const station = sourceOf(request), wait = request === 'coffee' ? 0 : handOver(c, station, tip, byHand), at = { x: (c.seat.x + c.seat.tx) / 2, y: c.seat.ty - 0.2 };
+  const station = pressed || sourceOf(request), wait = request === 'coffee' ? 0 : handOver(c, station, tip, byHand), at = { x: (c.seat.x + c.seat.tx) / 2, y: c.seat.ty - 0.2 };
   switch (request) {
     case 'coffee':
       c.mug = { art: LATTE[art].art, species: w.pour?.species || nextFace() };
@@ -266,6 +269,8 @@ function blow({ act }, before) {
 // ───── 라테 아트 ─────
 
 export const pourable = c => c.state === 'ask' && c.request === 'coffee';
+// 라테 아트를 몇 번 그려 볼 때까지 커피 말풍선 옆에 "꾹"을 붙인다.
+export const teaching = c => G.state.type === 'cafe' && pourable(c) && !G.visit && (G.state.stats.arts || 0) < 3;
 // 라테에 그릴 얼굴: 가게에 있는 친구가 차례로 나온다.
 function nextFace() {
   const w = G.world, p = w.pets[w.faceN++ % Math.max(1, w.pets.length)];
@@ -280,10 +285,14 @@ export function startPour(c, at) {
   emit('cafe', 'pour');
   return true;
 }
+// 가장 쉬운 그림의 단계. 라테 아트 바가 있으면 하트를 건너뛰고 나뭇잎부터 그려진다.
+export const firstArt = () => (stationOf('artbar') ? 1 : 0);
+// 부은 만큼 그려진 그림의 단계(LATTE의 차례)
+export const artOf = pour => Math.max(firstArt(), LATTE.filter(l => pour.t >= l.at).length - 1);
 export function endPour() {
   const w = G.world, { pour } = w, c = pour && w.customers.find(o => o.id === pour.id);
   if (!pour) return;
-  const art = LATTE.filter(l => pour.t >= l.at).length - 1;
+  const art = artOf(pour);
   if (c && pourable(c)) {
     help(c, true, art);
     w.floats.push({ kind: 'latte', art: LATTE[art].art, species: pour.species, at: pour.at, x: c.x, y: c.y, t: 0 });
@@ -368,8 +377,7 @@ export function cafeHint() {
   return asking('pet') ? petHint(asking('pet')) : '말풍선이 뜬 손님을 눌러서 챙겨 주세요';
 }
 export function petHint(c) {
-  const name = bodyOf(c.want) ? petById(c.want).name : '친구';
-  return `${josa(name, '을', '를')} 찾아요! 손님을 누르면 ${josa(name, '이', '가')} 달려가요`;
+  return `${josa(bodyOf(c.want) ? petById(c.want).name : '친구', '을', '를')} 찾아요! 손님을 눌러 주세요`;
 }
 
 export function tickCafe(dt) {

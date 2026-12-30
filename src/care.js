@@ -8,7 +8,7 @@
 // 가만히 두어도 친구가 대신 가져다준다. 못 들어줘도 손님은 하던 것을 마저 한다. 잃는 것은 팁뿐이다.
 import { G, emit, findPath, blockGrid, stepAlong, leave, addXp, completeGuest, recipeOf, allRecipes, priceOf, stoves, cookState, itemAt } from './game.js';
 import { FURN, GUESTS, REQUESTS, ASK_TIME, ASK_TIP, EOMUK_PRICE, SCENE_STAMPS, BOARD_PULL } from './data.js';
-import { cafeReady, helpCafe, learning, petHint } from './cafe.js';
+import { cafeReady, cuttable, firstArt, helpCafe, learning, petHint } from './cafe.js';
 import { hasPhoto } from './album.js';
 import { bump } from './daily.js';
 
@@ -53,7 +53,7 @@ export function pickKind(free) {
   return null;
 }
 // 그 까닭으로 온 손님이 먼저 고르는 것들: 매운맛 손님은 매운 것, 포장 손님은 두 그릇 있는 것, 카페의 둘은 나눠 먹을 것
-export const wishes = (kind, have) => have.filter(r => (kind === 'spicy' ? r.hot : kind === 'togo' ? G.state.stock[r.id] > 1 : kind === 'pair' && inCafe() && !r.drink));
+export const wishes = (kind, have) => have.filter(r => (kind === 'spicy' ? r.hot : kind === 'togo' ? G.state.stock[r.id] > 1 : kind === 'pair' && inCafe() && cuttable(r)));
 
 // ───── 먹는 동안 ─────
 
@@ -121,11 +121,11 @@ export function updateCare(c, dt) {
   }
 }
 
-// 부탁을 들어준다. byHand: 플레이어가 누른 것(친구가 한 것과 구분한다). art: 카페의 커피에 그린 그림의 단계(안 적으면 가장 쉬운 것). 들어줬으면 true.
-export function help(c, byHand = false, art = !byHand && stationOf('artbar') ? 1 : 0) {
+// 부탁을 들어준다. byHand: 플레이어가 누른 것(친구가 한 것과 구분한다). art: 카페의 커피에 그린 그림의 단계(안 적으면 가장 쉬운 것). pressed: 손님 대신 누른 가구. 들어줬으면 true.
+export function help(c, byHand = false, art = firstArt(), pressed) {
   if (c?.state !== 'ask') return false;
   const { request } = c;
-  if (inCafe()) helpCafe(c, byHand, art);
+  if (inCafe()) helpCafe(c, byHand, art, pressed);
   else if (request === 'bill') {
     // 꼬치를 하나씩 세고 값을 받는다. 세는 동안 손님은 그 자리에 서 있다.
     for (let i = 1; i <= c.sticks; i++) G.world.floats.push({ kind: 'count', icon: 'skewer', n: i, x: c.x + (i - (c.sticks + 1) / 2) * 0.45, y: c.y - 0.5, t: -(i - 1) * COUNT_STEP });
@@ -134,7 +134,7 @@ export function help(c, byHand = false, art = !byHand && stationOf('artbar') ? 1
     if (byHand) bump('serve');
     scene('sticks', middle(c), (c.sticks - 0.4) * COUNT_STEP); // 마지막 꼬치를 세는 순간. 더 늦으면 받은 코인이 손님을 가린다
   } else {
-    const wait = handOver(c, stationOf(REQUESTS[request].from), Math.max(2, Math.round(priceOf(recipeOf(c.order)) * ASK_TIP)), byHand);
+    const wait = handOver(c, pressed || stationOf(REQUESTS[request].from), Math.max(2, Math.round(priceOf(recipeOf(c.order)) * ASK_TIP)), byHand);
     settle(c);
     // 물이 닿을 때까지는 아직 맵다.
     if (request === 'water' && wait) show(c, 'hot', wait, 'smile'); else show(c, 'smile', SMILE_TIME);
@@ -235,11 +235,11 @@ export const runCare = (p, speed, dt) => runFetch(p, speed, dt, { wanted: asking
 export function useStation(it) {
   const { role, note } = FURN[it.type];
   const c = G.world.customers.find(o => asking(o) && ([REQUESTS[o.request].from, REQUESTS[o.request].by].includes(role) || (o.request === 'bill' && o.seat.id === it.id)));
-  if (!help(c, true)) emit('note', note);
+  if (!help(c, true, undefined, it)) emit('note', note);
 }
 // 처음 배우는 동안 부탁하는 손님이 있으면 보여 줄 글
 export function careHint() {
-  const c = G.world.customers.find(asking);
+  const c = G.world.customers.find(o => o.state === 'ask'); // 라테를 붓는 동안에도 글이 남아 있어야 가게가 움직이지 않는다
   return !c ? '' : c.request === 'pet' ? petHint(c) : REQUESTS[c.request].hint;
 }
 

@@ -188,7 +188,7 @@ const CUPS = {
 const drinkOf = (name, plain, tail, short, color, milk) => ({ name, plain, tail, short, color, milk, rows: ['22222', '12121', '11111', '.111.', '.111.'].map(r => r.replace(/1/g, color).replace(/2/g, milk)) });
 const DRINKS = {
   coffee: drinkOf('커피', '포근한 라테', '라테', '라테', 'b', 'c'), berry: drinkOf('딸기', '딸기 라테', '딸기 라테', '딸기', 'r', 'p'), matcha: drinkOf('말차', '말차 라테', '말차 라테', '말차', 'N', 'n'),
-  choco: drinkOf('초코', '초코 라테', '초코 라테', '초코', 'B', 'b'), lemon: drinkOf('레몬', '레몬 에이드', '레몬 에이드', '레몬', 'y', 'w'), soda: drinkOf('소다', '하늘 소다', '하늘 소다', '소다', 'u', 'w'),
+  choco: drinkOf('초코', '초코 라테', '초코 라테', '초코', 'B', 'b'), lemon: drinkOf('레몬', '상큼 레몬에이드', '레몬에이드', '레몬', 'y', 'w'), soda: drinkOf('소다', '하늘 소다', '하늘 소다', '소다', 'u', 'w'),
   peach: drinkOf('복숭아', '복숭아 티', '복숭아 티', '복숭아', 'a', 'c'), milk: drinkOf('우유', '따뜻한 우유', '우유', '우유', 'c', 'w'),
 };
 // 얹는 것. big: 잔 위에 올려놓는 그림(sink: 잔 속으로 잠기는 줄 수), say: 이름에 넣는 말(안 적으면 name, 빨대는 빈 글). rows는 고르는 단추의 그림
@@ -217,7 +217,8 @@ const drink = {
   // 컵은 이름에 안 들어간다. 딸기 라테에 딸기를 얹었으면 딸기를 두 번 부르지 않는다.
   title({ drink: id, tops }) {
     const { name, plain, tail, short } = DRINKS[id], said = tops.map(top => DRINK_TOPS[top].say ?? DRINK_TOPS[top].name).filter(say => say && say !== name);
-    return !said.length ? plain : `${said.join(' ')} ${said.length === 2 ? short : tail}`;
+    const base = id === 'coffee' && tops.includes('strawberry') ? '카페라테' : said.length === 2 ? short : tail; // 커피에 딸기를 얹은 것은 딸기 라테가 아니다
+    return !said.length ? plain : `${said.join(' ')} ${base}`;
   },
   marks: ({ cup }) => ({ drink: true, steam: !!CUPS[cup].hot }),
 };

@@ -8,7 +8,7 @@ import { pcGuest, pcFree, pcPlan, pcSit, pcHelp, pcUseStation, pcClean, messAt }
 import { bathHelp, bathStation, bathSpot, soapy, foamy, rubBath } from './bath.js';
 import { askPoint } from './render-bath.js';
 import { help, useStation, keepScene } from './care.js';
-import { pourable, startPour, endPour } from './cafe.js';
+import { pourable, startPour, endPour, teaching } from './cafe.js';
 import { savePhoto } from './album.js';
 import { FURN, SHOP_TYPES, PC_PURPOSES, GUESTS, BATH_WASHERS, fmtTime, widthOf, worksIn, noteOf } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
@@ -215,8 +215,8 @@ function callerAt(p) {
   for (const c of G.world.customers) {
     if (c.state !== 'wait' && c.state !== 'pay' && c.state !== 'ask') continue;
     const lift = c.state === 'pay' ? 0 : bubbleLift(c);
-    const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE, up = 30 + lift;
-    if (!inRect(p, x - 3, y - up, TILE + 6, up + TILE)) continue;
+    const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE, up = 30 + lift, slack = teaching(c) ? 14 : 3; // 커피 말풍선 옆의 "꾹" 표시까지 눌린다
+    if (!inRect(p, x - slack, y - up, TILE + slack * 2, up + TILE)) continue;
     const d = Math.hypot(p.x - (x + 8), p.y - (y - 6 - lift));
     if (d < bestD) { best = c; bestD = d; }
   }
@@ -354,12 +354,12 @@ function paintAt(e) {
 }
 
 // 꾸미는 동안에는 가게 밖의 빈 곳(stage)에서 시작한 누르기도 받는다.
-// 손가락은 하나만 따라간다. 끄는 중에 닿은 다른 손가락(폰을 쥔 엄지)은 모른 척한다. isPrimary면 앞의 손가락은 이미 다 떨어진 것이다.
+// 손가락은 하나만 따라간다. 끄거나 우유를 붓는 중에 닿은 다른 손가락(폰을 쥔 엄지)은 모른 척한다. isPrimary면 앞의 손가락은 이미 다 떨어진 것이다.
 // away: 가게 밖의 골목에서 시작한 누르기. 옆으로 밀어 가게를 넘기는 것만 받고, 다른 손가락이 가게를 누르면 언제나 그쪽이 먼저다.
 let press = null;
 stage.addEventListener('pointerdown', e => {
   const edit = G.edit, away = !edit && e.target !== canvas;
-  if (press && !e.isPrimary && (away || (press.moved && !press.away))) return;
+  if (press && !e.isPrimary && (away || press.pour || (press.moved && !press.away))) return;
   stage.setPointerCapture(e.pointerId);
   const p = toView(e);
   // 가구나 PC방 손님을 누른 채 끌거나, 목욕탕에서 거품을 문지르거나, 카페에서 우유를 붓거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.

@@ -3,6 +3,7 @@ import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, fu
 import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES, SHELF_CAP, EMPTY_WAIT, PC_REQUEST_TIME, PC_HEARTS, PC_FIX_TAPS, ASK_TIME, widthOf, worksIn } from './data.js';
 import { createBathPainter } from './render-bath.js';
 import { createCafePainter } from './render-cafe.js';
+import { teaching } from './cafe.js';
 import { washedToday } from './bath.js';
 import { FOAMS } from './sprites-bath.js';
 import { FLY_TIME, PUFF_EVERY, panFull } from './care.js';
@@ -857,7 +858,8 @@ export function createRenderer(canvas, atlas) {
     }
     const r = recipeOf(c.order);
     if (k > 0.6 || r.drink) return;
-    const up = Math.min(1, k / 0.45), dish = plateAt(c), mouth = { x: left + 8 + (c.seat.tx - c.seat.x) * 5 + nearOf(c), y: top + 3 };
+    const lean = cafe.pose(c, time).front ? 0 : (c.seat.tx - c.seat.x) * 5; // 테이블을 보고 앉으면 입도 그쪽에 있다. 안락의자에서는 앞을 본다
+    const up = Math.min(1, k / 0.45), dish = plateAt(c), mouth = { x: left + 8 + lean + nearOf(c), y: top + 3 };
     const x = Math.round(dish.x + 5 + (mouth.x - dish.x - 5) * up), y = Math.round(dish.y + 3 + (mouth.y - dish.y - 3) * up);
     g.fillStyle = SHOP_TYPES[G.state.type].stay ? '#8f929c' : '#9a6842'; // 카페에서는 포크, 분식에서는 젓가락
     for (let i = 0; i < 6; i++) g.fillRect(x + side * i, y + 2 + (i >> 1), 1, 1);
@@ -1169,11 +1171,11 @@ export function createRenderer(canvas, atlas) {
       if (c.state === 'ask' && w.pour?.id !== c.id) {
         const b = bubble(cx, headTop - 1 - Math.floor(time * 2) % 2, c.icon);
         patienceLine(b, 1 - c.t / ASK_TIME);
-        if (cafe.teaching(c)) spr('i_press', b.x + (cx > canvas.width - 24 ? -13 : 17), b.y + 1 + Math.floor(time * 2.5) % 2);
+        if (teaching(c)) spr('i_press', b.x + (cx > canvas.width - 24 ? -13 : 17), b.y + 1 + Math.floor(time * 2.5) % 2);
       }
       // 어묵 손님이 먹은 꼬치가 발치에 모인다.
       if (c.sticks > 0 && (c.state === 'nibble' || c.state === 'ask')) spr(`stickcup_${c.sticks}`, cx + (c.dir > 0 ? -14 : 7), WALL_H + (c.y + 1) * TILE - 8);
-      if (!G.visit && c.returning && c.state !== 'fit' && w.pcHeld?.id !== c.id) {
+      if (!G.visit && c.returning && c.state !== 'fit' && w.pcHeld?.id !== c.id && !teaching(c)) { // 별은 "꾹" 표시와 같은 자리다
         guestStar(cx, headTop, ['wait', 'pay', 'ask'].includes(c.state) || (c.state === 'pc_wait' && !c.path.length), c.specialRequest && !c.specialDone, time);
       }
     }

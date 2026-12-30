@@ -181,14 +181,14 @@ export const FURN = {
   togoshelf: { name: '포장 선반', sprite: 'togoshelf', group: 'kitchen', price: 450, lv: 6, block: true, charm: 4, role: 'togo', shop: 'bunsik', like: 'shelf', note: '두 그릇씩 포장해 가는 손님이 와요' },
   tteokpan: { name: '떡볶이 철판', sprite: 'tteokpan', blink: 'tteokpan_b', group: 'kitchen', price: 1200, lv: 7, block: true, w: 2, charm: 7, role: 'pan', shop: 'bunsik', like: 'showcase', note: '만들어 둔 떡볶이가 여기서 끓어요. 매운맛 손님이 더 와요' },
   table_marble: { name: '대리석 테이블', sprite: 'table_marble', group: 'seat', price: 120, lv: 2, block: true, table: true, charm: 2, shop: 'cafe' },
-  menuboard: { name: '메뉴 칠판', sprite: 'menuboard', group: 'deco', price: 80, lv: 1, block: true, charm: 3, role: 'menu', shop: 'cafe', note: '나만의 음료를 만들면 분필로 그려져요' },
+  menuboard: { name: '메뉴 칠판', sprite: 'menuboard', group: 'deco', price: 80, lv: 1, block: true, charm: 3, role: 'menu', shop: 'cafe', note: '나만의 메뉴를 만들면 칠판에 그려져요' },
   petboard: { name: '직원 소개판', sprite: 'petboard', group: 'deco', price: 90, lv: 2, block: true, charm: 2, role: 'board', shop: 'cafe', like: 'menuboard', note: '친구들의 얼굴이 차례로 나와요. 친구 보러 온 손님이 더 와요' },
   armchair: { name: '안락의자', sprite: 'armchair', group: 'seat', price: 110, lv: 2, block: true, sits: 'arm', charm: 2, shop: 'cafe', like: 'stool', note: '테이블 옆에 붙이면 책 읽는 손님이 와요' },
   showcase: { name: '케이크 진열장', sprite: 'showcase', group: 'deco', price: 400, lv: 3, block: true, charm: 6, role: 'cakes', shop: 'cafe', note: '케이크 구경하는 손님이 와요. 한 입 맛보면 제일 좋은 것을 시켜요' },
   outlet: { name: '콘센트 조명', sprite: 'outlet', group: 'light', price: 200, lv: 3, block: true, charm: 3, light: '#ffe9a0', role: 'outlet', shop: 'cafe', like: 'lamp', note: '작업하는 손님이 와요. 배터리가 떨어지면 충전기를 꽂아 줘요' },
   blankets: { name: '담요 바구니', sprite: 'blankets', group: 'deco', price: 160, lv: 4, block: true, charm: 2, role: 'blanket', shop: 'cafe', like: 'plant', note: '책을 읽다가 조는 손님에게 담요를 덮어 줘요' },
   neon: { name: '네온 간판', sprite: 'neon', blink: 'neon_b', group: 'light', price: 600, lv: 5, block: true, charm: 6, light: '#ff9ad2', shop: 'cafe' },
-  lattebar: { name: '라테 아트 바', sprite: 'lattebar', group: 'deco', price: 600, lv: 6, block: true, charm: 4, role: 'artbar', shop: 'cafe', like: 'showcase', note: '친구가 커피를 가져다줄 때도 나뭇잎이 그려져요' },
+  lattebar: { name: '라테 아트 바', sprite: 'lattebar', group: 'deco', price: 600, lv: 6, block: true, charm: 4, role: 'artbar', shop: 'cafe', like: 'showcase', note: '커피에 나뭇잎부터 그려져요. 친구가 가져다줄 때도 그래요' },
   longcase: { name: '긴 진열장', sprite: 'longcase', group: 'deco', price: 1400, lv: 7, block: true, w: 2, charm: 7, role: 'cakes', shop: 'cafe', like: 'showcase', note: '만들어 둔 디저트가 여섯 자리에 보여요. 케이크 구경하는 손님이 와요' },
   piano: { name: '피아노', sprite: 'piano', group: 'deco', price: 3000, lv: 8, block: true, charm: 12, role: 'song', shop: 'cafe', note: '손님이 노래를 청하면 연주해요. 기다리던 손님들도 기분이 풀려요' },
   // 옷가게(3호점). rack: 손님이 그 옆에 서서 물건을 고르는 가구(옷가게에서는 이것이 손님 자리다)
@@ -413,7 +413,7 @@ export const WEEKLY_COUNT = 3;
 
 // 손님 도감. 얼굴 하나가 한 사람이고, 여섯 가게 어디서나 같은 이름이다. GUEST_NAMES의 차례가 손님 그림의 번호(sprites-people.js의 PEOPLE)라서 바꾸지 않는다.
 // 이름과 보상은 개인정보가 아니라 게임 안에서만 쓰는 고정 목록이다.
-export const GUEST_NAMES = ['모카', '두부', '구름', '보리', '코코', '호두', '라테', '밤이', '구슬', '토리', '콩이', '소금'];
+export const GUEST_NAMES = ['모카', '두부', '구름', '보리', '코코', '호두', '라떼', '밤이', '구슬', '토리', '콩이', '소금'];
 export const GUEST_BOOK_MAX = GUEST_NAMES.length;
 // '단골'은 카페·PC방·목욕탕에서 끝까지 잘 챙긴 손님을 부르는 말이라 여기서는 쓰지 않는다.
 export const GUEST_MILESTONES = [
@@ -664,7 +664,7 @@ export const REQUESTS = {
   plug: { from: 'outlet', icon: 'i_plug', hint: '배터리가 다 됐대요. 누르면 충전기를 꽂아 줘요' },
   taste: { from: null, by: 'cakes', icon: 'i_taste', hint: '맛보고 싶대요. 누르면 한 입 줘요' },
   candle: { from: 'bday', icon: 'i_candle', hint: '오늘이 생일이래요! 누르면 축하해 줘요' },
-  song: { from: 'song', icon: 'i_song', hint: '노래를 듣고 싶대요. 누르면 연주해 줘요' },
+  song: { from: 'song', icon: 'i_song', hint: '노래를 듣고 싶대요. 누르면 틀어 줘요' },
 };
 // 그 가게에 놓으면 새로 오는 손님(누구나 앉는 스툴은 빼고). 그런 가구가 아니면 undefined
 export const guestOf = (shopType, { role, sits, station }) => Object.values(GUESTS[shopType] || {}).find(k => [k.seat, k.needs].some(x => x && x !== 'stool' && (x === role || x === sits || x === station)));
@@ -692,7 +692,7 @@ export const SCENES = {
   pan: { shop: 'bunsik', name: '보글보글 철판', icon: 'f_tteok', how: '떡볶이 철판을 놓고 떡볶이를 만들어 두세요' },
   cuddle: { shop: 'cafe', name: '쓰담쓰담', icon: 'petboard', how: '친구를 찾는 손님을 눌러 보세요' },
   latteface: { shop: 'cafe', name: '우리 친구 라테', icon: 'i_coffee', how: '커피 말풍선을 끝까지 꾹 눌러 보세요' },
-  halves: { shop: 'cafe', name: '케이크 반쪽씩', icon: 'i_half', how: '테이블 양쪽에 의자를 놓아 보세요' },
+  halves: { shop: 'cafe', name: '케이크 반쪽씩', icon: 'i_half', how: '의자를 마주 놓고 디저트를 만들어 두세요' },
   doze: { shop: 'cafe', name: '담요 덮고 쿨쿨', icon: 'i_blanket', how: '안락의자와 담요 바구니를 놓아 보세요' },
   encore: { shop: 'cafe', name: '신청곡', icon: 'i_song', how: '피아노나 턴테이블을 놓아 보세요' },
   birthday: { shop: 'cafe', name: '생일 축하', icon: 'i_candle', how: '3단 케이크 탑을 놓아 보세요' },

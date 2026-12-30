@@ -10,7 +10,7 @@ import { $, esc, copyText } from './dom.js';
 import { share } from './device.js';
 import { howToList } from './how-to.js';
 import { sfx } from './sfx.js';
-import { syncMusic } from './music.js';
+import { syncMusic, playRequest } from './music.js';
 import { sharing, stopSharing } from './visit.js';
 
 export function createShopUI({ icon, coin, number, toast, openSheet, closeSheet, refresh, albumUI, guestUI }) {
@@ -88,7 +88,7 @@ export function createShopUI({ icon, coin, number, toast, openSheet, closeSheet,
         <p class="muted center">버전 ${APP_VERSION}</p>`,
       actions: {
         music(el) { flip(el, 'music'); syncMusic(); },
-        sound(el) { flip(el, 'sound'); sfx('tap'); },
+        sound(el) { flip(el, 'sound'); sfx('tap'); if (!s.sound) playRequest(); }, // 나오던 신청곡도 그친다
         dim(el) { flip(el, 'dim'); sfx('tap'); },
         song(el) {
           const ids = Object.keys(SONG_CHOICES);

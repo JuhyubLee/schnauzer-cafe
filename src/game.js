@@ -2161,7 +2161,7 @@ function expand(dir) {
     }
     if (c.pet) Object.assign(c.pet, { x: c.pet.x + dx, y: c.pet.y + dy, path: [] });
   }
-  for (const p of G.world.pets) Object.assign(p, { x: Math.round(p.x) + dx, y: Math.round(p.y) + dy, path: [], state: 'idle', target: null });
+  for (const p of G.world.pets) Object.assign(p, { x: Math.round(p.x) + dx, y: Math.round(p.y) + dy, path: [], state: 'idle', target: null, host: null, on: false, sat: false });
   G.edit.dirty = true; // 손님이 있는 동안에도 자리와 길을 다시 잡는다
   repathCustomers();
   emit('place');
