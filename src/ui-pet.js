@@ -118,7 +118,7 @@ export function createPetUI({ icon, coin, toast, openSheet, closeSheet, renderer
       <p class="muted">점장은 맡은 가게에 남아요. 내가 다른 가게에 있는 동안 그 가게에 진열된 것을 천천히 팔고, 친할수록 빨리 팔아요. 가게마다 한 마리이고, 데리고 다닐 친구가 한 마리는 있어야 해요.</p>
       ${post ? `<p>지금 <b>${shopNo(pet.post)}호점 ${esc(post.shopName)}</b>의 점장이에요</p>
         <button type="button" class="btn" data-act="unpost">점장 그만두고 데리고 다니기</button>`
-    : `<div class="settings-actions">${shops.map(type => `<button type="button" class="btn settings-btn" data-act="post" data-id="${type}">${shopNo(type)}호점 ${esc(shopOfType(type).shopName)} 점장 맡기기</button>`).join('')}</div>`}`;
+    : `<div class="stack">${shops.map(type => `<button type="button" class="btn wide" data-act="post" data-id="${type}">${shopNo(type)}호점 ${esc(shopOfType(type).shopName)} 점장 맡기기</button>`).join('')}</div>`}`;
   }
   const infoHTML = pet => `<div id="petBond" class="stack"></div>
       ${postHTML(pet)}

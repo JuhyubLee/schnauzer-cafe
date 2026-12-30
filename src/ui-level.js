@@ -14,7 +14,7 @@ export function createLevelUI({ icon, coin, number, openSheet, closeSheet, rende
     openSheet(`레벨 ${lv}`, `<div class="level-detail">
         <div class="level-detail-head"><b>다음 레벨까지</b><strong>${number(have)} / ${number(need)}</strong></div>
         <div class="level-detail-bar" role="progressbar" aria-label="다음 레벨까지 경험치" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="${have}"><i style="width:${Math.min(100, Math.round(have / need * 100))}%"></i></div>
-        <p class="muted">${number(need - have)} 더 모으면 레벨 ${lv + 1}이에요. 만들고, 직접 가져다주고, 팔면 올라가요</p>
+        <p class="muted">레벨 ${lv + 1}까지 ${number(need - have)} 남았어요. 만들고, 직접 가져다주고, 팔면 올라가요</p>
       </div>
       <h3 class="sheet-section-title">레벨 ${lv + 1}에 ${shown.length ? '열려요' : '받아요'}</h3>
       <div class="prizes three">${shown.length ? shown.map(prize).join('') : `<div class="prize hot"><img class="px" src="${icon('gift')}" alt=""><b>레벨 선물</b><small>${coin(levelReward(lv + 1))}개</small></div>`}</div>

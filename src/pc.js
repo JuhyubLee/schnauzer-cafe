@@ -26,8 +26,8 @@ const PLAN_EVERY = 0.3; // 기다리는 손님이 앉고 싶은 자리를 다시
 // 첫 안내(state.tut): 30 앉히기, 31 부탁 들어주기, 32 멈춘 컴퓨터 고치기, 33 이용료 받기, 34 자리 늘리기,
 // 35 라면 끓이기, 36 꺼내기, 37 가져다주기, 38 자리 치우기, 39 끝. (35가 끝이던 2.1.0의 가게는 라면부터 이어서 배운다)
 // 고치기까지 해 보는 동안(learning)과, 라면을 가져다주고 치우는 것을 배우는 동안에는 친구가 조금 더 기다렸다가 나선다.
-export const LESSON_SEAT = 30, LESSON_END = 39;
-const LESSON_HELP = 31, LESSON_FIX = 32, LESSON_PAY = 33, LESSON_GROW = 34, LESSON_COOK = 35, LESSON_TAKE = 36, LESSON_FOOD = 37, LESSON_CLEAN = 38;
+export const LESSON_SEAT = 30, LESSON_COOK = 35, LESSON_END = 39;
+const LESSON_HELP = 31, LESSON_FIX = 32, LESSON_PAY = 33, LESSON_GROW = 34, LESSON_TAKE = 36, LESSON_FOOD = 37, LESSON_CLEAN = 38;
 const learning = () => G.state.tut >= LESSON_SEAT && G.state.tut < LESSON_PAY;
 
 const rand = n => Math.floor(Math.random() * n);

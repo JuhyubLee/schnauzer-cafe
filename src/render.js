@@ -9,6 +9,7 @@ import { SHOT_W, SHOT_H } from './album.js';
 import { LESSON_SEAT, PC_EAT, pcGuest, pcEmpty, pcHungry, messAt } from './pc.js';
 import { petSpot, playing, throwRatio, pounceRatio } from './play.js';
 import { wornSprite, facedSprite, tintedSprite, petPaw, napFrame, blinkFrame, NAP_DROP } from './sprites.js';
+import { bustOf } from './sprites-people.js';
 import { skyAt, skyCSS, drawView } from './sky.js';
 
 export const TILE = 16;
@@ -1020,7 +1021,7 @@ export function createRenderer(canvas, atlas) {
     return bubble(cx, bottom - up, icon, 1, aside);
   }
   // 화면 좌표에 떠 있는 부탁·치우기 말풍선의 자리(가구 id). 없으면 null
-  const callAt = p => calls.findLast(({ r, id }) => id != null && p.x >= r[0] - 2 && p.x < r[0] + r[2] + 2 && p.y >= r[1] - 2 && p.y < r[1] + r[3] + 2)?.id ?? null;
+  const callAt = p => calls.filter(({ r, id }) => id != null && p.x >= r[0] - 2 && p.x < r[0] + r[2] + 2 && p.y >= r[1] - 2 && p.y < r[1] + r[3] + 2).at(-1)?.id ?? null;
 
   // PC방: 이용 시간과 하트, 부탁 말풍선, 자리를 기다리는 손님, 빈 선반, 치울 자리를 보여 준다.
   function drawPcOverlays(s, w, time) {
@@ -1368,8 +1369,8 @@ export function createRenderer(canvas, atlas) {
     return headOnly ? cardOf(key, 11, 14, c => petAt(c, -5, HAT_ROOM, species, frame, worn))
       : cardOf(key, 16, PET_H, c => petAt(c, 0, PET_H - atlas[`pet_${species}_${frame}`].height, species, frame, worn));
   }
-  // 손님 도감에 쓸 얼굴: 머리와 어깨까지
-  const faceURL = look => cardOf(`face|${look}`, 16, 15, c => c.drawImage(atlas[`cust${look}_b`], 0, 0));
+  // 손님 도감에 쓸 얼굴: 머리와 윗몸까지. 키가 작은 꼬마는 판의 아래에 맞춘다
+  const faceURL = look => { const n = bustOf(look); return cardOf(`face|${look}`, 16, 15, c => c.drawImage(atlas[`cust${look}_b`], 0, 0, 16, n, 0, 15 - n, 16, n)); };
 
   // 장면 앨범에 넣을 사진: 지금 화면에서 그 칸을 가운데 두고 작게 잘라 낸다. wide면 가로와 세로를 두 배로 넓게 담는다.
   function snap({ x, y, wide }) {

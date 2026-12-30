@@ -37,6 +37,7 @@ const ART = {
 };
 
 const BED = 4, WALK_H = 20; // 가게 앞의 화단과 보도블록의 폭(px)
+const CLEAR = 12; // 이웃집 지붕 위로 비워 두는 하늘(px). 작은 폰에서도 해와 달과 구름이 보이게
 const STEP = 13; // 지나가는 사람의 빠르기(px/초)
 
 // 간판 글자: 한 번 그린 다음 흐린 가장자리를 버려서 픽셀이 또렷한 그림으로 만든다. 글자가 있는 줄만 남겨서 간판 가운데에 맞춘다.
@@ -95,9 +96,9 @@ export function createOutside(canvas, atlas) {
     c.clearRect(0, 0, w, h);
 
     // 이웃집: 가게 뒤로 지붕과 창문이 보인다. 밤에는 몇 집에 불이 켜진다.
-    const base = shop.y + 26;
-    if (shop.y >= 14) for (let i = 0, x = -7; x < w; x += HOUSES[i % HOUSES.length].w + 3, i++) {
-      const o = HOUSES[i % HOUSES.length], y = shop.y - Math.min(o.h, shop.y - 6);
+    const base = shop.y + 26, tall = shop.y - CLEAR - 6; // tall: 집의 벽이 가게 위로 올라올 수 있는 높이(6은 지붕)
+    if (tall >= 3) for (let i = 0, x = -7; x < w; x += HOUSES[i % HOUSES.length].w + 3, i++) {
+      const o = HOUSES[i % HOUSES.length], y = shop.y - Math.min(o.h, tall);
       R(x, y, o.w, base - y, INK); R(x + 1, y + 1, o.w - 2, base - y - 1, shade(o.wall));
       if (o.gable) {
         for (let r = 0; r < 6; r++) { R(x + 5 - r, y - 5 + r, o.w - 10 + r * 2, 1, INK); if (r) R(x + 6 - r, y - 5 + r, o.w - 12 + r * 2, 1, shade(o.roof)); }
@@ -160,11 +161,12 @@ export function createOutside(canvas, atlas) {
     snowOn(ax + 1, ay, aw - 2);
     // 간판: 가게 이름. 밤에는 불이 켜진다.
     if (!name || shop.y < 23) return;
-    const text = stamp(name), tw = text.width, bw = Math.min(tw + (tw > 110 ? 8 : 14), w - 6), bx = Math.round(shop.x + (shop.w - bw) / 2), by = ay - 13;
+    const text = stamp(name), tw = Math.min(text.width, w - 10), bw = Math.min(tw + (tw > 110 ? 8 : 14), w - 4), bx = Math.round(shop.x + (shop.w - bw) / 2), by = ay - 13;
     R(bx + 6, by + 14, 3, 3, INK); R(bx + bw - 9, by + 14, 3, 3, INK);
     R(bx, by, bw, 16, INK); R(bx + 1, by + 1, bw - 2, 14, shade(low)); R(bx + 2, by + 2, bw - 4, 12, night ? '#fff0c4' : '#fff7ea');
     R(bx + 2, by + 12, bw - 4, 2, night ? '#f5d58e' : '#f3dfbe');
-    c.drawImage(text, bx + Math.round((bw - tw) / 2), by + 2 + Math.round((11 - text.height) / 2));
+    c.imageSmoothingEnabled = false; // 판보다 긴 이름은 폭만 조금 줄여서 넣는다
+    c.drawImage(text, bx + Math.round((bw - tw) / 2), by + 2 + Math.round((11 - text.height) / 2), tw, text.height);
     if (night) for (let i = 0; i < 4; i++) R(bx + 8 + i * Math.round((bw - 18) / 3), by - 1, 2, 2, '#ffe9a0');
     if (snowy) { R(bx + 1, by - 1, bw - 2, 2, SNOW); R(bx + 6, by + 1, 6, 1, SNOW); }
   }

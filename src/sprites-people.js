@@ -401,6 +401,7 @@ const BARE = { front: '...hhsssssshh...', back: '...hhhhhhhhhh...', side: '...hh
 const capped = (head, view, hat) => [head[0], ...CAP[view === 'side' ? 'side' : 'front'], hat ? BARE[view] : head[4], ...head.slice(5)];
 // 산 윗옷을 입은 윗몸: 무늬와 덧옷(그 사람만의 색)을 산 옷의 색으로 덮는다. 긴 머리는 그대로 둔다.
 const plain = body => body.map(r => r.replace(/[xzq]/g, 'v').replace(/[XZ]/g, 'V'));
+export const bustOf = look => PEOPLE[look].head.length + PEOPLE[look].body.length; // 머리와 윗몸의 높이(px). 꼬마는 두 줄 낮다
 export const darker = hex => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.78).toString(16).padStart(2, '0')).join('');
 
 // look번 손님이 pose를 한 그림 { rows, pal }. worn은 산 옷(data.js의 worn): top [밝은 색, 어두운 색], bottom 바지 색, skirt 치마 색, cap [모자, 챙]

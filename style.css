@@ -475,7 +475,8 @@ small { font-size: 14px; }
   background: var(--orange);
   border-bottom: var(--edge);
 }
-.sheet-head h2 { font-size: 22px; line-height: 1.2; }
+.sheet-head h2 { min-width: 0; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.sheet-head .btn { flex: none; }
 #sheetBody {
   overflow-y: auto;
   padding: 10px 10px calc(14px + env(safe-area-inset-bottom));
@@ -536,12 +537,6 @@ small { font-size: 14px; }
   line-height: 1.25;
   word-break: keep-all;
 }
-.sheet-subtitle {
-  margin: 0 0 2px;
-  font-size: 15px;
-  line-height: 1.25;
-  word-break: keep-all;
-}
 .friend-row {
   display: grid !important;
   grid-template-columns: minmax(0, 1fr);
@@ -597,25 +592,28 @@ hr { border: 0; border-top: var(--edge); margin: 12px 0; }
 
 #toast {
   position: absolute;
-  left: 50%;
+  inset-inline: 0;
   top: calc(112px + env(safe-area-inset-top));
   z-index: 40;
-  max-width: 90%;
+  width: max-content;
+  max-width: 88%;
+  margin-inline: auto;
   padding: 8px 14px;
-  transform: translateX(-50%);
   background: var(--ink);
   color: var(--paper);
   border: 3px solid var(--paper);
   font-size: 14px;
   text-align: center;
+  text-wrap: balance;
   word-break: keep-all;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s;
 }
 #toast.show { opacity: 1; }
-#toast.show.go { pointer-events: auto; cursor: pointer; } /* 누르면 그 창이 열리는 소식 */
+#toast.go { pointer-events: auto; cursor: pointer; } /* 누르면 그 창이 열리는 소식 */
 #toast small { display: block; margin-top: 2px; color: var(--orange-l); }
+#hint[hidden] ~ #toast { top: calc(70px + env(safe-area-inset-top)); } /* 안내 줄이 없으면 그만큼 올려서 작은 폰에서 가게를 덜 덮는다 */
 #sheetWrap:not([hidden]) ~ #toast { top: calc(8px + env(safe-area-inset-top)); } /* 창이 열려 있으면 창 제목을 가리지 않게 위쪽 정보 줄에 띄운다 */
 
 /* ── 요리 창의 나만의 메뉴 ── */
@@ -699,7 +697,7 @@ hr { border: 0; border-top: var(--edge); margin: 12px 0; }
 .shot small { font-size: 13px; }
 .center img.shot-big { width: min(100%, 280px); height: auto; aspect-ratio: 56 / 44; background: var(--cream-d); border: 6px solid #fff; outline: var(--edge); object-fit: contain; }
 .more summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 700; }
-.swatches { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+.swatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
 .swatch { aspect-ratio: 1; min-height: 32px; padding: 0; border: var(--edge); }
 .swatch.eraser { background: conic-gradient(#fff 25%, #d8c8b0 0 50%, #fff 0 75%, #d8c8b0 0) 0 0 / 50% 50%; }
 .swatch.on { outline: 3px solid var(--orange-d); outline-offset: 1px; box-shadow: inset 0 0 0 2px var(--paper); }

@@ -44,6 +44,7 @@ let playScale = 0;
 function fit() {
   const w = viewW(G.state.cols), h = viewH(G.state.rows), dpr = window.devicePixelRatio || 1;
   const room = Math.min((stage.clientWidth - 6) * dpr / w, (stage.clientHeight - 6) * dpr / h); // 6: 테두리 두께
+  if (room < 0.5) return; // 글자판이 올라와서 자리가 거의 없다. 내려가면 다시 맞춘다
   let scale = room >= 2 ? Math.floor(room) : room;
   if (G.edit) scale = Math.max(scale, Math.min(room, playScale)); else playScale = scale;
   const one = scale / dpr; // 게임의 1px
@@ -342,10 +343,11 @@ function paintAt(e) {
 
 // 꾸미는 동안에는 가게 밖의 빈 곳(stage)에서 시작한 누르기도 받는다.
 // 손가락은 하나만 따라간다. 끄는 중에 닿은 다른 손가락(폰을 쥔 엄지)은 모른 척한다. isPrimary면 앞의 손가락은 이미 다 떨어진 것이다.
+// away: 가게 밖의 골목에서 시작한 누르기. 옆으로 밀어 가게를 넘기는 것만 받고, 다른 손가락이 가게를 누르면 언제나 그쪽이 먼저다.
 let press = null;
 stage.addEventListener('pointerdown', e => {
-  if (press?.moved && !e.isPrimary) return;
-  const edit = G.edit, away = !edit && e.target !== canvas; // away: 가게 밖의 골목에서 시작한 누르기. 옆으로 밀어 가게를 넘기는 것만 받는다
+  const edit = G.edit, away = !edit && e.target !== canvas;
+  if (press && !e.isPrimary && (away || (press.moved && !press.away))) return;
   stage.setPointerCapture(e.pointerId);
   const p = toView(e);
   // 가구나 PC방 손님을 누른 채 끌거나, 목욕탕에서 거품을 문지르거나, 꾸미기 중 바닥을 칠 때는 가게 넘김을 시작하지 않는다.

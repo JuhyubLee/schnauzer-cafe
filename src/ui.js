@@ -38,34 +38,35 @@ export function initUI({ atlas, renderer }) {
   const cookIcon = document.querySelector('[data-nav="cook"] img'), cookLabel = document.querySelector('[data-nav="cook"] span');
 
   // ── 알림 ──
-  // toast: 바로 보여 주고 앞의 것을 덮는다. news: 좋은 소식(단계가 오름, 주문을 끝냄)이라 겹쳐도 하나씩 차례로 보여 준다.
-  // go: 누르면 열리는 창 [이름, 여는 함수]
-  let toastTimer = 0, toastGo = null;
+  // toast: 바로 보여 주고 앞의 것을 덮는다. news: 좋은 소식(단계가 오름, 주문을 끝냄)이라 겹쳐도 하나씩 차례로 보여 준다(refresh가 차례를 본다).
+  // go: 누르면 열리는 창 [이름, 여는 함수]. 꼭 읽어야 하는 창(hold)이 떠 있는 동안에는 소식을 미뤄 둔다.
+  const GO_MS = 400; // 가게를 누르던 손가락에 방금 뜬 소식의 창이 열리지 않게, 이만큼 지난 뒤부터 눌린다
+  let toastTimer = 0, goTimer = 0, shown = null; // shown: 지금 떠 있는 것 [글, 보여 줄 시간, go]
   const newsQueue = [];
   function hideToast() {
-    $('toast').classList.remove('show');
-    toastGo = null;
-    if (newsQueue.length) show(...newsQueue.shift());
+    clearTimeout(toastTimer);
+    clearTimeout(goTimer);
+    $('toast').classList.remove('show', 'go');
+    shown = null;
   }
   function show(msg, ms, go = null) {
+    hideToast();
     const el = $('toast');
     el.textContent = msg;
-    if (go) el.append(Object.assign(document.createElement('small'), { textContent: `눌러서 ${go[0]} 보기` }));
-    toastGo = go;
-    el.classList.toggle('go', !!go);
+    if (go) {
+      el.append(Object.assign(document.createElement('small'), { textContent: `눌러서 ${go[0]} 보기` }));
+      goTimer = setTimeout(() => el.classList.add('go'), GO_MS);
+    }
+    shown = [msg, ms, go];
     el.classList.add('show');
-    clearTimeout(toastTimer);
     toastTimer = setTimeout(hideToast, ms);
   }
   const toast = (msg, ms = 1800) => show(msg, ms);
-  function news(msg, go = null) {
-    if ($('toast').classList.contains('show')) newsQueue.push([msg, 2600, go]);
-    else show(msg, 2600, go);
-  }
+  function news(msg, go = null) { newsQueue.push([msg, 2600, go]); tellNews(); }
+  function tellNews() { if (newsQueue.length && !shown && !held) show(...newsQueue.shift()); }
   $('toast').addEventListener('click', () => {
-    if (!toastGo || held) return; // 꼭 읽어야 하는 창(레벨 업) 위에서는 열지 않는다
-    const [, open] = toastGo;
-    clearTimeout(toastTimer);
+    const [, open] = shown?.[2] || [];
+    if (!open) return;
     hideToast();
     sfx('tap');
     open();
@@ -93,6 +94,7 @@ export function initUI({ atlas, renderer }) {
     actions = opts.actions || {};
     sheetLive = opts.live || null;
     held = !!opts.hold;
+    if (held && shown?.[2]) { newsQueue.unshift(shown); hideToast(); }
     clearTimeout(armTimer);
     $('sheet').classList.toggle('arming', held);
     if (held) armTimer = setTimeout(() => $('sheet').classList.remove('arming'), HOLD_MS);
@@ -224,6 +226,7 @@ export function initUI({ atlas, renderer }) {
     sheetLive?.();
     if (s.started) showNotice();
     nextLevelUp();
+    tellNews();
   }
 
   // ── 아래 버튼 ──

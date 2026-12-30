@@ -2784,10 +2784,9 @@ export function tintedSprite(atlas, base, color) {
   return name;
 }
 
-// 직접 그린 아이콘에서 가장 많이 쓴 색(#rrggbb). 직접 그린 옷을 입은 손님의 윗옷 색으로 쓴다.
+// 직접 그린 아이콘에서 가장 많이 쓴 색(#rrggbb). 직접 그린 옷을 입은 손님의 윗옷 색으로 쓴다. 아무것도 안 칠했으면 보통 윗옷 색
 export function mainColor(rows) {
   const count = {};
-  for (const ch of rows.join('')) if (ch !== EMPTY) count[ch] = (count[ch] || 0) + 1;
-  const top = Object.keys(count).reduce((a, b) => (count[b] > count[a] ? b : a));
-  return PAL[top];
+  for (const ch of rows.join('')) if (ch !== '.') count[ch] = (count[ch] || 0) + 1;
+  return PAL[Object.keys(count).reduce((a, b) => (count[a] >= count[b] ? a : b), 'v')];
 }

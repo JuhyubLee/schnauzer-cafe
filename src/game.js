@@ -9,13 +9,14 @@ import {
   levelOf, levelReward, stoveLimit, onSale, bondOf, dayKey, shopOf, furnIn, stayRounds, regularGift, sellPrice, basketStops, bundleBonus, keepOf, widthOf, ownWord, tierIn, restsOf, BATH_WASHERS,
 } from './data.js';
 import { CUSTOMER_LOOKS, validIcon, mainColor } from './sprites.js';
+import { darker } from './sprites-people.js';
 import { MIXES, cleanMix } from './mix.js';
 import { clearPhotos } from './album.js';
 import { mirror } from './device.js';
 import { bump } from './daily.js';
 import { playing, updatePlay, endPlay, showOff, goUse, startUse, petSpot } from './play.js';
 import { LESSON_CARE, pickKind, wishes, startMeal, updateMeal, updateCare, payBill, owesBill, takeCare, runCare, careHint, tickCare, scene } from './care.js';
-import { LESSON_SEAT, newPcGuest, pcSeatSelf, pcRestand, pcLanes, pcPay, pcSettle, pcHint, tickPc, updatePc, takeErrand, updateErrand } from './pc.js';
+import { LESSON_SEAT, LESSON_COOK, newPcGuest, pcSeatSelf, pcRestand, pcLanes, pcPay, pcSettle, pcHint, tickPc, updatePc, takeErrand, updateErrand } from './pc.js';
 import { LESSON_BATH, newBathGuest, updateBath, repathBath, settleBath, forgetSoap, beingWashed, takeBath, runBath, tickBath, bathHint } from './bath.js';
 import { through } from './bytes.js';
 
@@ -560,7 +561,7 @@ function customRecipes() {
   customCache ||= new Map(G.state.custom.map(c => {
     const color = wearable && mainColor(c.px);
     const { mix } = SHOP_TYPES[G.state.type].custom, marks = c.mix && MIXES[mix]?.marks?.(cleanMix(mix, c.mix)); // 골라서 만든 떡볶이는 매운 정도가 있다
-    return [c.id, { ...tierIn(G.state.type, c.tier), id: c.id, name: c.name, icon: `custom_${c.id}`, custom: true, ...marks, ...(wearable && { worn: { top: [color, color] } }) }];
+    return [c.id, { ...tierIn(G.state.type, c.tier), id: c.id, name: c.name, icon: `custom_${c.id}`, custom: true, ...marks, ...(wearable && { worn: { top: [color, darker(color)] } }) }];
   }));
   return customCache;
 }
@@ -629,7 +630,7 @@ export function hint() {
 }
 
 // 첫 안내가 빈 기구를 눌러 처음 만들어 보라고 하는 중이면 그 기구. 아니면 null
-export const lessonMaker = () => ([0, 10, LESSON_CAFE, LESSON_WEAR, LESSON_BATH].includes(G.state.tut) && stoves().find(st => !st.cook)) || null;
+export const lessonMaker = () => ([0, 10, LESSON_CAFE, LESSON_WEAR, LESSON_COOK, LESSON_BATH].includes(G.state.tut) && stoves().find(st => !st.cook)) || null;
 
 // 지금 가게가 lv 레벨이 되면 새로 열리는 것들 [{ kind, icon, name, text }]. name은 짧은 이름, text는 그것이 무엇인지 설명하는 글이다.
 // kind: shop 다음 가게, menu 새 메뉴, guest 놓으면 새 손님이 오는 가구, stove 만드는 기구의 수, pet 새 친구, grow 가게 넓히기, furn 그 밖의 가구, own 나만의 메뉴 등급, floor 바닥, wall 벽지.
@@ -1093,10 +1094,11 @@ function returningGuest(from = LOOKS) {
   return away[rand(away.length)] || null;
 }
 // 새로 오는 손님의 얼굴: 지금 가게에 없는 사람. 도감에서 아직 못 만난 사람부터 온다. 모두 와 있을 때만 같은 얼굴이 또 온다.
-// not: 같이 온 친구의 얼굴
+// from: 어울리는 얼굴들. 그 얼굴이 다 와 있으면 다른 사람이 온다. not: 같이 온 친구의 얼굴
 export function freshLook(from = LOOKS, not = null) {
-  const here = facesHere(), others = from.filter(look => look !== not), away = others.filter(look => !here.has(look));
-  const unmet = away.filter(look => !guestBook().some(g => g.look === look)), pool = unmet.length ? unmet : away.length ? away : others;
+  const here = facesHere(), others = LOOKS.filter(look => look !== not), away = others.filter(look => !here.has(look));
+  const fits = away.filter(look => from.includes(look)), unmet = fits.filter(look => !guestBook().some(g => g.look === look));
+  const pool = [unmet, fits, away, others].find(looks => looks.length);
   return pool[rand(pool.length)];
 }
 
@@ -1211,7 +1213,7 @@ function goTry(c) {
   return false;
 }
 
-export const guestStageOf = entry => GUEST_MILESTONES.findLast(m => entry.visits >= m.visits).name;
+export const guestStageOf = entry => GUEST_MILESTONES.filter(m => entry.visits >= m.visits).at(-1).name;
 
 export function completeGuest(c, care = true) {
   if (G.visit || c.guestDone) return;
