@@ -197,7 +197,7 @@ const DRINK_TOPS = {
   strawberry: { name: '딸기', big: ['..n.', '.rrr', '.ryr', '..r.'], sink: 0, rows: ['..n..', '.nnn.', 'rryrr', 'ryrry', '.rrr.'] },
   cookie: { name: '쿠키', big: ['.bb.', 'bBbb', '.bb.'], sink: 0, rows: ['.bbb.', 'bBbbb', 'bbbBb', 'bBbbb', '.bbb.'] },
   puppy: { name: '강아지', say: '멍멍', big: ['a.....a', 'aaaaaaa', 'aKaaaKa', 'aaaKaaa', '.aaaaa.'], sink: 1, rows: ['a...a', 'aaaaa', 'KaaaK', 'aaKaa', '.aaa.'] },
-  pearl: { name: '펄', rows: ['BB.BB', 'Bb.Bb', '..BB.', '..Bb.', '.....'] },
+  pearl: { name: '펄', rows: ['BB...', 'Bb.BB', '...Bb', 'BB...', 'Bb.B.'] },
   straw: { name: '빨대', say: '', rows: ['...oo', '..o..', '..o..', '.o...', '.o...'] },
 };
 const drink = {
