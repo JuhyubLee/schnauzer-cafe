@@ -185,11 +185,11 @@ export function createOutside(canvas, atlas) {
   }
   // 골목을 지나가는 사람: 한 명씩 번갈아 오른쪽과 왼쪽으로 간다. 셋에 하나는 동물과 산책한다. pick은 지나갈 사람의 얼굴(손님 그림 번호)을 고른다.
   let walker = {};
-  function drawWalker(time, night, pick) {
+  function drawWalker(time, night, place, pick) { // place: 어느 가게 앞인지. 가게를 옮기면 다른 사람이 지나간다
     const { w, h, shop } = box, foot = shop.y + shop.h + BED + WALK_H - 1, every = (w + 50) / STEP + 4;
     if (h - shop.y - shop.h < 26) return;
     const turn = Math.floor(time / every), t = time % every, right = turn % 2 === 0, x = Math.round(right ? t * STEP - 20 : w + 4 - t * STEP), flip = right ? '' : '~';
-    if (walker.turn !== turn) walker = { turn, look: pick(), pet: turn % 3 === 1 ? PET_IDS[turn % PET_IDS.length] : null };
+    if (walker.turn !== turn || walker.place !== place) walker = { turn, place, look: pick(), pet: turn % 3 === 1 ? PET_IDS[turn % PET_IDS.length] : null };
     const step = Math.floor(time * 6) % 2 ? 'a' : 'b';
     for (const [name, at] of [[`cust${walker.look}_side_${step}`, x], ...(walker.pet ? [[`pet_${walker.pet}_${step}1`, x + (right ? -16 : 16)]] : [])]) {
       const img = atlas[name + flip];
@@ -223,7 +223,7 @@ export function createOutside(canvas, atlas) {
     }
     g.globalAlpha = 1;
     g.drawImage(town, 0, 0);
-    drawWalker(time, night, pick);
+    drawWalker(time, night, `${type}|${name}`, pick);
     const falling = FALLING[sky.season];
     if (!falling) return;
     g.fillStyle = css(mix(rgb(falling[0]), NIGHT, dark * 0.62));

@@ -1085,7 +1085,8 @@ function resolveSpecialRequest(c) {
 }
 
 const LOOKS = [...GUEST_NAMES.keys()]; // 손님 얼굴의 번호들
-const facesHere = () => new Set(G.world.customers.filter(c => c.friend == null).flatMap(c => [c.look, c.mate])); // 지금 가게에 와 있는 얼굴들
+// 지금 가게에 와 있는 얼굴들과 가게 앞을 지나가는 사람의 얼굴(G.world.passer, main.js가 적는다)
+const facesHere = () => new Set([G.world.passer, ...G.world.customers.filter(c => c.friend == null).flatMap(c => [c.look, c.mate])]);
 // 새로 오는 손님 다섯에 하나는 손님 도감에 있는 손님이 다시 온 것이다.
 // 지금 가게에 와 있는 얼굴은 빼고 고른다. from: 어울리는 얼굴들(GUESTS의 looks)
 function returningGuest(from = LOOKS) {

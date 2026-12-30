@@ -57,7 +57,7 @@ function fit() {
   Object.assign(outCanvas.style, { left: `${left - x * one}px`, top: `${top - y * one}px`, width: `${outW * one}px`, height: `${outH * one}px` });
   drawOutside(performance.now()); // 크기를 바꾸면 그림이 지워진다. 다음 프레임까지 비어 보이지 않게 바로 그린다
 }
-const drawOutside = now => outside.draw({ sky: renderer.sky(), time: now / 1000, type: G.state.type, name: G.state.shopName, dim: (G.home || G.state).dim, pick: freshLook });
+const drawOutside = now => outside.draw({ sky: renderer.sky(), time: now / 1000, type: G.state.type, name: G.state.shopName, dim: (G.home || G.state).dim, pick: () => (G.world.passer = freshLook()) });
 new ResizeObserver(fit).observe(stage);
 on('resize', fit);
 
