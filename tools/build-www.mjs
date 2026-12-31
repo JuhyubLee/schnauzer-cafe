@@ -4,7 +4,7 @@ import { cpSync, rmSync, mkdirSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const out = new URL('www/', root);
-const FILES = ['index.html', 'style.css', 'manifest.webmanifest', 'privacy.html', 'src', 'assets'];
+const FILES = ['index.html', 'style.css', 'manifest.webmanifest', 'privacy.html', 'src', 'snd', 'assets'];
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);

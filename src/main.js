@@ -17,7 +17,7 @@ import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doo
 import { bubbleShift } from './render-clothes.js';
 import { createOutside } from './outside.js';
 import { initUI } from './ui.js';
-import { sfx, leaveAudio, enterAudio, renewAudio, audioStuck } from './sfx.js';
+import { sfx, loadSounds, leaveAudio, enterAudio, renewAudio, audioStuck } from './sfx.js';
 import { syncMusic } from './music.js';
 import { restoreMirrored, onBack, onActive } from './device.js';
 
@@ -468,6 +468,7 @@ function checkAudio() {
 }
 document.addEventListener('pointerdown', audioOpen);
 onActive(active => (active ? audioBack(ACTIVE_MS) : audioAway()));
+if (G.state.sound) loadSounds(); // 꺼 두었으면 켠 뒤 첫 소리가 날 때 받는다
 
 // ── 화면을 떠날 때 저장하고, 공유 중이면 바뀐 가게 모습을 서버에 올린다 ──
 document.addEventListener('visibilitychange', () => {

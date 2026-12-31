@@ -284,7 +284,7 @@ export function createEditUI({ icon, coin, toast, renderer, refresh, openPhoto }
     ({
       list: showList,
       nudge: () => { if (!ev.detail) step(el.dataset.dir); }, // 손가락은 아래에서 닿는 순간 옮긴다. 여기는 키보드로 누른 것(detail이 0)
-      store: () => storeItem(e.sel) && sfx('place'),
+      store: () => storeItem(e.sel) && sfx('furniture'),
       sell: () => askSell(e.sel != null ? { id: e.sel } : { type: e.place }),
       upgrade: () => askUpgrade(e.sel),
       more: () => tryOut(e.place) && sfx('tap'),

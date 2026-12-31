@@ -384,7 +384,7 @@ export function initUI({ atlas, renderer }) {
     sfx('done');
     news(`이번 주 목표 완료: ${weeklyText(goal)}. 도장 1개를 받았어요`, orders);
   });
-  on('place', () => sfx('place'));
+  on('place', () => sfx('furniture'));
   on('levelup', showLevelUp);
   on('custom', id => { delete icons[`custom_${id}`]; });
 
