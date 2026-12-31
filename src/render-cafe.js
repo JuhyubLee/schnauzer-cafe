@@ -5,7 +5,6 @@ import { FURN, LATTE } from './data.js';
 import { ARM_ROWS, ARM_W, BOARD_FACE, CHALK, CASE_SLOTS } from './sprites-cafe.js';
 import { latteSprite, napFrame, PET_IDS } from './sprites.js';
 import { skinOf } from './sprites-people.js';
-import { stationOf } from './care.js';
 import { BLOW_AT, artOf, firstArt } from './cafe.js';
 import { TILE, PAD, WALL_H } from './render.js';
 
@@ -179,19 +178,6 @@ export function createCafePainter({ g, canvas, atlas, spr, steam, miniOf, petAt,
     return false;
   }
 
-  // 바닥에 깔리는 것: 콘센트 조명에서 노트북까지 이어진 줄
-  function floor(w, time) {
-    const outlet = inCafe() && stationOf('outlet');
-    if (!outlet) return;
-    g.fillStyle = INK;
-    for (const c of w.customers) {
-      if (doing(c) !== 'type' || c.power == null || time < c.power) continue;
-      const x0 = left(outlet.x) + 11, x1 = left(c.seat.tx) + 8, y0 = bottom(outlet.y) - 2, y1 = bottom(c.seat.ty) - 2;
-      g.fillRect(Math.min(x0, x1), y0, Math.abs(x1 - x0) + 1, 1);
-      g.fillRect(x1, Math.min(y0, y1), 1, Math.abs(y1 - y0) + 1);
-    }
-  }
-
   // ───── 위에 뜨는 것 ─────
 
   // 떠오르는 음표. k: 0에서 1까지 떠오른 정도
@@ -278,5 +264,5 @@ export function createCafePainter({ g, canvas, atlas, spr, steam, miniOf, petAt,
   // 밤에 촛불이 밝히는 자리 [가운데 x, y]
   const lit = () => (inCafe() ? G.world.customers.filter(c => doing(c) === 'party' && c.act.t < BLOW_AT).map(c => [left(c.seat.tx) + 8, WALL_H + c.seat.ty * TILE - 4]) : []);
 
-  return { pose, over, table, parts, item, floor, marks, overlays, front, float, lit, cupSpot };
+  return { pose, over, table, parts, item, marks, overlays, front, float, lit, cupSpot };
 }

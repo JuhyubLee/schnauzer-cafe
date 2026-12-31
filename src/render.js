@@ -1229,7 +1229,6 @@ export function createRenderer(canvas, atlas) {
     for (const it of flat) if (FURN[it.type].under) sprOnTile(FURN[it.type].sprite, it.x, it.y); // 러그가 가장 아래
     for (const it of flat) if (!FURN[it.type].under) sprOnTile(FURN[it.type].sprite, it.x, it.y);
     if (!G.edit && !G.visit && SHOP_TYPES[s.type].pc) drawPcGlow(w, time);
-    cafe.floor(w, time);
     list.push(...cafe.parts(w, time));
     for (const it of s.items) if (FURN[it.type].block && it.id !== dragged) list.push({ key: it.y + 0.5, draw: () => drawItem(it, time) });
     // PC석 앞 칸에는 의자가 책상 밑으로 조금 들어가 놓인다. 모니터를 보고 앉은 손님은 등받이가 가린다.
