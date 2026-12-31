@@ -1,4 +1,4 @@
-// 손님의 사정: 온 까닭(data.js의 GUESTS)에 따라 하는 모습이 다르고, 부탁(REQUESTS)을 한다. 분식과 카페가 쓴다. 카페에서 부탁이 끝난 뒤의 일은 cafe.js가 한다.
+// 손님의 사정: 온 까닭(data.js의 GUESTS)에 따라 하는 모습이 다르고, 부탁(REQUESTS)을 한다. 분식, 카페, 옷가게가 쓴다. 부탁이 끝난 뒤의 일은 카페는 cafe.js가, 옷가게는 clothes.js가 한다.
 // 손님을 움직이는 것은 game.js의 updateCustomers이고, 여기서는 그 사이에 끼어드는 일을 한다. PC방 손님은 pc.js가 움직이지만 심부름과 건네기는 같이 쓴다.
 // 손님의 흐름: wait(시키고 기다림) → eat ⇄ ask(부탁하고 기다림) → out. 어묵 손님은 nibble(서서 먹음) → ask(계산) → pose(꼬치를 셈) → out
 //   kind: 온 까닭, mate: 같이 온 손님의 생김새, n: 산 그릇 수(포장), bag: 봉지를 들고 나가는지
@@ -9,6 +9,7 @@
 import { G, emit, findPath, blockGrid, stepAlong, leave, addXp, completeGuest, recipeOf, allRecipes, priceOf, stoves, cookState, itemAt } from './game.js';
 import { FURN, GUESTS, REQUESTS, ASK_TIME, ASK_TIP, EOMUK_PRICE, SCENE_STAMPS, BOARD_PULL } from './data.js';
 import { cafeReady, cuttable, firstArt, helpCafe, learning, petHint } from './cafe.js';
+import { helpClothes, learningWear } from './clothes.js';
 import { hasPhoto } from './album.js';
 import { bump } from './daily.js';
 
@@ -25,8 +26,11 @@ const rand = n => Math.floor(Math.random() * n);
 const guestsHere = () => GUESTS[G.state.type];
 const inCafe = () => G.state.type === 'cafe';
 export const stationOf = role => G.state.items.find(it => FURN[it.type].role === role);
-// 부탁한 것을 가져오는 가구. 커피는 라테 아트 바에서, 없으면 커피 머신에서 가져온다. 가져올 데가 없으면 undefined
-export const sourceOf = request => { const { from } = REQUESTS[request]; return from === 'maker' ? stationOf('artbar') || stoves()[0] : from ? stationOf(from) : undefined; };
+// 부탁한 것을 가져오는 가구. 커피는 라테 아트 바에서, 없으면 커피 머신에서, 큰 치수는 옷걸이(rack)에서 가져온다. 가져올 데가 없으면 undefined
+export function sourceOf(request) {
+  const { from } = REQUESTS[request];
+  return from === 'maker' ? stationOf('artbar') || stoves()[0] : from === 'rack' ? G.state.items.find(it => FURN[it.type].rack) : from ? stationOf(from) : undefined;
+}
 // 철판에서 끓을 것이 있는지: 만들어 둔 떡볶이(pan인 메뉴)
 export const panFull = () => allRecipes().some(r => r.pan && G.state.stock[r.id] > 0);
 
@@ -98,7 +102,7 @@ export function updateMeal(c, dt) {
 // 부탁한다. 가져올 가구가 없으면 부탁하지 않는다(false). 커피는 기구를 다 치웠어도 부탁한다.
 export function ask(c, request) {
   const { from, icon } = REQUESTS[request];
-  if (from && from !== 'maker' && !stationOf(from)) return false;
+  if (from && from !== 'maker' && !sourceOf(request)) return false;
   Object.assign(c, { state: 'ask', back: c.state, left: c.t, t: 0, request, icon, claim: null, puffs: 0 });
   emit('ask', c);
   return true;
@@ -121,11 +125,12 @@ export function updateCare(c, dt) {
   }
 }
 
-// 부탁을 들어준다. byHand: 플레이어가 누른 것(친구가 한 것과 구분한다). art: 카페의 커피에 그린 그림의 단계(안 적으면 가장 쉬운 것). pressed: 손님 대신 누른 가구. 들어줬으면 true.
-export function help(c, byHand = false, art = firstArt(), pressed) {
+// 부탁을 들어준다. byHand: 플레이어가 누른 것(친구가 한 것과 구분한다). choice: 직접 고른 것(카페의 커피에 그린 그림의 단계, 옷가게의 색). pressed: 손님 대신 누른 가구. 들어줬으면 true.
+export function help(c, byHand = false, choice, pressed) {
   if (c?.state !== 'ask') return false;
   const { request } = c;
-  if (inCafe()) helpCafe(c, byHand, art, pressed);
+  if (inCafe()) helpCafe(c, byHand, choice ?? firstArt(), pressed);
+  else if (G.state.type === 'clothes') helpClothes(c, byHand, choice, pressed);
   else if (request === 'bill') {
     // 꼬치를 하나씩 세고 값을 받는다. 세는 동안 손님은 그 자리에 서 있다.
     for (let i = 1; i <= c.sticks; i++) G.world.floats.push({ kind: 'count', icon: 'skewer', n: i, x: c.x + (i - (c.sticks + 1) / 2) * 0.45, y: c.y - 0.5, t: -(i - 1) * COUNT_STEP });
@@ -191,6 +196,7 @@ export const endErrand = (p, extra) => Object.assign(p, { state: 'idle', t: 0.6,
 // (x, y) 옆의 빈 칸까지 가는 길. lanes: 피할 수 있으면 피해서 설 칸들
 export function pathBeside(p, x, y, lanes = null) {
   const C = G.state.cols, open = blockGrid();
+  x = Math.round(x); // 두 칸짜리 거울의 가운데에 선 손님은 칸 사이에 있다
   const to = grid => findPath(Math.round(p.x), Math.round(p.y), (tx, ty) => !grid[ty * C + tx] && Math.abs(tx - x) + Math.abs(ty - y) === 1, open);
   return (lanes && to(lanes)) || to(open);
 }
@@ -210,11 +216,11 @@ export function runFetch(p, speed, dt, { wanted, give, beside = pathBeside }) {
   endErrand(p, { wag: 1.6, ...next });
 }
 
-const asking = c => c.state === 'ask' && G.world.pour?.id !== c.id; // 플레이어가 라테를 붓고 있는 손님은 빼 둔다
+const asking = c => c.state === 'ask' && G.world.pour?.id !== c.id && G.world.choosing !== c.id; // 플레이어가 라테를 붓거나 색을 고르고 있는 손님은 빼 둔다
 // 부탁 하나를 맡는다. 다른 친구가 맡은 것은 건너뛴다. 맡았으면 true.
 export function takeCare(p) {
   for (const c of G.world.customers) {
-    if (!asking(c) || c.claim != null || c.t < (G.state.tut === LESSON_CARE || learning(c.request) ? LESSON_WAIT : HELP_AFTER)) continue;
+    if (!asking(c) || c.claim != null || c.t < (G.state.tut === LESSON_CARE || learning(c.request) || learningWear(c.request) ? LESSON_WAIT : REQUESTS[c.request].wait || HELP_AFTER)) continue;
     if (c.request === 'pet') { // 카페에서 찾는 친구가 스스로 손님 곁으로 간다
       if (c.want !== p.id) continue;
       help(c);
@@ -234,7 +240,7 @@ export const runCare = (p, speed, dt) => runFetch(p, speed, dt, { wanted: asking
 // 부탁과 상관있는 가구를 눌렀을 때: 그것을 기다리는 손님이 있으면 챙기고, 없으면 하는 일을 알려 준다.
 export function useStation(it) {
   const { role, note } = FURN[it.type];
-  const c = G.world.customers.find(o => asking(o) && ([REQUESTS[o.request].from, REQUESTS[o.request].by].includes(role) || (o.request === 'bill' && o.seat.id === it.id)));
+  const c = G.world.customers.find(o => { const { from, by } = asking(o) ? REQUESTS[o.request] : {}; return asking(o) && ([from, by].includes(role) || (!from && o.seat.id === it.id)); }); // 곁에 서서 부탁하는 것(꼬치 세기, 포장, 수선, 거울)은 그 가구를 눌러도 된다
   if (!help(c, true, undefined, it)) emit('note', note);
 }
 // 처음 배우는 동안 부탁하는 손님이 있으면 보여 줄 글

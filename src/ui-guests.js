@@ -1,6 +1,6 @@
 // 손님 도감: 이 가게에서 만난 손님의 얼굴과 하트. 얼굴 하나가 한 사람이다(data.js의 GUEST_NAMES).
-import { G, guestBook, save, shopNo, josa } from './game.js';
-import { GUEST_NAMES, GUEST_MILESTONES, PETS, SHOP_TYPES, dayKey } from './data.js';
+import { G, guestBook, save, shopNo, shopOfType, josa } from './game.js';
+import { GUEST_NAMES, GUEST_MILESTONES, GUEST_TINTS, PETS, SHOP_TYPES, TINTS, dayKey } from './data.js';
 import { esc } from './dom.js';
 import { sfx } from './sfx.js';
 
@@ -37,12 +37,19 @@ export function createGuestUI({ icon, openSheet, toast, renderer }) {
       },
     });
   }
+  // 좋아하는 색: 옷가게에서 골라 주다가 맞히면 알게 된다. 그 사람의 취향이라 다른 가게의 도감에도 보인다.
+  function tintText(look) {
+    const [name, color] = TINTS[GUEST_TINTS[look]];
+    if (shopOfType('clothes')?.guestBook.some(g => g.look === look && g.tint)) return `<p>좋아하는 색은 <i class="tint" style="background:${color}"></i> ${name}</p>`;
+    return G.state.type === 'clothes' ? '<p class="muted">좋아하는 색은 골라 주다 보면 알게 돼요</p>' : '';
+  }
   function detail({ look, name, visits, favorite, pet, lastDay }) {
     const stage = GUEST_MILESTONES[stageOf(visits) - 1], next = GUEST_MILESTONES.find(m => m.visits > visits);
     return `<div class="who">${face(look)}<div>
         <b>${name} · ${stage.name}</b>
         ${favorite?.name ? `<p>${esc(josa(favorite.name, '을', '를'))} 자주 찾아요</p>` : ''}
         ${PETS[pet] ? `<p>${josa(PETS[pet].name, '과', '와')} 같이 와요</p>` : ''}
+        ${tintText(look)}
         <p class="muted">지금까지 ${visits}번 만났어요${lastDay ? ` · 마지막은 ${dayText(lastDay)}` : ''}</p>
         <p class="muted">${next ? `${next.visits - visits}번 더 챙기면 '${next.name}'${josa(next.name, '이', '가').slice(next.name.length)} 되고 도장 ${next.stamps}개를 받아요` : '도장을 모두 받았어요'}</p>
       </div></div>`;

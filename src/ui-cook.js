@@ -2,7 +2,7 @@
 import {
   G, level, stoves, cookState, itemById, recipeOf, allRecipes, josa, startCook, collect, costOf, save, furnOf, setShow, displayed, priceOf, shelved, wanted,
 } from './game.js';
-import { SHOP_TYPES, GUESTS, MAX_CUSTOM, DISPLAY_BONUS, fmtTime, shopWords, keepOf, ownWord } from './data.js';
+import { SHOP_TYPES, GUESTS, MAX_CUSTOM, DISPLAY_BONUS, TINTS, fmtTime, shopWords, keepOf, ownWord } from './data.js';
 import { $, esc, setText } from './dom.js';
 import { howToList } from './how-to.js';
 import { createPcUI } from './ui-pc.js';
@@ -109,7 +109,7 @@ export function createCookUI({ icon, coin, toast, openSheet, closeSheet, openEdi
   // ── 진열: 마네킹을 누르면 입힐 것을 고른다 ──
   function openDisplay(itemId) {
     const it = itemById(itemId), s = G.state, { unit, custom } = SHOP_TYPES[s.type];
-    const name = furnOf(it.type).name, lv = level();
+    const name = furnOf(it.type).name, lv = level(), worn = it.show && recipeOf(it.show), now = it.tint || worn?.wear.tints?.[0];
     const rows = allRecipes().filter(r => r.lv <= lv).map(r => {
       const mark = it.show === r.id ? '입히는 중' : displayed(r.id) ? '다른 곳에 진열 중' : '';
       return `<button type="button" class="row" data-act="show" data-r="${r.id}">
@@ -120,6 +120,8 @@ export function createCookUI({ icon, coin, toast, openSheet, closeSheet, openEdi
     }).join('');
     openSheet(`${name}에 입힐 ${custom.item}`, `
       <p class="muted">${name}에 입혀 둔 ${josa(custom.item, '은', '는')} 손님이 더 자주 찾고, 값을 ${Math.round((DISPLAY_BONUS - 1) * 100)}% 더 받아요. 넉넉히 만들어 둔 것을 입혀 두면 좋아요.</p>
+      ${worn?.wear.ink ? `<h3 class="sheet-section-title">${esc(worn.name)}의 색</h3><div class="swatches few">${worn.wear.tints.map(t =>
+        `<button type="button" class="swatch ${t === now ? 'on' : ''}" data-act="tint" data-id="${t}" style="background:${TINTS[t][1]}" aria-label="${TINTS[t][0]}"></button>`).join('')}</div>` : ''}
       ${rows}
       ${it.show ? '<button type="button" class="btn" data-act="clear">벗겨 두기</button>' : ''}`, {
       actions: {
@@ -130,6 +132,7 @@ export function createCookUI({ icon, coin, toast, openSheet, closeSheet, openEdi
           closeSheet();
           toast(`${name}에 ${josa(recipeOf(el.dataset.r).name, '을', '를')} 입혔어요`);
         },
+        tint(el) { if (setShow(itemId, it.show, el.dataset.id)) { save(); sfx('tap'); closeSheet(); } },
         clear() { if (setShow(itemId, null)) { save(); sfx('tap'); closeSheet(); } },
       },
     });

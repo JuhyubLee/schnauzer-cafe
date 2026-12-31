@@ -2,10 +2,10 @@
 // 창의 내용은 저마다 다른 파일에 있다: ui-cook.js 요리, ui-shop.js 우리 가게와 설정, ui-guests.js 손님 도감, ui-level.js 레벨, ui-alley.js 골목, ui-edit.js 꾸미기 등.
 import { G, on, level, hint, josa, shopOfType, save, startGame, shopNo, doneIn, openError, nextNews, readNews } from './game.js';
 import {
-  PETS, BONDS, TRICKS, SHOP_TYPES, levelXp, levelOf, shopWords, BATH_OWN_LOVE, THEMES, THEME_STAMPS, GUEST_BOOK_MAX, SCENES, SCENE_STAMPS,
+  PETS, BONDS, TRICKS, SHOP_TYPES, TINTS, GUEST_TINTS, levelXp, levelOf, shopWords, BATH_OWN_LOVE, THEMES, THEME_STAMPS, GUEST_BOOK_MAX, SCENES, SCENE_STAMPS,
 } from './data.js';
 import { $, setText, setSrc } from './dom.js';
-import { sfx, noise, counting, voice, typing, bathSound, cafeSound } from './sfx.js';
+import { sfx, noise, counting, voice, typing, bathSound, cafeSound, clothesSound } from './sfx.js';
 import { syncMusic, playRequest } from './music.js';
 import { createEditUI } from './ui-edit.js';
 import { createPetUI } from './ui-pet.js';
@@ -20,6 +20,7 @@ import { createGuestUI } from './ui-guests.js';
 import { createLevelUI } from './ui-level.js';
 import { PC_STOCK_NAMES } from './ui-pc.js';
 import { createAlbumUI } from './ui-album.js';
+import { createChooser } from './ui-choose.js';
 import { COUNT_STEP } from './care.js';
 import { goalText, weeklyText } from './daily.js';
 import { endPlay, playHint } from './play.js';
@@ -135,10 +136,12 @@ export function initUI({ atlas, renderer }) {
   const cookUI = createCookUI({ ...kit, openEditor: menuUI.openEditor });
   const shopUI = createShopUI({ ...kit, albumUI, guestUI });
   const alleyUI = createAlleyUI({ ...kit, openVisit: visitUI.openNeighbors, sendInvite: visitUI.invite });
+  const chooser = createChooser(kit);
 
   // 안드로이드 뒤로 가기 버튼: 열린 것부터 하나씩 닫는다. 닫을 게 없으면 false.
   function back() {
     if (sheetOpen()) { closeSheet(); return true; }
+    if (chooser.close() != null) return true;
     if (G.edit) { if (!editUI.back()) editUI.close(); return true; }
     if (G.world.play) { endPlay(); refresh(); return true; }
     if (G.visit) { $('visitLeave').click(); return true; }
@@ -189,6 +192,13 @@ export function initUI({ atlas, renderer }) {
       ['armchair', '안락의자, 콘센트 조명, 케이크 진열장, 3단 케이크 탑을 놓으면 새로운 손님이 와요'],
       ['i_mydrink', '컵과 음료와 얹을 것을 골라 나만의 음료를 만들 수 있어요'],
     ]],
+    clothes: () => ['옷가게가 새로워졌어요', [
+      ['i_wow', '손님이 새 옷을 모양 그대로 입고 어울리는지 물어봐요. 말풍선을 누르면 박수가 나와요'],
+      ['i_pick', '색을 못 고르는 손님을 누르면 세 가지로 입어 본 모습이 나와요. 좋아하는 색을 맞히면 도감에 적혀요'],
+      ['petrack', `강아지 옷걸이를 ${(shopOfType('clothes') || G.state).items.some(it => it.type === 'petrack') ? '옷가게에 놓아 뒀어요' : '보관함에 넣어 뒀어요'}. 강아지와 온 손님이 똑같은 옷을 찾아요`],
+      ['wraptable', '포장대, 수선대, 벨벳 소파를 놓으면 새로운 손님이 와요. 런웨이 카펫을 깔면 우리 친구가 패션쇼를 해요'],
+      ['f_tshirt', '모양과 색과 그림을 골라 나만의 옷을 만들고, 우리 친구에게도 입힐 수 있어요'],
+    ]],
   };
   function showNotice() {
     const what = nextNews();
@@ -227,6 +237,7 @@ export function initUI({ atlas, renderer }) {
     setText($('dailyLabel'), dailyUI.label());
     // 다른 가게에 다 된 것이 있거나 새 가게를 열 수 있으면 골목 단추에 점을 찍는다
     $('alleyDot').hidden = !s.others.some(shop => SHOP_TYPES[shop.type] && doneIn(shop)) && !Object.keys(SHOP_TYPES).some(type => openError(type) === null);
+    chooser.refresh();
     const h = s.started && !play ? hint() : '';
     $('hint').hidden = !h;
     setText($('hint'), h);
@@ -293,12 +304,16 @@ export function initUI({ atlas, renderer }) {
   on('fire', ({ again }) => noise(again ? 'puff' : 'fire'));
   on('slurp', () => noise('slurp'));
   on('sizzle', () => noise('sizzle'));
-  on('help', ({ request, sticks }) => { if (request === 'bill') counting(sticks, COUNT_STEP); else if (!['coffee', 'half', 'taste', 'song', 'pet'].includes(request)) sfx('serve'); refresh(); });
-  // 카페(cafe.js). 커피, 반으로 자르기, 한 입, 신청곡, 친구 부르기는 저마다 제 소리가 있다
+  const NOISY = ['coffee', 'half', 'taste', 'song', 'pet', 'wow', 'wrap', 'mend']; // 저마다 제 소리가 있는 부탁
+  on('help', ({ request, sticks }) => { if (request === 'bill') counting(sticks, COUNT_STEP); else if (!NOISY.includes(request)) sfx('serve'); refresh(); });
+  // 카페(cafe.js)
   on('cafe', cafeSound);
   on('song', playRequest);
   on('call', pet => voice(pet.species));
   on('cuddle', pet => { if (PETS[pet.species].cat) noise('purr'); else sfx('serve'); });
+  // 옷가게(clothes.js)
+  on('clothes', clothesSound);
+  on('favorite', ({ look, name }) => { sfx('done'); news(`${josa(name, '이', '가')} 좋아하는 색은 ${TINTS[GUEST_TINTS[look]][0]}! 도감에 적었어요`, ['도감', () => guestUI.open(look)]); });
   // 목욕탕(bath.js)
   on('bath', what => bathSound(what));
   on('bathAsk', () => sfx('ask'));
@@ -375,7 +390,7 @@ export function initUI({ atlas, renderer }) {
 
   refresh();
   return {
-    refresh, play: petUI.play, renderEdit: editUI.render, openCook: cookUI.open, openDisplay: cookUI.openDisplay, toast, back, openAlley: alleyUI.open,
+    refresh, play: petUI.play, renderEdit: editUI.render, openCook: cookUI.open, openDisplay: cookUI.openDisplay, toast, back, openAlley: alleyUI.open, chooser,
     handleInvite: visitUI.handleInvite, syncShop: visitUI.syncShop, openPhoto: photoUI.open,
   };
 }

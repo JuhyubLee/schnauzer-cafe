@@ -1,5 +1,5 @@
 // 나만의 메뉴 만들기: 이름과 등급을 정하고, 16×16 아이콘을 직접 그린다.
-// 라면(PC방)과 떡볶이(분식)와 샴푸(목욕탕)는 고르기만 하면 이름과 그림이 저절로 나온다(mix.js). 그 위에 더 그려도 된다. 분식에서는 다른 메뉴를 처음부터 직접 그릴 수도 있다.
+// 라면(PC방), 떡볶이(분식), 샴푸(목욕탕), 음료(카페), 옷(옷가게)은 고르기만 하면 이름과 그림이 저절로 나온다(mix.js). 그 위에 더 그려도 된다. 분식, 카페, 옷가게에서는 처음부터 직접 그릴 수도 있다.
 import { G, level, saveCustom, deleteCustom, save, josa, basePrice } from './game.js';
 import { CUSTOM_TIERS, CUSTOM_NAME_MAX, SHOP_TYPES, fmtTime, ownWord, tierIn } from './data.js';
 import { PAL, ICON_COLORS, ICON_SIZE, ICON_TEMPLATES, setSprite } from './sprites.js';
@@ -49,7 +49,7 @@ export function createMenuUI({ toast, openSheet }) {
       <div class="swatches" role="group" aria-label="색">${swatches}</div>`;
     // 토핑 단추의 그림: 얹는 그림을 그대로 쓴다.
     const topping = (id, { rows }) => {
-      const blank = '.'.repeat(7);
+      const blank = '.'.repeat(rows[0].length + 2);
       setSprite(scratch, id, [blank, ...rows.map(r => `.${r}.`), blank]);
       return scratch[id].toDataURL();
     };
@@ -67,7 +67,7 @@ export function createMenuUI({ toast, openSheet }) {
       </div>
       ${maker.groups.filter(asCards).map(gr => `
       <h3 class="sheet-section-title">${gr.name}${gr.max ? ` (${gr.max}개까지)` : ''}</h3>
-      <div class="tops">${choices(gr, true)}</div>`).join('')}
+      <div class="tops${Object.keys(gr.options).length === 5 ? ' five' : ''}">${choices(gr, true)}</div>`).join('')}
       ${maker.note ? `<p class="muted">${maker.note}</p>` : ''}`
       : `
       <h3 class="sheet-section-title">아이콘 그리기</h3>${drawing}

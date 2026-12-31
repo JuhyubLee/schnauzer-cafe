@@ -27,18 +27,17 @@ export const RECIPES = [
   { id: 'cheesecake', name: '치즈 케이크', icon: 'f_cheesecake', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70, shop: 'cafe' },
   { id: 'tiramisu', name: '티라미수', icon: 'f_tiramisu', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110, shop: 'cafe' },
   { id: 'shortcake', name: '딸기 생크림 케이크', icon: 'f_shortcake', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, shop: 'cafe' },
-  // worn: 입을 수 있는 옷이면, 산 손님의 모습을 어떻게 바꾸는지(sprites.js의 wornSprite). 없으면 손에 들고 나간다.
-  //   top: 윗옷 [밝은 색, 어두운 색], bottom: 바지 색, skirt: 치마 색(다리가 보인다), cap: 모자 [색, 챙 색]
-  { id: 'socks', name: '양말', icon: 'f_socks', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3, shop: 'clothes' },
-  { id: 'hanky', name: '손수건', icon: 'f_hanky', lv: 1, cost: 20, time: 40, n: 5, price: 9, xp: 5, shop: 'clothes' },
-  { id: 'tshirt', name: '티셔츠', icon: 'f_tshirt', lv: 2, cost: 55, time: 120, n: 8, price: 15, xp: 12, shop: 'clothes', worn: { top: ['#f58a1f', '#cf6410'] } },
-  { id: 'cap', name: '야구 모자', icon: 'f_cap', lv: 2, cost: 12, time: 30, n: 6, price: 5, xp: 4, shop: 'clothes', worn: { cap: ['#e2432c', '#a82a1c'] } },
-  { id: 'totebag', name: '에코백', icon: 'f_totebag', lv: 3, cost: 90, time: 300, n: 8, price: 24, xp: 22, shop: 'clothes' },
-  { id: 'vest', name: '니트 조끼', icon: 'f_vest', lv: 4, cost: 70, time: 480, n: 6, price: 28, xp: 26, shop: 'clothes', worn: { top: ['#66ad5c', '#3f7a45'] } },
-  { id: 'jeans', name: '청바지', icon: 'f_jeans', lv: 5, cost: 160, time: 900, n: 10, price: 36, xp: 45, shop: 'clothes', worn: { bottom: '#5b9bd8' } },
-  { id: 'dress', name: '원피스', icon: 'f_dress', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70, shop: 'clothes', worn: { top: ['#f7a8a0', '#e07a78'], skirt: '#f7a8a0' } },
-  { id: 'coat', name: '코트', icon: 'f_coat', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110, shop: 'clothes', worn: { top: ['#9a6842', '#6b4329'] } },
-  { id: 'hanbok', name: '한복', icon: 'f_hanbok', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, shop: 'clothes', worn: { top: ['#ffd34d', '#e0a520'], skirt: '#e2432c' } },
+  // wear: 산 손님이 입은 모습. shape: 옷의 모양(GARMENTS), tints: 나오는 색(TINTS의 이름. 첫째가 그림의 색), ink: 그림에서 그 색으로 물드는 글자 [밝은 쪽, 그늘](한복은 치마의 둘이 더 있다)
+  { id: 'socks', name: '양말', icon: 'f_socks', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3, shop: 'clothes', wear: { shape: 'socks', ink: 'rR', tints: ['red', 'sky', 'yellow', 'green', 'pink'] } },
+  { id: 'hanky', name: '손수건', icon: 'f_hanky', lv: 1, cost: 20, time: 40, n: 5, price: 9, xp: 5, shop: 'clothes', wear: { shape: 'hanky', ink: 'uU', tints: ['sky', 'red', 'yellow', 'green', 'pink'] } },
+  { id: 'tshirt', name: '티셔츠', icon: 'f_tshirt', lv: 2, cost: 55, time: 120, n: 8, price: 15, xp: 12, shop: 'clothes', wear: { shape: 'tee', ink: 'oO', tints: ['orange', 'sky', 'yellow', 'pink', 'green', 'red'] } },
+  { id: 'cap', name: '야구 모자', icon: 'f_cap', lv: 2, cost: 12, time: 30, n: 6, price: 5, xp: 4, shop: 'clothes', wear: { shape: 'cap', ink: 'rR', tints: ['red', 'navy', 'green', 'yellow', 'black'] } },
+  { id: 'totebag', name: '에코백', icon: 'f_totebag', lv: 3, cost: 90, time: 300, n: 8, price: 24, xp: 22, shop: 'clothes', wear: { shape: 'tote', ink: 'cC', tints: ['cream', 'sky', 'pink', 'yellow', 'mint'] } },
+  { id: 'vest', name: '니트 조끼', icon: 'f_vest', lv: 4, cost: 70, time: 480, n: 6, price: 28, xp: 26, shop: 'clothes', wear: { shape: 'vest', ink: 'nN', tints: ['green', 'red', 'navy', 'brown', 'purple', 'yellow'] } },
+  { id: 'jeans', name: '청바지', icon: 'f_jeans', lv: 5, cost: 160, time: 900, n: 10, price: 36, xp: 45, shop: 'clothes', wear: { shape: 'jeans', ink: 'Uu', tints: ['sky', 'navy', 'black', 'cream', 'brown'] } },
+  { id: 'dress', name: '원피스', icon: 'f_dress', lv: 6, cost: 220, time: 1800, n: 12, price: 42, xp: 70, shop: 'clothes', wear: { shape: 'dress', ink: 'pP', tints: ['pink', 'yellow', 'sky', 'mint', 'purple', 'red'] } },
+  { id: 'coat', name: '코트', icon: 'f_coat', lv: 7, cost: 300, time: 3600, n: 14, price: 50, xp: 110, shop: 'clothes', wear: { shape: 'coat', ink: 'bB', tints: ['brown', 'navy', 'red', 'green', 'black', 'pink'] } },
+  { id: 'hanbok', name: '한복', icon: 'f_hanbok', lv: 8, cost: 420, time: 10800, n: 16, price: 64, xp: 200, shop: 'clothes', wear: { shape: 'hanbok', ink: 'yYrR', tints: ['yellow', 'pink', 'green', 'sky'] } },
   // 편의점(4호점). keep: 놓이는 곳. 'cold'는 냉장고·냉동고에, 안 적은 것은 진열대에 놓인다.
   { id: 'water', name: '생수', icon: 'f_water', lv: 1, cost: 8, time: 15, n: 4, price: 5, xp: 3, shop: 'conv', keep: 'cold' },
   { id: 'samgak', name: '삼각김밥', icon: 'f_samgak', lv: 1, cost: 20, time: 40, n: 5, price: 9, xp: 5, shop: 'conv' },
@@ -87,6 +86,22 @@ const BATH_TIERS = Object.fromEntries(Object.entries(CUSTOM_TIERS).map(([id, t])
 export const tierIn = (shopType, tier) => (SHOP_TYPES[shopType].bath ? BATH_TIERS : CUSTOM_TIERS)[tier];
 export const MAX_CUSTOM = 6;
 export const CUSTOM_NAME_MAX = 10;
+
+// 옷의 색(옷가게): [이름, 밝은 색, 그늘]. 앞의 여덟은 나만의 옷(mix.js)에서도 고른다.
+export const TINTS = {
+  orange: ['주황', '#f58a1f', '#cf6410'], red: ['빨강', '#e2432c', '#a82a1c'], yellow: ['노랑', '#ffd34d', '#e0a520'], green: ['초록', '#66ad5c', '#3f7a45'],
+  sky: ['하늘', '#8cc4ee', '#5b9bd8'], pink: ['분홍', '#f7a8a0', '#e07a78'], cream: ['하양', '#fff7ea', '#cfd2d9'], brown: ['갈색', '#9a6842', '#6b4329'],
+  navy: ['남색', '#4f6296', '#37466f'], purple: ['보라', '#b48be0', '#8560b8'], mint: ['민트', '#9bdccb', '#63b3a0'], black: ['먹색', '#57506a', '#3a3448'],
+};
+// 한복 저고리의 색마다 어울리는 치마(바지)의 색
+export const HANBOK_SKIRT = {
+  yellow: 'red', pink: 'navy', green: 'pink', sky: 'purple', orange: 'navy', red: 'navy', cream: 'red', brown: 'cream', navy: 'pink', purple: 'yellow', mint: 'pink', black: 'red',
+};
+// 옷의 모양. room: 탈의실에 들어가 갈아입는다(안 적으면 그 자리에서 걸쳐 본다), dog: 강아지에게도 입힐 수 있다, gown: 치마라서 GOWN_LOOKS의 손님만 산다
+export const GARMENTS = {
+  tee: { room: true, dog: true }, vest: { dog: true }, dress: { room: true, dog: true, gown: true }, coat: { dog: true }, overall: { room: true, dog: true },
+  hanbok: { room: true, dog: true }, jeans: { room: true }, cap: { dog: true }, hanky: { dog: true }, socks: {}, tote: {}, dye: { room: true }, // dye: 직접 그린 옷. 지금 입은 옷의 색만 바뀐다
+};
 
 // 계절 한정: 그 달(1~12)에만 살 수 있다. 사 둔 것은 언제든 쓸 수 있다. 달은 기기 시계를 따른다.
 export const SEASONS = {
@@ -187,12 +202,18 @@ export const FURN = {
   longcase: { name: '긴 진열장', sprite: 'longcase', group: 'deco', price: 1400, lv: 7, block: true, w: 2, charm: 7, role: 'cakes', shop: 'cafe', like: 'showcase', note: '만들어 둔 디저트가 여섯 자리에 보여요. 케이크 구경하는 손님이 와요' },
   piano: { name: '피아노', sprite: 'piano', group: 'deco', price: 3000, lv: 8, block: true, charm: 12, role: 'song', shop: 'cafe', note: '손님이 노래를 청하면 연주해요. 기다리던 손님들도 기분이 풀려요' },
   // 옷가게(3호점). rack: 손님이 그 옆에 서서 물건을 고르는 가구(옷가게에서는 이것이 손님 자리다)
-  rack: { name: '옷걸이', sprite: 'rack', group: 'seat', price: 60, lv: 1, block: true, rack: true, shop: 'clothes', note: '손님 한 명이 옆에 서서 골라요' },
+  rack: { name: '옷걸이', sprite: 'rack', group: 'seat', price: 60, lv: 1, block: true, rack: true, shop: 'clothes', note: '손님 한 명이 옆에 서서 골라요. 만들어 둔 옷이 걸려요' },
   rack_gold: { name: '금빛 옷걸이', sprite: 'rack_gold', group: 'seat', price: 200, lv: 5, block: true, rack: true, charm: 2, shop: 'clothes', note: '손님 한 명이 옆에 서서 골라요' },
-  mirror: { name: '전신 거울', sprite: 'mirror', group: 'deco', price: 150, lv: 2, block: true, charm: 3, shop: 'clothes' },
+  mirror: { name: '전신 거울', sprite: 'mirror', group: 'deco', price: 150, lv: 2, block: true, charm: 3, role: 'mirror', shop: 'clothes', note: '새 옷을 입은 손님이 비춰 보고 어울리는지 물어봐요' },
   // show: 파는 것 하나를 걸어 둘 수 있는 가구(걸어 둔 것은 저장의 item.show). fit: 손님이 들어가 옷을 입어 보는 가구
-  mannequin: { name: '마네킹', sprite: 'mannequin', group: 'deco', price: 300, lv: 1, block: true, charm: 5, show: true, shop: 'clothes', note: '입혀 둔 옷이 더 잘 팔려요' },
-  fitting: { name: '탈의실', sprite: 'fitting', group: 'deco', price: 500, lv: 2, block: true, charm: 8, fit: true, shop: 'clothes', note: '손님이 옷을 입어 보고 꼭 팁을 줘요' },
+  mannequin: { name: '마네킹', sprite: 'mannequin', group: 'deco', price: 300, lv: 1, block: true, charm: 5, show: true, shop: 'clothes', note: '입혀 둔 옷이 더 잘 팔려요. 그 옷을 보고 오는 손님도 있어요' },
+  fitting: { name: '탈의실', sprite: 'fitting', group: 'deco', price: 500, lv: 2, block: true, charm: 8, fit: true, shop: 'clothes', note: '티셔츠, 바지, 원피스, 한복은 여기서 갈아입어요' },
+  petrack: { name: '강아지 옷걸이', sprite: 'petrack', group: 'deco', price: 110, lv: 2, block: true, charm: 2, role: 'petrack', shop: 'clothes', like: 'rack', note: '강아지와 온 손님이 와요. 똑같은 옷을 입혀 줘요' },
+  wraptable: { name: '포장대', sprite: 'wraptable', group: 'deco', price: 260, lv: 3, block: true, charm: 3, role: 'wrap', shop: 'clothes', like: 'mirror', note: '선물 사러 온 손님이 와요. 리본을 묶어 줘요' },
+  mendtable: { name: '수선대', sprite: 'mendtable', group: 'deco', price: 320, lv: 4, block: true, charm: 3, role: 'mend', shop: 'clothes', like: 'mirror', note: '구멍 난 옷을 고치러 와요. 만들어 둔 옷이 없어도 돼요' },
+  velvet: { name: '벨벳 소파', sprite: 'velvet', group: 'deco', price: 420, lv: 5, block: true, w: 2, charm: 5, role: 'bench', shop: 'clothes', like: 'plant', note: '둘이 온 손님이 와요. 한 명은 여기 앉아서 기다려요' },
+  mirror3: { name: '삼면 거울', sprite: 'mirror3', group: 'deco', price: 1400, lv: 7, block: true, w: 2, charm: 8, role: 'mirror', shop: 'clothes', like: 'mirror', note: '앞모습과 옆모습이 한꺼번에 비쳐요' },
+  runway: { name: '런웨이 카펫', sprite: 'runway', group: 'mat', price: 900, lv: 8, block: false, under: true, w: 2, charm: 5, role: 'runway', shop: 'clothes', like: 'rug', note: '옷 입은 우리 친구가 가끔 패션쇼를 해요. 이어 깔면 길어져요' },
   // 편의점(4호점)
   gshelf: { name: '진열대', sprite: 'gshelf', group: 'seat', price: 60, lv: 1, block: true, goods: 'shelf', shop: 'conv', note: '창고의 물건을 채워 두면 손님이 집어 가요' },
   fridge: { name: '음료 냉장고', sprite: 'fridge', group: 'seat', price: 80, lv: 1, block: true, goods: 'cold', shop: 'conv', note: '냉장 상품을 채워요' },
@@ -226,9 +247,9 @@ export const FURN = {
   cakestand: { name: '3단 케이크 탑', sprite: 'cakestand', group: 'deco', price: 2800, lv: 10, block: true, charm: 9, role: 'bday', shop: 'cafe', like: 'showcase', note: '생일 손님이 가끔 와요. 촛불을 끄면 모두가 박수를 쳐요' },
   lamp_crystal: { name: '크리스털 조명', sprite: 'lamp_crystal', group: 'light', price: 4500, lv: 11, block: true, charm: 11, light: '#fff0c0', shop: 'cafe', like: 'lamp' },
   statue_cup: { name: '황금 커피잔', sprite: 'statue_cup', blink: 'statue_cup_b', group: 'deco', price: 8000, lv: 12, block: true, charm: 15, shop: 'cafe', like: 'statue' },
-  hatstand: { name: '모자 나무', sprite: 'hatstand', group: 'deco', price: 1800, lv: 9, block: true, charm: 8, shop: 'clothes', like: 'mirror' },
-  shoecase: { name: '구두 진열장', sprite: 'shoecase', group: 'deco', price: 2600, lv: 10, block: true, charm: 9, shop: 'clothes', like: 'shelf' },
-  spotlight: { name: '런웨이 조명', sprite: 'spotlight', blink: 'spotlight_b', group: 'light', price: 4200, lv: 11, block: true, charm: 11, light: '#ffe6b0', shop: 'clothes', like: 'lamp' },
+  hatstand: { name: '모자 나무', sprite: 'hatstand', group: 'deco', price: 1800, lv: 9, block: true, charm: 8, role: 'hats', shop: 'clothes', like: 'mirror', note: '새 옷을 입은 손님이 모자도 써 보고 싶어 해요' },
+  shoecase: { name: '구두 진열장', sprite: 'shoecase', group: 'deco', price: 2600, lv: 10, block: true, charm: 9, role: 'shoes', shop: 'clothes', like: 'shelf', note: '새 옷을 입은 손님이 구두도 신어 보고 싶어 해요' },
+  spotlight: { name: '런웨이 조명', sprite: 'spotlight', blink: 'spotlight_b', group: 'light', price: 4200, lv: 11, block: true, charm: 11, light: '#ffe6b0', role: 'flash', shop: 'clothes', like: 'lamp', note: '우리 친구가 런웨이 끝에서 돌 때 찰칵 번쩍여요' },
   statue_dress: { name: '황금 원피스', sprite: 'statue_dress', blink: 'statue_dress_b', group: 'deco', price: 8000, lv: 12, block: true, charm: 15, shop: 'clothes', like: 'statue' },
   softserve: { name: '아이스크림 기계', sprite: 'softserve', group: 'deco', price: 1800, lv: 9, block: true, charm: 8, shop: 'conv', like: 'vending' },
   hotbar: { name: '따끈한 어묵 솥', sprite: 'hotbar', blink: 'hotbar_b', group: 'deco', price: 2600, lv: 10, block: true, charm: 9, shop: 'conv', like: 'showcase' },
@@ -272,7 +293,7 @@ export const FURN = {
   moonjar: { name: '달항아리', sprite: 'moonjar', group: 'deco', price: 600, lv: 6, block: true, charm: 6, theme: 'hanok', like: 'flower' },
   screen_fold: { name: '네 폭 병풍', sprite: 'screen_fold', group: 'deco', price: 900, lv: 7, block: true, w: 2, charm: 8, theme: 'hanok', like: 'shelf' },
   table_long: { name: '긴 식탁', sprite: 'table_long', group: 'seat', price: 180, lv: 4, block: true, w: 2, table: true, charm: 2, theme: 'cozy', like: 'table', note: '두 칸짜리 식탁이라 스툴을 더 많이 붙일 수 있어요' },
-  sofa: { name: '초록 소파', sprite: 'sofa', group: 'deco', price: 420, lv: 6, block: true, w: 2, charm: 7, theme: 'cozy', rest: 2, like: 'plant' },
+  sofa: { name: '초록 소파', sprite: 'sofa', group: 'deco', price: 420, lv: 6, block: true, w: 2, charm: 7, theme: 'cozy', rest: 2, role: 'bench', like: 'plant', note: '옷가게에 놓으면 둘이 온 손님이 와요. 한 명은 여기서 기다려요' },
 
   doghouse: { name: '빨간 지붕 개집', sprite: 'doghouse', group: 'deco', price: 350, lv: 3, block: true, charm: 4, theme: 'pets', use: 'in', who: 'dog', like: 'plant', note: '강아지가 들어가서 낮잠을 자요' },
   cattower: { name: '캣타워', sprite: 'cattower', group: 'deco', price: 480, lv: 4, block: true, charm: 5, theme: 'pets', use: 'top', who: 'cat', like: 'shelf', note: '고양이가 꼭대기에 올라앉아요' },
@@ -410,6 +431,9 @@ export const WEEKLY_COUNT = 3;
 // 이름과 보상은 개인정보가 아니라 게임 안에서만 쓰는 고정 목록이다.
 export const GUEST_NAMES = ['모카', '두부', '구름', '보리', '코코', '호두', '라떼', '밤이', '구슬', '토리', '콩이', '소금'];
 export const GUEST_BOOK_MAX = GUEST_NAMES.length;
+// 옷가게(3호점)에서 쓰는 그 사람의 취향. GUEST_TINTS: 좋아하는 색(TINTS의 이름. 지금 입은 옷이 힌트다), GOWN_LOOKS: 원피스와 치마 한복을 입는 얼굴(나머지는 바지 한복)
+export const GUEST_TINTS = ['green', 'sky', 'purple', 'red', 'yellow', 'pink', 'purple', 'brown', 'yellow', 'navy', 'red', 'navy'];
+export const GOWN_LOOKS = [1, 3, 5, 6, 9];
 // '단골'은 카페·PC방·목욕탕에서 끝까지 잘 챙긴 손님을 부르는 말이라 여기서는 쓰지 않는다.
 export const GUEST_MILESTONES = [
   { visits: 1, name: '얼굴 익은 손님', stamps: 0 },
@@ -467,6 +491,10 @@ export const WEAR = {
   neck_pearl: { name: '진주 목걸이', slot: 'neck', price: 220, late: true },
   body_hanbok: { name: '색동 한복', slot: 'body', price: 350, late: true },
   body_hoodie: { name: '초록 후드', slot: 'body', price: 260, late: true },
+  body_tee: { name: '하트 티셔츠', slot: 'body', price: 160, late: true },
+  body_knit: { name: '빨간 니트 조끼', slot: 'body', price: 240, late: true },
+  body_dress: { name: '분홍 원피스', slot: 'body', price: 280, late: true },
+  body_coat: { name: '갈색 코트', slot: 'body', price: 340, late: true },
   back_cape: { name: '영웅 망토', slot: 'back', price: 300, late: true },
   back_bee: { name: '꿀벌 날개', slot: 'back', price: 280, late: true },
   hat_santa: { name: '산타 모자', slot: 'hat', price: 200, season: 'xmas' },
@@ -533,7 +561,7 @@ export const PHOTO_MAX_CHARS = 12000;
 // icon: 골목 화면에서 가게를 나타내는 그림, navIcon: 아래 첫 단추의 그림(안 적으면 icon)
 // maker: 만드는 기구의 이름과 그림. 이름 뒤에 _on이 붙은 것은 만드는 중(_on_b가 있으면 번갈아), _done은 다 만든 모습이다.
 //   pan: 기구 위에 만드는 음식이 보인다(render.js의 panFood), cloth: 만드는 옷의 색으로 물들인다, foam: 만드는 샴푸의 거품 색으로 물들인다
-// look: 처음 벽지와 바닥, eat: 한 그릇을 먹는 시간(초, 안 적으면 game.js의 EAT_TIME), roles: 이 가게에서 일하는 가구의 role
+// look: 처음 벽지와 바닥, eat: 손님이 앉아서 먹는 가게에서 한 그릇을 먹는 시간(초), roles: 이 가게에서 일하는 가구의 role
 // seats: 이 가게에서만 따로 쓰는 의자의 종류(가구의 sits). 다른 가게에 놓으면 보통 스툴과 같다
 // make: 만드는 일을 부르는 말, unit: 물건을 세는 말
 // stand: 손님이 앉지 않고 옷걸이(rack) 옆에 서서 고르는 가게. 처음에 테이블 대신 옷걸이가 놓인다.
@@ -564,8 +592,9 @@ export const SHOP_TYPES = {
   },
   clothes: {
     name: '옷가게', icon: 'f_tshirt', make: '만들기', unit: '벌', stand: true, display: true, maker: { name: '재봉틀', sprite: 'sewing', cloth: true }, look: { wall: 'lilac', floor: 'carpet' }, awning: ['#9a7fc4', '#f4ecff', '#7a5fa6'],
-    trait: '마네킹에 입힌 옷이 잘 팔려요. 손님이 입어 보고 입은 채로 나가요.',
-    custom: { item: '옷', sample: '멜빵바지', tiers: { quick: '간단한 옷', meal: '멋진 옷', special: '특별한 옷' }, templates: ['shirt', 'dress', 'blank'] },
+    roles: ['petrack', 'wrap', 'mend', 'bench', 'mirror', 'hats', 'shoes', 'runway', 'flash'],
+    trait: '손님이 입어 보고 어울리는지 물어봐요. 색도 골라 줘요.',
+    custom: { item: '옷', sample: '멜빵바지', tiers: { quick: '간단한 옷', meal: '멋진 옷', special: '특별한 옷' }, mix: 'clothes', templates: ['shirt', 'dress', 'blank'] },
     opens: { after: 'cafe', lv: 12, price: 20000 },
   },
   conv: {
@@ -609,15 +638,40 @@ export const regularGift = (lv, shopType) => Math.round((20 + 10 * lv) * (SHOP_T
 // 진열하는 가게(display): 마네킹(show인 가구)에 걸어 둔 것은 손님이 더 자주 찾고(DISPLAY_PULL의 확률로 그 가운데서 고른다) 값을 더 받는다.
 export const DISPLAY_PULL = 0.5;
 export const DISPLAY_BONUS = 1.15;
-export const FIT_TIME = 3; // 탈의실 안에서 입어 보는 시간(초). 입어 보고 산 손님은 꼭 팁을 준다.
-export const POSE_TIME = 1.5; // 새 옷을 입고 나와 탈의실 앞에서 뽐내는 시간(초)
+// 옷가게(clothes.js)의 시간(초). browse: 옷걸이에서 고르기(AGAIN의 비율은 다른 옷걸이도 again초 본다), gaze: 마네킹 보기, fit: 탈의실 안, reveal: 커튼이 열리고, dress: 그 자리에서 걸치기,
+//   look: 거울 보기, twirl: 빙글 돌며 뽐내기, wrap: 상자에 리본 묶기, sew: 수선, admire: 고친 옷 보기
+export const CLOTHES_TIME = { browse: 6, again: 5, gaze: 5, fit: 5.5, reveal: 0.7, dress: 1, look: 2.2, twirl: 2.6, wrap: 3, sew: 4.5, admire: 1.6 };
+export const BROWSE_AGAIN = 0.6;
+// 손님이 오는 간격(초). 분위기가 좋을수록 자주 온다. 다른 가게는 game.js의 paceOf를 쓴다(옷가게 손님은 두 배쯤 오래 머문다).
+export const clothesGap = charm => Math.max(6.3, 10.5 - charm * 0.15);
+export const WEAR_TIP = 0.18; // 입어 보고 산 손님은 옷값의 이만큼을 꼭 팁으로 준다
+export const CLOTHES_CARE_TIP = 0.14; // 부탁을 들어주고 받는 팁(옷값에 대한 비율)
+export const FAVORITE_TIP = 1.5; // 좋아하는 색을 골라 주면 팁이 이만큼 커진다(배)
+export const mendFee = lv => 2 + 2 * lv; // 수선값
+export const FAVORITE_PULL = 0.5; // 스스로 고르는 손님이 좋아하는 색을 집는 비율
+export const SIZE_CHANCE = 0.25; // 탈의실에서 큰 치수를 부탁할 확률
+export const MIRROR_CHANCE = 0.8; // 거울 앞에서 부탁할 확률
+export const MIRROR_ASKS = { wow: 2, hat: 1, shoe: 1 }; // 거울 앞에서 하는 부탁의 비율. 모자와 구두는 모자 나무와 구두 진열장이 있을 때만
+// 우리 친구 패션쇼(런웨이 카펫): 쇼 사이의 간격(초)과, 받는 팁(입힌 것 하나마다, 보고 있는 손님 한 명마다)
+export const RUNWAY_FIRST = 45, RUNWAY_EVERY = 170;
+export const RUNWAY_TIP = { worn: 4, guest: 3 };
 // 손님이 온 까닭(care.js). 가게 종류마다 따로 있고, 여기에 없는 가게의 손님은 모두 같다. PC방은 PC_PURPOSES를 쓴다.
 // seat: 앉거나 서는 자리의 종류(의자의 sits나, 곁에 서는 가구의 role), needs: 놓여 있어야 오는 가구의 role, weight: 오는 비율
 // again: 한 그릇 더 시킨다, two: 둘이 같이 와서 나란히 앉는다. 가구를 놓을 때마다 손님이 한 종류씩 는다.
 // 카페(cafe)에서는 own이 그 손님이 꼭 하는 부탁(REQUESTS)이고, both는 둘이 테이블을 사이에 두고 마주 앉는 손님이다.
+// 옷가게(clothes)의 손님이 밟는 차례는 clothes.js에 있다.
 // 목욕탕(bath)에서는 needs가 가구의 role이나 station이고, course가 그 손님의 동물이 차례로 들르는 곳(station)이다.
 // looks: 그 까닭에 어울리는 얼굴들(GUEST_NAMES의 번호). 안 적으면 누구나 온다
 export const GUESTS = {
+  clothes: {
+    shop: { label: '옷 사러 온 손님', weight: 2.6 },
+    pick: { label: '색을 못 고르는 손님', weight: 2.6 },
+    window: { label: '마네킹 보고 온 손님', weight: 1.6 },
+    duo: { label: '강아지와 온 손님', needs: 'petrack', weight: 1.6 },
+    gift: { label: '선물 사러 온 손님', needs: 'wrap', weight: 1.5 },
+    mend: { label: '수선 맡기는 손님', needs: 'mend', weight: 1.2 },
+    pair: { label: '둘이 온 손님', needs: 'bench', weight: 1.4 },
+  },
   cafe: {
     rest: { label: '쉬러 온 손님', seat: 'stool', weight: 3, own: 'coffee' },
     fan: { label: '친구 보러 온 손님', seat: 'stool', weight: 2.5, own: 'pet' },
@@ -660,6 +714,15 @@ export const REQUESTS = {
   taste: { from: null, by: 'cakes', icon: 'i_taste', hint: '맛보고 싶대요. 누르면 한 입 줘요' },
   candle: { from: 'bday', icon: 'i_candle', hint: '오늘이 생일이래요! 누르면 축하해 줘요' },
   song: { from: 'song', icon: 'i_song', hint: '노래를 듣고 싶대요. 누르면 틀어 줘요' },
+  // 옷가게(clothes.js). wait: 친구가 대신 나서기까지 기다리는 시간(초). 안 적으면 care.js의 HELP_AFTER. 고르는 것은 직접 할 틈을 더 준다
+  pick: { from: null, icon: 'i_pick', wait: 6, hint: '색을 못 고르겠대요. 누르고 하나 골라 줘요' },
+  wow: { from: null, icon: 'i_wow', hint: '어울리는지 물어봐요. 누르면 박수를 쳐요' },
+  size: { from: 'rack', icon: 'i_size', hint: '옷이 작대요. 누르면 큰 치수를 가져다줘요' },
+  wrap: { from: null, icon: 'i_wrap', hint: '선물할 거래요. 누르면 리본을 묶어 줘요' },
+  dog: { from: 'petrack', icon: 'i_dogwear', hint: '강아지도 입고 싶대요. 누르면 입혀 줘요' },
+  mend: { from: null, icon: 'i_mend', hint: '옷에 구멍이 났대요. 누르면 고쳐 줘요' },
+  hat: { from: 'hats', icon: 'i_hat', hint: '모자도 써 보고 싶대요. 누르면 씌워 줘요' },
+  shoe: { from: 'shoes', icon: 'i_shoe', hint: '구두도 신고 싶대요. 누르면 가져다줘요' },
 };
 // 그 가게에 놓으면 새로 오는 손님(누구나 앉는 스툴은 빼고). 그런 가구가 아니면 undefined
 export const guestOf = (shopType, { role, sits, station }) => Object.values(GUESTS[shopType] || {}).find(k => [k.seat, k.needs].some(x => x && x !== 'stool' && (x === role || x === sits || x === station)));
@@ -691,6 +754,12 @@ export const SCENES = {
   doze: { shop: 'cafe', name: '담요 덮고 쿨쿨', icon: 'i_blanket', how: '안락의자와 담요 바구니를 놓아 보세요' },
   encore: { shop: 'cafe', name: '신청곡', icon: 'i_song', how: '피아노나 턴테이블을 놓아 보세요' },
   birthday: { shop: 'cafe', name: '생일 축하', icon: 'i_candle', how: '3단 케이크 탑을 놓아 보세요' },
+  wow: { shop: 'clothes', name: '어울려요?', icon: 'i_wow', how: '거울 앞에서 묻는 손님을 눌러 보세요' },
+  match: { shop: 'clothes', name: '딱 제 색이에요', icon: 'i_pick', how: '손님이 좋아하는 색을 골라 주세요' },
+  twins: { shop: 'clothes', name: '강아지랑 똑같이', icon: 'i_dogwear', how: '강아지 옷걸이를 놓아 보세요' },
+  ribbon: { shop: 'clothes', name: '리본 선물', icon: 'i_wrap', how: '포장대를 놓아 보세요' },
+  patch: { shop: 'clothes', name: '하트 덧대기', icon: 'i_mend', how: '수선대를 놓아 보세요' },
+  runway: { shop: 'clothes', name: '우리 친구 패션쇼', icon: 'spotlight', how: '친구에게 옷을 입히고 런웨이 카펫을 깔아 보세요' },
   win: { shop: 'pc', name: '이겼다!', icon: 'pcscr_win_0', how: '게임하는 손님을 지켜보세요' },
   lose: { shop: 'pc', name: '책상에 엎드리기', icon: 'pcscr_lose_0', how: '게임하는 손님을 지켜보세요' },
   lol: { shop: 'pc', name: 'ㅋㅋㅋ', icon: 'rx_lol', how: '영상 보는 손님을 지켜보세요' },

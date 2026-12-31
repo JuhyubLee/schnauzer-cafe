@@ -1,7 +1,7 @@
 // 시작점: 불러오기, 화면 크기 맞추기, 터치 처리, 매 프레임 갱신.
 import {
   G, load, save, saveText, tick, on, serve, petPet, collect, cookState, stoves, recipeOf, switchShop,
-  askPlace, moveItem, canMove, askPaint, itemById, rugAt, nearSpot, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSeats, petById, josa, freshLook, guestBook, guestStageOf,
+  askPlace, moveItem, canMove, askPaint, itemById, rugAt, nearSpot, WALL_ROW, checkout, restock, payer, canRestock, heldOn, pcSeats, petById, josa, guestBook, guestStageOf,
 } from './game.js';
 import { playAt, petSpot, playmate } from './play.js';
 import { pcGuest, pcFree, pcPlan, pcSit, pcHelp, pcUseStation, pcClean, messAt } from './pc.js';
@@ -9,10 +9,12 @@ import { bathHelp, bathStation, bathSpot, soapy, foamy, rubBath } from './bath.j
 import { askPoint } from './render-bath.js';
 import { help, useStation, keepScene } from './care.js';
 import { pourable, startPour, endPour, teaching } from './cafe.js';
+import { passer } from './clothes.js';
 import { savePhoto } from './album.js';
 import { FURN, SHOP_TYPES, PC_PURPOSES, GUESTS, BATH_WASHERS, fmtTime, widthOf, worksIn, noteOf } from './data.js';
 import { buildAtlas, setSprite } from './sprites.js';
-import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect, bubbleLift } from './render.js';
+import { createRenderer, viewW, viewH, tileAt, TILE, PAD, WALL_H, photoRect, doorRect } from './render.js';
+import { bubbleShift } from './render-clothes.js';
 import { createOutside } from './outside.js';
 import { initUI } from './ui.js';
 import { sfx, leaveAudio, enterAudio, renewAudio, audioStuck } from './sfx.js';
@@ -58,7 +60,8 @@ function fit() {
   Object.assign(outCanvas.style, { left: `${left - x * one}px`, top: `${top - y * one}px`, width: `${outW * one}px`, height: `${outH * one}px` });
   drawOutside(performance.now()); // 크기를 바꾸면 그림이 지워진다. 다음 프레임까지 비어 보이지 않게 바로 그린다
 }
-const drawOutside = now => outside.draw({ sky: renderer.sky(), time: now / 1000, type: G.state.type, name: G.state.shopName, dim: (G.home || G.state).dim, pick: () => (G.world.passer = freshLook()) });
+const nextPasser = () => { const who = passer(); G.world.passer = who.look; return who; }; // 가게 앞을 지나가는 얼굴은 그동안 손님으로 오지 않는다
+const drawOutside = now => outside.draw({ sky: renderer.sky(), time: now / 1000, type: G.state.type, name: G.state.shopName, dim: (G.home || G.state).dim, pick: nextPasser });
 new ResizeObserver(fit).observe(stage);
 on('resize', fit);
 
@@ -209,25 +212,28 @@ function takeTap(p) {
   if (done) collect(done.id);
   return !!done;
 }
-// 누른 곳에서 챙길 손님: 말풍선이 뜬 손님(기다리는 손님, 부탁하는 손님, 편의점에서는 계산을 기다리는 손님) 가운데 말풍선까지 포함해서 가장 가까운 손님. 없으면 null
+// 누른 곳에서 챙길 손님: 말풍선이 뜬 손님(기다리는 손님, 부탁하는 손님, 편의점에서는 계산을 기다리는 손님) 가운데 가장 가까운 손님. 없으면 null
+// 말풍선은 사람보다 앞에 그려지므로, 말풍선(18×19) 안을 눌렀으면 그 손님이 먼저다. 아니면 말풍선과 몸 가운데 가까운 쪽으로 잰다.
 function callerAt(p) {
   let best = null, bestD = Infinity;
   for (const c of G.world.customers) {
     if (c.state !== 'wait' && c.state !== 'pay' && c.state !== 'ask') continue;
-    const lift = c.state === 'pay' ? 0 : bubbleLift(c);
-    const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE, up = 30 + lift, slack = teaching(c) ? 14 : 3; // 커피 말풍선 옆의 "꾹" 표시까지 눌린다
-    if (!inRect(p, x - slack, y - up, TILE + slack * 2, up + TILE)) continue;
-    const d = Math.hypot(p.x - (x + 8), p.y - (y - 6 - lift));
+    const { dx, dy } = c.state === 'pay' ? { dx: 0, dy: 0 } : bubbleShift(c); // 말풍선이 비켜 떠 있으면 그 자리까지 눌린다
+    const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE, up = 30 - dy, slack = teaching(c) ? 14 : 3; // 커피 말풍선 옆의 "꾹" 표시까지 눌린다
+    if (!inRect(p, x - slack + Math.min(dx, 0), y - up, TILE + slack * 2 + Math.abs(dx), up + TILE)) continue;
+    const bx = p.x - (x + 8 + dx), by = p.y - (y - 17 + dy), inside = Math.abs(bx) <= 9 && Math.abs(by) <= 10;
+    const d = Math.min(Math.hypot(bx, by) - (inside ? 100 : 0), Math.hypot(p.x - (x + 8), p.y - (y + 4)));
     if (d < bestD) { best = c; bestD = d; }
   }
   // 시킨 것이 아직 없는 손님의 말풍선이 만드는 기구를 덮고 있으면 기구를 누른 것으로 친다.
   return best?.state === 'wait' && !(G.state.stock[best.order] > 0) && renderer.pickItem(p.x, p.y)?.type === 'stove' ? null : best;
 }
-// 말풍선이 뜬 손님을 누르면 챙긴다. 할 일이 있었으면 true.
+// 말풍선이 뜬 손님을 누르면 챙긴다. 옷가게에서 색을 못 고르는 손님은 고르는 창을 띄운다. 할 일이 있었으면 true.
 function serveTap(p) {
   const c = callerAt(p);
-  if (c) ({ pay: checkout, ask: help, wait: serve })[c.state](c, true);
-  return !!c;
+  if (!c) return false;
+  if (c.request === 'pick' && c.state === 'ask') ui.chooser.open(c); else ({ pay: checkout, ask: help, wait: serve })[c.state](c, true);
+  return true;
 }
 // 카페의 커피 말풍선은 누르는 순간부터 우유를 붓기 시작해서, 떼거나 다 부으면 끝난다(cafe.js). 붓기 시작했으면 true.
 function pourTap(p) {
@@ -237,6 +243,9 @@ function pourTap(p) {
 
 function playTap(p) {
   const w = G.world, { pc, bath } = SHOP_TYPES[G.state.type];
+  // 색을 고르는 창이 떠 있으면 닫기만 한다. 말풍선이 뜬 다른 손님을 눌렀으면 그 손님을 챙긴다.
+  const choosing = ui.chooser.close();
+  if (choosing != null) { if (callerAt(p)?.id !== choosing) serveTap(p); return; }
   // 친구와 노는 동안에는 바닥을 누른 곳으로 공을 던지거나 낚싯대를 드리운다. 그동안에도 말풍선이 뜬 것은 누르면 챙긴다.
   // 재주를 가르칠 때는 아무 데나 눌러도 된다.
   if (w.play) {
@@ -280,7 +289,7 @@ function playTap(p) {
   }
   // 말풍선이 없는 손님을 누르면 누구인지 알려 준다. 걸어가는 손님은 그 아래에 가구가 없을 때만 눌린다.
   const it = renderer.pickItem(p.x, p.y);
-  const guest = w.customers.find(c => (['eat', 'rest', 'with', 'peek', 'nibble'].includes(c.state) || !it) && c.state !== 'fit' && inRect(p, PAD + c.x * TILE - 1, WALL_H + c.y * TILE - 8, TILE + 2, TILE + 8));
+  const guest = w.customers.find(c => (['eat', 'rest', 'with', 'peek', 'nibble', 'act'].includes(c.state) || !it) && c.state !== 'fit' && inRect(p, PAD + c.x * TILE - 1, WALL_H + c.y * TILE - 8, TILE + 2, TILE + 8));
   if (guest) { sfx('tap'); ui.toast(guestLine(guest, GUESTS[G.state.type]?.[guest.kind]?.label)); return; }
   if (FURN[it?.type]?.use === 'toy') { ui.play(playmate()); return; }
   // 분식의 정수기, 단무지 통, 어묵 통 같은 것: 기다리는 손님이 있으면 챙기고, 없으면 하는 일을 알려 준다

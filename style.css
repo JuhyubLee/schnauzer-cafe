@@ -140,6 +140,42 @@ small { font-size: 14px; }
   outline: var(--edge);
 }
 
+/* ── 골라 주기(옷가게) ── 손님 곁에 뜨는 세 가지 모습. 자리는 src/ui-choose.js가 정한다 */
+#chooser {
+  position: fixed;
+  z-index: 10;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: var(--paper);
+  border: var(--edge);
+}
+#chooser::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(var(--tail) - 9px);
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  background: var(--paper);
+  border: solid var(--ink);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+#chooser.below::after { top: auto; bottom: 100%; margin: 0 0 -6px; border-width: 3px 0 0 3px; }
+#chooser button {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 64px;
+  height: 80px;
+  padding: 0 0 5px;
+  background: var(--cream);
+  border: 3px solid var(--cream-d);
+}
+#chooser button:active { background: var(--orange-l); border-color: var(--orange); }
+
 /* ── 아래 버튼 ── */
 #bar {
   display: grid;
@@ -674,7 +710,9 @@ hr { border: 0; border-top: var(--edge); margin: 12px 0; }
 .mix .segments button { padding-left: 2px; padding-right: 2px; }
 .mix .segments + .sheet-section-title { margin-top: 10px; }
 .tops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.tops.five { grid-template-columns: repeat(5, 1fr); }
 .tops .card { min-height: 72px; padding: 4px 2px; }
+.tint { display: inline-block; width: 15px; height: 15px; margin: 0 2px; border: 2px solid var(--ink); vertical-align: -1px; } /* 손님이 좋아하는 색 */
 #sheetBody .tops .card img { width: 42px; height: 36px; object-fit: contain; }
 /* ── 장면 앨범 ── */
 .album { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -700,6 +738,7 @@ hr { border: 0; border-top: var(--edge); margin: 12px 0; }
 .center img.shot-big { width: min(100%, 280px); height: auto; aspect-ratio: 56 / 44; background: var(--cream-d); border: 6px solid #fff; outline: var(--edge); object-fit: contain; }
 .more summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 700; }
 .swatches { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.swatches.few { grid-template-columns: repeat(6, minmax(44px, 54px)); }
 .swatch { aspect-ratio: 1; min-height: 32px; padding: 0; border: var(--edge); }
 .swatch.eraser { background: conic-gradient(#fff 25%, #d8c8b0 0 50%, #fff 0 75%, #d8c8b0 0) 0 0 / 50% 50%; }
 .swatch.on { outline: 3px solid var(--orange-d); outline-offset: 1px; box-shadow: inset 0 0 0 2px var(--paper); }

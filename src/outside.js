@@ -1,9 +1,10 @@
 // 가게 바깥: 하늘, 이웃집, 차양과 간판, 골목길. 가게 캔버스 뒤에 깔리는 캔버스 하나이고, 픽셀 크기가 가게와 같다. 창밖 풍경(sky.js)과 같은 시각과 계절을 쓴다.
 // 하늘(back)과 거리(town)는 크기, 시각, 가게가 바뀔 때만 다시 그려 둔다. 매 프레임에는 별, 구름, 지나가는 사람, 떨어지는 것만 그린다.
 // 자리가 좁으면(폰이 작거나 가게가 크면) 집과 길은 빠지고 차양만 남는다.
-import { SHOP_TYPES } from './data.js';
-import { PET_IDS } from './sprites.js';
+import { PETS, SHOP_TYPES } from './data.js';
+import { PET_IDS, dressedSprite, wearSprite } from './sprites.js';
 import { NIGHT, css, mix, rgb, skyColors } from './sky.js';
+import { HAT_ROOM } from './render.js';
 
 const INK = '#3b2b2b', SNOW = '#ffffff';
 
@@ -184,20 +185,27 @@ export function createOutside(canvas, atlas) {
     }
     return dims.get(img);
   }
-  // 골목을 지나가는 사람: 한 명씩 번갈아 오른쪽과 왼쪽으로 간다. 셋에 하나는 동물과 산책한다. pick은 지나갈 사람의 얼굴(손님 그림 번호)을 고른다.
+  // 골목을 지나가는 사람: 한 명씩 번갈아 오른쪽과 왼쪽으로 간다. 셋에 하나는 동물과 산책한다.
+  // pick은 지나갈 사람 { look 손님 그림 번호, outfit 옷가게에서 사 입은 것, dog 그때 데려온 강아지 }을 고른다.
   let walker = {};
   function drawWalker(time, night, place, pick) { // place: 어느 가게 앞인지. 가게를 옮기면 다른 사람이 지나간다
     const { w, h, shop } = box, foot = shop.y + shop.h + BED + WALK_H - 1, every = (w + 50) / STEP + 4;
     if (h - shop.y - shop.h < 26) return;
     const turn = Math.floor(time / every), t = time % every, right = turn % 2 === 0, x = Math.round(right ? t * STEP - 20 : w + 4 - t * STEP), flip = right ? '' : '~';
-    if (walker.turn !== turn || walker.place !== place) walker = { turn, place, look: pick(), pet: turn % 3 === 1 ? PET_IDS[turn % PET_IDS.length] : null };
-    const step = Math.floor(time * 6) % 2 ? 'a' : 'b';
-    for (const [name, at] of [[`cust${walker.look}_side_${step}`, x], ...(walker.pet ? [[`pet_${walker.pet}_${step}1`, x + (right ? -16 : 16)]] : [])]) {
-      const img = atlas[name + flip];
-      if (at <= -16 || at >= w) continue;
-      g.fillStyle = 'rgba(59,43,43,0.25)'; g.fillRect(at + 3, foot - 1, 10, 2);
-      g.drawImage(night ? dimmed(img) : img, at, foot - img.height + 1);
+    if (walker.turn !== turn || walker.place !== place) {
+      const who = pick();
+      walker = { turn, place, ...who, dog: who.dog || (!who.outfit && turn % 3 === 1 ? { species: PET_IDS[turn % PET_IDS.length], wear: {} } : null) };
     }
+    const step = Math.floor(time * 6) % 2 ? 'a' : 'b', { look, outfit, dog } = walker, beside = x + (right ? -16 : 16);
+    const put = (name, at, y) => { const img = atlas[name + flip]; g.drawImage(night ? dimmed(img) : img, at, y); };
+    // 화면 안에 있으면 발밑 그림자를 그리고 그림의 맨 위 줄을 돌려준다. 안 보이면 null
+    const stand = (name, at) => { if (at <= -16 || at >= w) return null; g.fillStyle = 'rgba(59,43,43,0.25)'; g.fillRect(at + 3, foot - 1, 10, 2); const y = foot - atlas[name].height + 1; put(name, at, y); return y; };
+    stand(outfit ? dressedSprite(atlas, look, `side_${step}`, outfit) : `cust${look}_side_${step}`, x);
+    const top = dog ? stand(`pet_${dog.species}_${step}1`, beside) : null;
+    if (top == null) return;
+    const { hat, neck, body } = dog.wear;
+    for (const id of [body, neck]) if (id) put(wearSprite(atlas, id), beside, top);
+    if (hat) put(wearSprite(atlas, hat), beside, top - HAT_ROOM + PETS[dog.species].hatDy);
   }
 
   // time: 흘러간 시간(초), type·name: 가게 종류와 이름, dim: 밤에 어두워지는 설정

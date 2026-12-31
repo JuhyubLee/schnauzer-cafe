@@ -1,8 +1,9 @@
 // 동물 친구 창. 세 칸으로 나뉜다: 놀기(쓰다듬기, 공·낚싯대, 재주, 간식), 옷장, 정보(친밀도, 점장, 이름과 모습). 새 친구도 여기서 데려온다.
 import {
   G, bestLevel, petById, petPet, feed, fedToday, wear, sellWear, renamePet, setSpecies, adopt, adoptSlot, save,
-  setPost, isHere, shopOfType, shopNo, josa,
+  setPost, isHere, shopOfType, shopNo, josa, madeClothes,
 } from './game.js';
+import { wearOf } from './mix.js';
 import { startPlay, endPlay, performTrick, toyOf, learned, playedToday, trainedToday } from './play.js';
 import { bathOwn, washedToday } from './bath.js';
 import {
@@ -77,24 +78,33 @@ export function createPetUI({ icon, coin, toast, openSheet, closeSheet, renderer
       `<button type="button" class="${slot === id ? 'on' : ''}" data-act="slot" data-id="${id}">${name}</button>`).join('')}</div>`;
     if (slot === 'sell') {
       // 코인으로 산 옷만 팔 수 있다(도장으로 받은 옷은 안 나온다).
-      const list = s.closet.filter(id => sellPrice(WEAR[id])).map(id => {
-        const w = WEAR[id];
+      const list = s.closet.filter(id => sellPrice(wearOf(id))).map(id => {
+        const w = wearOf(id);
         return `<button type="button" class="card ${isSure('sell', id) ? 'try' : ''}" data-act="sell" data-id="${id}">
           <img class="px" src="${renderer.petURL(pet.species, { [w.slot]: id })}" alt=""><b>${w.name}</b><small>+${coin(sellPrice(w))}${isSure('sell', id) ? '<br>판매 확정' : ''}</small></button>`;
       }).join('');
       return `${tabs}<p class="muted">코인으로 산 옷은 산 값의 절반에 팔 수 있어요. 팔면 그 옷을 입고 있던 친구도 벗어요. 한 번 더 눌러 판매 확정해야 팔려요.</p>
         ${list ? cards(list) : '<p class="muted">팔 수 있는 옷이 없어요</p>'}`;
     }
+    const card = (id, name, sub, state, off) => `<button type="button" class="card ${state}" data-act="wear" data-id="${id}" ${off ? 'disabled' : ''}>
+        <img class="px" src="${renderer.petURL(pet.species, { ...pet.wear, [slot]: id })}" alt=""><b>${esc(name)}</b><small>${sub}</small></button>`;
+    // 옷가게에서 골라서 만든 옷: 만들어 둔 것이 있으면 한 벌을 꺼내 옷장에 넣는다. 그 뒤로는 모든 친구가 돌려 입는다.
+    const stocked = madeClothes(), old = s.closet.filter(id => wearOf(id).made && !stocked.some(o => o.id === id)).map(id => ({ id, name: wearOf(id).name, left: 0 }));
+    const made = slot !== 'body' || !shopOfType('clothes') ? '' : `<h3 class="sheet-section-title">내가 만든 옷</h3>
+      ${stocked.length + old.length ? cards([...stocked, ...old].map(({ id, name, left }) => {
+    const wearing = pet.wear.body === id, owned = s.closet.includes(id);
+    return card(id, name, wearing ? '입는 중' : owned ? '입히기' : left ? `재고 ${left}<br>한 벌 쓰기` : '재고 0', wearing ? 'on' : '', !owned && !left);
+  }).join('')) : '<p class="muted">옷가게에서 모양과 색을 골라 옷을 만들어 두면 우리 친구도 입을 수 있어요.</p>'}
+      <h3 class="sheet-section-title">사는 옷</h3>`;
     const rank = ([id, w]) => (s.closet.includes(id) ? 0 : !onSale(w) ? 3 : w.stamps ? 2 : 1); // 가진 것, 살 수 있는 것부터
     const list = Object.entries(WEAR).filter(([, w]) => w.slot === slot).sort((a, b) => rank(a) - rank(b)).map(([id, w]) => {
       const wearing = pet.wear[slot] === id, owned = s.closet.includes(id), buying = isSure('wear', id);
       const off = !owned && !onSale(w); // 계절 한정 옷은 그 계절에만 살 수 있다
       const sub = wearing ? '입는 중' : owned ? '입히기' : w.stamps ? `도장 ${w.stamps}개` : off ? `${SEASONS[w.season].name} 한정`
         : buying ? `${coin(w.price)}<br>구매 확정` : coin(w.price);
-      return `<button type="button" class="card ${wearing ? 'on' : buying ? 'try' : ''}" data-act="wear" data-id="${id}" ${off ? 'disabled' : ''}>
-        <img class="px" src="${renderer.petURL(pet.species, { ...pet.wear, [slot]: id })}" alt=""><b>${w.name}</b><small>${sub}</small></button>`;
+      return card(id, w.name, sub, wearing ? 'on' : buying ? 'try' : '', off);
     }).join('');
-    return `${tabs}${cards(list)}
+    return `${tabs}${made}${cards(list)}
       <p class="muted">없는 옷은 한 번 누르면 입혀 보고, 한 번 더 눌러 구매 확정해야 사요. 산 옷은 모든 친구가 같이 입어요. 입은 옷을 다시 누르면 벗어요.</p>`;
   }
 
@@ -184,8 +194,9 @@ export function createPetUI({ icon, coin, toast, openSheet, closeSheet, renderer
         },
         wear(el) {
           const id = el.dataset.id, owned = s.closet.includes(id);
-          if (!owned && WEAR[id].stamps) { toast(`주문 창의 도장 가게에서 도장 ${WEAR[id].stamps}개로 받을 수 있어요`); return; }
-          if (!owned && !confirmed('wear', id)) return;
+          const { stamps, made } = wearOf(id);
+          if (!owned && stamps) { toast(`주문 창의 도장 가게에서 도장 ${stamps}개로 받을 수 있어요`); return; }
+          if (!owned && !made && !confirmed('wear', id)) return;
           sure = null;
           if (!wear(pet.id, id)) { redraw(); return; }
           sfx('place');

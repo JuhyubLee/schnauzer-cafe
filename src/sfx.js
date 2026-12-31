@@ -225,11 +225,20 @@ const NOISES = {
   page: () => [{ freq: [2400, 3600, 2200], q: 0.8, vol: 0.05, attack: 0.05, dur: 0.2 }], // 사락
   purr: () => Array.from({ length: 16 }, (_, i) => ({ at: i * 0.05, freq: [620, 780, 560], q: 1.4, vol: 0.075 * Math.sin((i + 1) / 17 * Math.PI), dur: 0.045 })), // 골골
   blow: () => [{ freq: [1300, 900, 600], q: 0.6, vol: 0.2, attack: 0.07, dur: 0.4 }], // 후
+  curtain: () => [{ freq: [1700, 2600, 1500], q: 0.7, vol: 0.11, attack: 0.05, dur: 0.42 }, ...Array.from({ length: 7 }, (_, i) => ({ at: i * 0.05, freq: [3600, 3200, 2800], q: 4, vol: 0.09, attack: 0.003, dur: 0.035 }))], // 촤르륵
+  sew: () => Array.from({ length: 46 }, (_, i) => ({ at: i * 0.055 + (i > 22 ? 0.35 : 0), freq: [900, 760, 620], q: 1.6, vol: 0.12, attack: 0.003, dur: 0.04 })), // 드르륵, 드르륵
+  hanger: () => [{ freq: [2600, 3300, 2700], q: 4, vol: 0.05, attack: 0.02, dur: 0.12 }, { at: 0.16, freq: [2800, 3500, 2900], q: 4, vol: 0.035, attack: 0.02, dur: 0.1 }], // 옷걸이 넘기는 소리
+  dress: () => [{ freq: [800, 1500, 900], q: 0.6, vol: 0.14, attack: 0.02, dur: 0.2 }], // 휘릭
+  cheers: () => Array.from({ length: 15 }, (_, i) => ({ at: i * 0.08 + Math.random() * 0.03, freq: [1500, 1200, 900], q: 0.9, vol: (0.06 + Math.random() * 0.06) * Math.min(1, (15 - i) / 6), attack: 0.003, dur: 0.05 })), // 짝짝짝(몇 사람)
   clap: () => Array.from({ length: 34 }, (_, i) => ({ at: i * 0.075 + Math.random() * 0.05, freq: [1500, 1200, 900], q: 0.9, vol: (0.06 + Math.random() * 0.08) * Math.min(1, (34 - i) / 12), attack: 0.003, dur: 0.05 })), // 짝짝짝
 };
 // 카페(cafe.js)에서 난 일을 소리로 낸다.
 export function cafeSound(what) {
   if (what === 'type') typing(); else if (what === 'photo') sfx('snap'); else if (what === 'munch') sfx('eat'); else if (NOISES[what]) noise(what); else sfx(what);
+}
+// 옷가게(clothes.js)에서 난 일을 소리로 낸다. species: 짖는 강아지의 종
+export function clothesSound({ what, species }) {
+  if (what === 'bark') voice(species); else if (what === 'flash') sfx('snap'); else if (what === 'patch') sfx('pop'); else if (NOISES[what]) noise(what); else sfx(what);
 }
 // 목욕탕(bath.js)에서 난 일을 소리로 낸다.
 export function bathSound(what) {

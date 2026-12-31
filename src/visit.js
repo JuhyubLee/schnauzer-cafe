@@ -6,11 +6,12 @@ import { G, level, enterVisit, leaveVisit, save, isHere, itemAt, wallSlots, WALL
 import { putShop, getShop, deleteShop, reportShop } from './cloud.js';
 import {
   CUSTOM_TIERS, MAX_CUSTOM, CUSTOM_NAME_MAX, FURN, FLOORS, WALLS, PETS, PET_SLOTS, PET_NAME_MAX,
-  WEAR, START_ROWS, START_COLS, START_DOOR, VISIT_GIFT, GIFTS_PER_DAY, STOVE_SPEED, SITE_URL, FIRST_SHOP,
+  START_ROWS, START_COLS, START_DOOR, VISIT_GIFT, GIFTS_PER_DAY, STOVE_SPEED, SITE_URL, FIRST_SHOP,
   SHOP_TYPES, SHOP_RECIPES, SHOP_NAME_MAX, levelXp, widthOf, PC_STOCK_MAX, WEEKLY, MAX_PINNED_FRIENDS,
 } from './data.js';
 import { through } from './bytes.js';
 import { validIcon } from './sprites.js';
+import { wearOf } from './mix.js';
 import { mirror } from './device.js';
 import { bump } from './daily.js';
 
@@ -78,7 +79,7 @@ export function makeSnapshot() {
     // 나중에 더한 종(PETS의 like가 있는 종)은 앞에 닮은 예전 종을 적고 진짜 종을 맨 뒤에 덧붙인다(예전 앱도 읽을 수 있게)
     p: s.pets.filter(isHere).map(p => {
       // 예전 앱이 모르는 옷(WEAR의 late)은 빈 칸으로 두고, 진짜 종 뒤에 { 칸: 옷 }으로 덧붙인다.
-      const like = PETS[p.species].like, late = Object.fromEntries(Object.entries(p.wear).filter(([, id]) => WEAR[id].late));
+      const like = PETS[p.species].like, late = Object.fromEntries(Object.entries(p.wear).filter(([, id]) => wearOf(id).late));
       const worn = ['hat', 'neck', 'body', 'face', 'back'].map(slot => (late[slot] ? '' : p.wear[slot] || ''));
       const more = Object.keys(late).length > 0;
       return [like || p.species, p.name, ...worn, ...(like || more ? [p.species] : []), ...(more ? [late] : [])];
@@ -172,9 +173,9 @@ function sanitize(raw) {
     const [shown, petName, hat, neck, body, face = '', back = '', real, late] = p;
     const species = has(PETS, real) ? real : shown;
     const worn = { hat, neck, body, face, back };
-    if (late && typeof late === 'object') for (const slot of Object.keys(worn)) if (has(WEAR, late[slot]) && WEAR[late[slot]].slot === slot) worn[slot] = late[slot];
+    if (late && typeof late === 'object') for (const slot of Object.keys(worn)) if (late[slot] && wearOf(late[slot])?.slot === slot) worn[slot] = late[slot];
     if (!has(PETS, species) || !str(petName, PET_NAME_MAX)) return null;
-    for (const [slot, id] of Object.entries(worn)) if (id !== '' && !(has(WEAR, id) && WEAR[id].slot === slot)) return null;
+    for (const [slot, id] of Object.entries(worn)) if (id !== '' && wearOf(id)?.slot !== slot) return null;
     pets.push([species, str(petName, PET_NAME_MAX), worn.hat, worn.neck, worn.body, worn.face, worn.back]);
   }
 

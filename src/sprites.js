@@ -1,12 +1,16 @@
 // 픽셀 스프라이트. 글자 하나가 픽셀 하나이고, PAL이 글자를 색으로 바꾼다.
 // 새 그림을 추가할 때는 def()로 등록하면 된다. outline 기본값은 true(바깥선 자동 추가).
 // 1.9.0에서 더한 가구와 벽 장식은 sprites-furn.js에, 2.3.0에서 더한 앞 가게 그림은 sprites-shops.js에, 목욕탕 그림은 sprites-bath.js에, 손님은 sprites-people.js에 있다.
+// 카페는 sprites-cafe.js에, 옷가게의 가구는 sprites-clothes.js에, 사람과 강아지가 입는 옷은 sprites-wear.js에 있다.
 import { FURN_ART, icon } from './sprites-furn.js';
 import { SHOP_ART } from './sprites-shops.js';
 import { CUSTOMER_LOOKS, PERSON_POSES, person, bustOf, darker } from './sprites-people.js';
 import { BATH_ART, MORE_FUR, dirty, wet, fluff, headOf } from './sprites-bath.js';
 import { CAFE_ART, LATTE_PAL, latteRows } from './sprites-cafe.js';
-import { MIXES } from './mix.js';
+import { CLOTHES_ART } from './sprites-clothes.js';
+import { dressed, petDress, rackParts, onMannequin } from './sprites-wear.js';
+import { TINTS, HANBOK_SKIRT } from './data.js';
+import { MIXES, madeIt } from './mix.js';
 
 export const PAL = {
   k: '#3b2b2b', K: '#1e1616',
@@ -526,47 +530,7 @@ def('piano', [
 
 // ───── 옷가게(3호점) 가구 ─────
 
-// 옷걸이: 옷가게에서는 손님이 이 옆에 서서 고른다.
-const RACK_ROWS = [
-  '................',
-  '.GGGGGGGGGGGGGG.',
-  '.G.l..l..l..l.G.',
-  '.GrrruuuyyynnnG.',
-  '.GrrruuuyyynnnG.',
-  '.GrRruUuyYynNnG.',
-  '.GrrruuuyyynnnG.',
-  '.GrrruuuyyynnnG.',
-  '.G............G.',
-  '.G............G.',
-  '.G............G.',
-  '.GGGGGGGGGGGGGG.',
-  '.K............K.',
-  '................',
-];
-def('rack', RACK_ROWS);
-def('rack_gold', RACK_ROWS, { pal: { G: PAL.Y, l: PAL.y } });
-
-def('mirror', [
-  '................',
-  '....bbbbbbbb....',
-  '...buuuuuuuub...',
-  '...buwuuuuuub...',
-  '...buuwuuuuub...',
-  '...buuuwuuuub...',
-  '...buuuuuuuub...',
-  '...buuuuuuuub...',
-  '...buuuuuwuub...',
-  '...buuuuuuwub...',
-  '...buuuuuuuub...',
-  '...buuuuuuuub...',
-  '...buuuuuuuub...',
-  '....bbbbbbbb....',
-  '....b......b....',
-  '...bb......bb...',
-  '................',
-]);
-
-// 옷을 입히는 몸통(render.js가 입힌 옷을 그 위에 겹쳐 그린다). 어깨가 7번 줄에 있다.
+// 옷을 입히는 몸통(입힌 옷은 mannequinSprite가 덧그린다). 어깨가 7번 줄에 있다.
 def('mannequin', [
   '................',
   '......hooo......',
@@ -592,16 +556,6 @@ def('mannequin', [
   '....tTTTTTTT....',
   '................',
 ], { pal: { h: '#fdf0d8', o: '#eed9b6', O: '#c9a67c' } });
-
-def('fitting', [
-  '................',
-  '.bbbbbbbbbbbbbb.',
-  '.byyyyyyyyyyyyb.',
-  ...Array(16).fill('.bpPppPppPppPpb.'),
-  '.b............b.',
-  '.b............b.',
-  '................',
-]);
 
 def('shelf', [
   'kkkkkkkkkkkkkkkk',
@@ -1264,6 +1218,10 @@ onBody('neck_bell', ['......rryr......']);
 onBody('neck_pearl', ['......wlwl......']);
 onBody('body_hanbok', ['..ryun..........', '.ryunp..........', '.mmmmmm.........', '.mmmmmm.........', '.MMMMMMMM.......']);
 onBody('body_hoodie', ['..nnnn..........', '.nnnnn..........', '.nnwwnn.........', '.nnnnnn.........', '.NNNNNNNN.......']);
+// 2.7.0에서 더한 옷: 옷가게에서 손님의 강아지가 입는 것과 같은 그림이다
+for (const [id, it] of Object.entries({
+  body_tee: { shape: 'tee', tint: 'sky', print: 'heart' }, body_knit: { shape: 'vest', tint: 'red' }, body_dress: { shape: 'dress', tint: 'pink' }, body_coat: { shape: 'coat', tint: 'brown' },
+})) { const { rows, pal } = petDress(it); def(`wear_${id}`, rows, { outline: false, pal }); }
 onBody('body_stripe', [
   '..owow..........',
   '.wowow..........',
@@ -1825,14 +1783,14 @@ def('f_shortcake', [
 def('f_socks', [
   '................',
   '................',
-  '...rrr...uuu....',
   '...www...www....',
-  '...www...www....',
-  '...www...www....',
-  '...www...www....',
-  '...wwww..wwww...',
-  '...wwwwr.wwwwu..',
-  '....wwrr..wwuu..',
+  '...rrr...rrr....',
+  '...rrr...rrr....',
+  '...rrr...rrr....',
+  '...rrr...rrr....',
+  '...rrrr..rrrr...',
+  '...rrrrR.rrrrR..',
+  '....rrRR..rrRR..',
   '................',
   '................',
   '................',
@@ -2684,7 +2642,7 @@ export function validIcon(rows) {
 
 // ───── 래스터화 ─────
 
-for (const [name, rows, opts] of [...FURN_ART, ...SHOP_ART, ...BATH_ART, ...CAFE_ART]) def(name, rows, opts);
+for (const [name, rows, opts] of [...FURN_ART, ...SHOP_ART, ...BATH_ART, ...CAFE_ART, ...CLOTHES_ART]) def(name, rows, opts);
 // PC방 레벨 12 기념: 헤드셋을 쓴 황금 슈나우저 동상
 const HEADSET = [[1, 8, 'KKKKK'], [2, 7, 'K'], [2, 13, 'K'], [3, 6, 'K'], [3, 14, 'K'], [4, 6, 'rr'], [5, 6, 'rr'], [4, 13, 'rr'], [5, 13, 'rr'], [6, 14, 'K']];
 const GOLD_PC = { ...GOLD, K: '#5f626e', r: PAL.r };
@@ -2744,16 +2702,6 @@ export function setSprite(atlas, name, rows) {
   put(atlas, name, paint(withOutline(rows), null, name));
 }
 
-// 산 옷을 입은 손님 그림을 atlas에 만들어 두고 그 이름을 돌려준다. base는 손님 그림 이름(cust3_a 같은 것), worn은 data.js의 메뉴에 적은 것.
-export function wornSprite(atlas, base, worn) {
-  const name = `${base}|${JSON.stringify(worn)}`;
-  if (!atlas[name]) {
-    const [, look, pose] = base.match(/^cust(\d+)_(.+)$/), { rows, pal } = person(Number(look), pose, worn);
-    put(atlas, name, paint(withOutline(rows), pal, name));
-  }
-  return name;
-}
-
 // 손님의 표정: 얼굴 줄에 덧그린다(patch와 같은 [줄, 칸, 글자]). side는 옆모습(오른쪽을 본다)에 덧그리는 것이고, 없으면 앞을 볼 때만 짓는 표정이다.
 // fire 불을 뿜는 얼굴, hot 매워서 빨개진 얼굴, smile 웃는 얼굴, eat 입을 벌린 얼굴, blink 눈을 깜박인 순간, down 아래를 보는 얼굴, nap 잠든 얼굴, blow 촛불을 부는 얼굴
 const HOT_SKIN = { s: '#f39a7c', p: '#e2432c' };
@@ -2774,16 +2722,84 @@ const ARMS = {
   lap: [[0, 3, '.ssvvvvss.']], clap: [[-1, 3, 'vvvssssvvv'], [0, 3, '.vvssssvv.']], clap2: [[-1, 3, 'vvssvvssvv'], [0, 3, '.vssvvssv.']], hold: [[-1, 3, 'vssvvvvssv'], [0, 3, '.vvvvvvvv.']],
 };
 const mirrored = ([y, x, chars]) => [y, 16 - x - chars.length, [...chars].reverse().join('')];
+// 그 자세에서 바뀌는 얼굴 줄. 뒤를 보고 있거나 앞을 볼 때만 짓는 표정이면 없다.
+const looksOf = (pose, face) => { const { edits, side } = FACES[face] || {}; return pose.startsWith('side_') ? side : pose.startsWith('back_') ? null : edits; };
+// look번 손님의 그림({ rows, pal })에 표정과 팔을 덧그려 name으로 넣는다
+function putFaced(atlas, name, look, { rows, pal }, looks, face, arms) {
+  const hand = bustOf(look) - 2, left = arms?.endsWith('~');
+  const reach = arms ? ARMS[left ? arms.slice(0, -1) : arms].map(e => (left ? mirrored(e) : e)).map(([y, x, chars]) => [hand + y, x, chars]) : [];
+  put(atlas, name, paint(withOutline(patch(rows, [...(looks || []), ...reach])), { ...pal, ...(looks && FACES[face].pal) }, name));
+}
 // 표정과 팔을 바꾼 손님 그림을 atlas에 만들어 두고 그 이름을 돌려준다. base는 손님 그림 이름(cust3_sit 같은 것). 둘 다 안 적으면 base 그대로다.
 export function facedSprite(atlas, base, face, arms) {
-  const { edits, side, pal } = FACES[face] || {}, looks = base.includes('_side_') ? side : base.includes('_back_') ? null : edits;
+  const [, look, pose] = base.match(/^cust(\d+)_(.+)$/), looks = looksOf(pose, face);
   if (!looks && !arms) return base;
   const name = `${base}|${looks ? face : ''}|${arms || ''}`;
+  if (!atlas[name]) putFaced(atlas, name, Number(look), RAW[base], looks, face, arms);
+  return name;
+}
+
+// ───── 옷가게 ─────
+
+// 산 옷을 입은 손님과 옷이 걸린 옷걸이는 가짓수가 많아서(손님 × 옷 × 색 × 몸짓), RECENT_MAX장이 넘으면 오래 안 쓴 것부터 버린다. 다시 쓰면 다시 그린다.
+const RECENT_MAX = 500, recent = new Map();
+function touch(atlas, name) {
+  recent.delete(name);
+  recent.set(name, true);
+  if (recent.size <= RECENT_MAX) return name;
+  const [old] = recent.keys();
+  recent.delete(old);
+  delete atlas[old];
+  delete atlas[`${old}~`];
+  return name;
+}
+export const itKey = it => (it ? `${it.shape}.${it.tint || it.color}.${it.pattern || ''}.${it.print || ''}` : '');
+// 산 옷을 입은(outfit: sprites-wear.js의 dressed) look번 손님의 그림 이름. 돌려준 이름은 바로 그릴 때만 쓴다(나중에 버려질 수 있다).
+export function dressedSprite(atlas, look, pose, outfit, face, arms) {
+  const looks = looksOf(pose, face), { it, hat, shoes, hole, patch: heart } = outfit;
+  const name = `dress${look}_${pose}|${itKey(it)}|${itKey(hat)}|${shoes || ''}${hole ? '|h' : ''}${heart ? '|p' : ''}|${looks ? face : ''}|${arms || ''}`;
+  if (!atlas[name]) putFaced(atlas, name, look, dressed(look, pose, outfit), looks, face, arms);
+  return touch(atlas, name);
+}
+// 옷 그림을 손님이 고른 색으로 물들인 이름. 색이 하나뿐인 옷(나만의 옷)은 그대로다. recipe: 파는 옷(data.js의 RECIPES)
+export function tintedIcon(atlas, { icon: base, wear }, tint) {
+  if (!wear?.ink || !tint || tint === wear.tints[0]) return base;
+  const name = `${base}|${tint}`;
   if (!atlas[name]) {
-    const src = RAW[base], hand = bustOf(Number(base.match(/\d+/)[0])) - 2, left = arms?.endsWith('~');
-    const reach = arms ? ARMS[left ? arms.slice(0, -1) : arms].map(e => (left ? mirrored(e) : e)).map(([y, x, chars]) => [hand + y, x, chars]) : [];
-    put(atlas, name, paint(withOutline(patch(src.rows, [...(looks || []), ...reach])), { ...src.pal, ...pal }, name));
+    const colors = [...TINTS[tint].slice(1), ...TINTS[HANBOK_SKIRT[tint]].slice(1)], { rows, pal } = RAW[base];
+    put(atlas, name, paint(withOutline(rows), { ...pal, ...Object.fromEntries([...wear.ink].map((ch, i) => [ch, colors[i]])) }, name));
   }
+  return name;
+}
+// 우리 친구나 손님의 강아지가 입는 것의 그림 이름. 옷장의 옷(data.js의 WEAR)은 미리 등록돼 있고, 만든 옷('made:'로 시작하는 id, mix.js)은 처음 입을 때 그린다.
+export function wearSprite(atlas, id) {
+  const name = `wear_${id}`;
+  if (!atlas[name]) {
+    const it = madeIt(id), base = { cap: 'wear_hat_cap', hanky: 'wear_neck_scarf' }[it.shape];
+    if (base) { // 모자와 손수건은 우리 친구의 것을 물들인다
+      const [, a, b] = TINTS[it.tint], { rows, outline } = RAW[base];
+      put(atlas, name, paint(outline ? withOutline(rows) : rows, { u: a, U: b, o: a, O: b }, name));
+    } else { const { rows, pal } = petDress(it); put(atlas, name, paint(rows, pal, name)); }
+  }
+  return name;
+}
+// 만들어 둔 옷이 걸린 옷걸이. base: rack 또는 rack_gold, hung: 걸린 옷(네 벌까지), folded: 선반에 놓인 것(세 개까지)
+export function rackSprite(atlas, base, hung, folded) {
+  const name = `${base}|${hung.map(itKey).join()}|${folded.map(itKey).join()}`;
+  if (!atlas[name]) {
+    const rack = rasterize(`${base}_empty`);
+    for (const { rows, pal, x, y } of rackParts(hung, folded)) {
+      const part = paint(rows, pal, name);
+      for (let i = 0; i < part.w * part.h; i++) if (part.data[i * 4 + 3]) rack.data.set(part.data.subarray(i * 4, i * 4 + 4), ((y + Math.floor(i / part.w)) * rack.w + x + i % part.w) * 4);
+    }
+    put(atlas, name, rack);
+  }
+  return touch(atlas, name);
+}
+// 옷 한 벌을 입힌 마네킹
+export function mannequinSprite(atlas, it) {
+  const name = `mannequin|${itKey(it)}`;
+  if (!atlas[name]) { const { rows, pal } = onMannequin(RAW.mannequin.rows, it); put(atlas, name, paint(withOutline(rows), { ...RAW.mannequin.pal, ...pal }, name)); }
   return name;
 }
 // 위에서 본 라테 잔 그림을 atlas에 만들어 두고 그 이름을 돌려준다. art: heart, leaf, face(species의 얼굴), 없으면 커피만. step: 네 번에 나눠 그려지는 차례(1~4)

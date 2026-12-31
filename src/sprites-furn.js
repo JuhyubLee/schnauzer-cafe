@@ -592,6 +592,7 @@ const SPOTLIGHT = [
 ];
 add('spotlight', SPOTLIGHT);
 add('spotlight_b', SPOTLIGHT, { pal: { y: '#ffb3e2' } });
+add('spotlight_f', SPOTLIGHT, { pal: { y: '#ffffff', w: '#ffffff', k: '#ffe6b0' } }); // 패션쇼에서 번쩍이는 순간
 addGold('statue_dress', (q, y) => [
   '....y....y....',
   '....yy..yy....',

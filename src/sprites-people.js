@@ -6,7 +6,7 @@
 const EMPTY = '................';
 
 // 다리. 앞뒤로 걷기 a b, 앉기 sit, 옆으로 걷기 side_a(벌림) side_b(모음), 옆을 보고 앉기 side_sit
-const LEGS = {
+export const LEGS = {
   pants: {
     a: ['....jjjjjjjj....', '....jjj..jjj....', '....KKK..jjj....', '.........KKK....', EMPTY],
     b: ['....jjjjjjjj....', '....jjj..jjj....', '....jjj..KKK....', '....KKK.........', EMPTY],
@@ -34,7 +34,7 @@ const LEGS = {
 };
 
 // 여럿이 같이 쓰는 몸: 옆모습 윗몸(팔은 V)과 짧은 머리의 옆모습
-const SIDE_BODY = ['.....vvvvvv.....', '....vvvVVvvv....', '....vvvVVvvv....', '....vvvssvvv....', '.....VVVVVV.....'];
+export const SIDE_BODY = ['.....vvvvvv.....', '....vvvVVvvv....', '....vvvVVvvv....', '....vvvssvvv....', '.....VVVVVV.....'];
 const SIDE_SHORT = [
   EMPTY,
   '.....hhhhhh.....',
@@ -50,7 +50,7 @@ const SIDE_SHORT = [
 
 // head·side: 앞과 옆의 머리, body·back·sideBody: 앞·뒤·옆의 윗몸(back이 없으면 body), legs: 다리 종류(없으면 바지)
 // hat: 모자나 머리띠를 썼는지(산 모자를 쓰면 벗는다), specs: 안경
-const PEOPLE = [
+export const PEOPLE = [
   { // 0 줄무늬 티
     pal: { h: '#4a3328', H: '#6b4c3b', v: '#66ad5c', V: '#3f7a45', j: '#3d4a6b', x: '#fff7ea' },
     head: [
@@ -389,34 +389,25 @@ export const PERSON_POSES = ['a', 'b', 'sit', 'back_a', 'back_b', 'back_sit', 'b
 
 // 뒷머리: 얼굴 줄(4~8)의 피부·눈·볼과 안경을 머리카락으로 덮고, 뒤통수에 윤기(H)를 준다. 모자 챙과 머리띠는 뒤에서도 보인다.
 const SHINE = { 5: [6, 'HHHH'], 6: [5, 'HH'] };
-const backHead = ({ head, specs, hat }) => head.map((r, y) => {
+export const backHead = ({ head, specs, hat }) => head.map((r, y) => {
   if (y < 4 || y > 8) return r;
   if (hat && y === 4 && /[xX]{8}/.test(r)) return r;
   const row = r.replace(specs ? /[sepX]/g : /[sep]/g, 'h'), [at, shine] = SHINE[y] || [0, ''];
   return row.slice(0, at) + shine + row.slice(at + shine.length);
 });
-// 산 모자를 쓴 머리: 위의 세 줄이 모자(1)와 챙(2)이 된다. 쓰고 있던 모자는 벗어서 그 아래에 머리카락이 보인다.
-const CAP = { front: ['.....111111.....', '....11111111....', '...2222222222...'], side: ['.....111111.....', '....11111111....', '...11111122222..'] };
-const BARE = { front: '...hhsssssshh...', back: '...hhhhhhhhhh...', side: '...hhhhhhhsss...' };
-const capped = (head, view, hat) => [head[0], ...CAP[view === 'side' ? 'side' : 'front'], hat ? BARE[view] : head[4], ...head.slice(5)];
-// 산 윗옷을 입은 윗몸: 무늬와 덧옷(그 사람만의 색)을 산 옷의 색으로 덮는다. 긴 머리는 그대로 둔다.
-const plain = body => body.map(r => r.replace(/[xzq]/g, 'v').replace(/[XZ]/g, 'V'));
 export const bustOf = look => PEOPLE[look].head.length + PEOPLE[look].body.length; // 머리와 윗몸의 높이(px). 꼬마는 두 줄 낮다
 export const skinOf = look => PEOPLE[look].pal.s || '#f8cfa6'; // 피부색(안 적은 사람은 sprites.js의 PAL.s)
 export const darker = hex => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.78).toString(16).padStart(2, '0')).join('');
 
-// look번 손님이 pose를 한 그림 { rows, pal }. worn은 산 옷(data.js의 worn): top [밝은 색, 어두운 색], bottom 바지 색, skirt 치마 색, cap [모자, 챙]
-export function person(look, pose, worn = {}) {
-  const p = PEOPLE[look], [view, move] = /^(back|side)_/.test(pose) ? pose.split('_') : ['front', pose];
-  let head = view === 'side' ? p.side : view === 'back' ? backHead(p) : p.head;
-  let body = view === 'side' ? p.sideBody || SIDE_BODY : view === 'back' ? p.back || p.body : p.body;
-  const pal = { J: darker(p.pal.j), ...p.pal };
-  if (worn.top) { body = plain(body); [pal.v, pal.V] = worn.top; }
-  if (worn.bottom || worn.skirt) { pal.j = worn.bottom || worn.skirt; pal.J = darker(pal.j); }
-  if (worn.cap) { head = capped(head, view, p.hat); [pal[1], pal[2]] = worn.cap; }
-  const kind = p.legs === 'kid' ? 'kid' : worn.bottom ? 'pants' : worn.skirt ? 'skirt' : p.legs || 'pants';
-  const top = [...head, ...body], legs = LEGS[kind][view === 'side' ? pose : move === 'cheer' ? 'sit' : move];
-  // 만세: 소매와 손이 머리 양옆으로 올라간다
-  const rows = move === 'cheer' ? top.map((r, y) => { const arm = y < 4 ? 'ss' : 'vv'; return y < 2 || y > 10 ? r : r[0] + arm + r.slice(3, 13) + arm + r[15]; }) : top;
-  return { rows: [...rows, ...legs], pal };
+// 만세: 소매(sleeve)와 손이 머리 양옆으로 올라간다
+export const raised = (rows, sleeve = 'v') => rows.map((r, y) => { const arm = (y < 4 ? 's' : sleeve).repeat(2); return y < 2 || y > 10 ? r : r[0] + arm + r.slice(3, 13) + arm + r[15]; });
+// 'back_a' → ['back', 'a']. 앞모습이면 ['front', 'a']
+export const viewOf = pose => (/^(back|side)_/.test(pose) ? pose.split('_') : ['front', pose]);
+// look번 손님이 pose를 한 그림 { rows, pal }. 산 옷을 입은 모습은 sprites-wear.js의 dressed가 만든다.
+export function person(look, pose) {
+  const p = PEOPLE[look], [view, move] = viewOf(pose);
+  const head = view === 'side' ? p.side : view === 'back' ? backHead(p) : p.head;
+  const body = view === 'side' ? p.sideBody || SIDE_BODY : view === 'back' ? p.back || p.body : p.body;
+  const top = [...head, ...body], legs = LEGS[p.legs || 'pants'][view === 'side' ? pose : move === 'cheer' ? 'sit' : move];
+  return { rows: [...(move === 'cheer' ? raised(top) : top), ...legs], pal: { J: darker(p.pal.j), ...p.pal } };
 }
