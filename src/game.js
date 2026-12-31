@@ -17,7 +17,7 @@ import { playing, updatePlay, endPlay, showOff, goUse, startUse, petSpot } from 
 import { LESSON_CARE, pickKind, seatsFor, acrossOf, wishes, startMeal, updateMeal, updateCare, payBill, owesBill, takeCare, runCare, careHint, tickCare, scene, stationOf } from './care.js';
 import { joinCafe, startTreat, updateCafe, updateLap, repathStop, facing, tickCafe, stopSong, cafeHint } from './cafe.js';
 import {
-  LESSON_DOLL, LESSON_PICK, newClothesGuest, updateClothes, gotClothes, setOrder, suits, repathClothes, sellGarment, forgetGarment, updateRunway, tickClothes, newWardrobe, clothesHint,
+  LESSON_DOLL, LESSON_PICK, newClothesGuest, updateClothes, gotClothes, setOrder, suits, repathClothes, settleClothes, sellGarment, forgetGarment, updateRunway, tickClothes, newWardrobe, clothesHint,
 } from './clothes.js';
 import { LESSON_SEAT, LESSON_COOK, newPcGuest, pcSeatSelf, pcRestand, pcLanes, pcPay, pcSettle, pcHint, tickPc, updatePc, takeErrand, updateErrand } from './pc.js';
 import { LESSON_BATH, newBathGuest, updateBath, repathBath, settleBath, forgetSoap, beingWashed, takeBath, runBath, tickBath, bathHint } from './bath.js';
@@ -1192,8 +1192,8 @@ export function leave(c) {
   c.state = 'out';
 }
 
-// 받았지만 아직 값을 안 낸 손님(먹는 중, 먹다가 부탁하는 중, 옷가게에서 옷을 받아 입어 보는 중)
-const served = c => c.state === 'eat' || (c.state === 'ask' && c.back === 'eat') || !!c.unpaid;
+// 받았지만 아직 값을 안 낸 손님(먹는 중, 먹다가 부탁하는 중). 옷가게 손님은 clothes.js가 따로 센다(unpaid).
+const served = c => c.state === 'eat' || (c.state === 'ask' && c.back === 'eat');
 
 // 값을 받는다. 진열해 둔 것은 더 받고, 옷가게에서 입어 보고 사는 손님(outfit.it)은 꼭 팁을 준다. c.n: 포장해 가는 그릇 수(안 적으면 하나)
 export function pay(c) {
@@ -1673,9 +1673,8 @@ export function deleteCustom(id) {
   if (s.type === 'clothes') sellGarment(id);
   // 이 메뉴를 받은 손님은 계산하고 나가고, 먹고 쉬거나 부탁하던 손님도 나간다. 기다리던 손님은 다른 메뉴를 고른다.
   for (const c of w.customers) {
-    if (c.order !== id || !(served(c) || c.state === 'rest' || c.state === 'ask')) continue;
+    if (c.outfit || c.order !== id || !(served(c) || c.state === 'rest' || c.state === 'ask')) continue;
     if (served(c)) { pay(c); if (c.round >= c.rounds) completeGuest(c); }
-    c.room = null;
     leave(c);
   }
   for (const it of s.items) {
@@ -1712,6 +1711,7 @@ export function enterEdit() {
 // 손님이 받은 것이 있으면 값을 낸다.
 function payUp(c) {
   if (c.bath) settleBath(c); // 목욕탕 손님은 다 씻었으면 낸다
+  else if (c.outfit) settleClothes(c); // 옷가게 손님은 받은 옷이 있으면 낸다
   else if (served(c)) { pay(c); if (c.round >= c.rounds) completeGuest(c); }
   else if (owesBill(c)) payBill(c); // 어묵 손님은 먹은 꼬치만큼 낸다
   else if (c.basket) settle(c); // 편의점 손님은 담은 것을 계산한다

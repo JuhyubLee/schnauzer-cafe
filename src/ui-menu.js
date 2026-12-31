@@ -53,8 +53,9 @@ export function createMenuUI({ toast, openSheet }) {
       setSprite(scratch, id, [blank, ...rows.map(r => `.${r}.`), blank]);
       return scratch[id].toDataURL();
     };
+    const soft = name => (name.length === 4 ? `${name.slice(0, 2)}<wbr>${name.slice(2)}` : name); // 좁은 칸에서 멜빵/바지로 나뉘게 한다
     const choices = (group, card) => Object.entries(group.options).map(([oid, o]) =>
-      `<button type="button" ${card ? 'class="card" ' : ''}data-act="pick" data-group="${group.key}" data-id="${oid}">${card ? `<img class="px" src="${topping(oid, o)}" alt=""><b>${o.name}</b>` : o.name}</button>`).join('');
+      `<button type="button" ${card ? 'class="card" ' : ''}data-act="pick" data-group="${group.key}" data-id="${oid}">${card ? `<img class="px" src="${topping(oid, o)}" alt=""><b>${soft(o.name)}</b>` : o.name}</button>`).join('');
     // 하나만 고르는 것은 글자 단추로, 여러 개를 고르거나(max) 그림이 있는 것(cards)은 그림 단추로 보여 준다.
     const asCards = gr => gr.max || gr.cards;
     const picture = mix ? `

@@ -390,6 +390,7 @@ export const PERSON_POSES = ['a', 'b', 'sit', 'back_a', 'back_b', 'back_sit', 'b
 // 뒷머리: 얼굴 줄(4~8)의 피부·눈·볼과 안경을 머리카락으로 덮고, 뒤통수에 윤기(H)를 준다. 모자 챙과 머리띠는 뒤에서도 보인다.
 const SHINE = { 5: [6, 'HHHH'], 6: [5, 'HH'] };
 export const backHead = ({ head, specs, hat }) => head.map((r, y) => {
+  if (y === 9 && r.startsWith('..hh')) return '..hhhhhhhhhhhh..'; // 긴 머리는 뒷목을 덮는다
   if (y < 4 || y > 8) return r;
   if (hat && y === 4 && /[xX]{8}/.test(r)) return r;
   const row = r.replace(specs ? /[sepX]/g : /[sep]/g, 'h'), [at, shine] = SHINE[y] || [0, ''];

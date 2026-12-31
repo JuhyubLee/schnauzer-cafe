@@ -213,17 +213,19 @@ function takeTap(p) {
   return !!done;
 }
 // 누른 곳에서 챙길 손님: 말풍선이 뜬 손님(기다리는 손님, 부탁하는 손님, 편의점에서는 계산을 기다리는 손님) 가운데 가장 가까운 손님. 없으면 null
-// 말풍선은 사람보다 앞에 그려지므로, 말풍선(18×19) 안을 눌렀으면 그 손님이 먼저다. 아니면 말풍선과 몸 가운데 가까운 쪽으로 잰다.
+// 말풍선은 사람보다 앞에 그려지므로, 말풍선(18×19) 안을 눌렀으면 그 손님이 먼저다(겹쳤으면 나중에 그린, 아래쪽 손님). 아니면 말풍선과 몸 가운데 가까운 쪽으로 잰다.
 function callerAt(p) {
   let best = null, bestD = Infinity;
   for (const c of G.world.customers) {
     if (c.state !== 'wait' && c.state !== 'pay' && c.state !== 'ask') continue;
     const { dx, dy } = c.state === 'pay' ? { dx: 0, dy: 0 } : bubbleShift(c); // 말풍선이 비켜 떠 있으면 그 자리까지 눌린다
-    const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE, up = 30 - dy, slack = teaching(c) ? 14 : 3; // 커피 말풍선 옆의 "꾹" 표시까지 눌린다
-    if (!inRect(p, x - slack + Math.min(dx, 0), y - up, TILE + slack * 2 + Math.abs(dx), up + TILE)) continue;
+    const x = PAD + c.x * TILE, y = WALL_H + c.y * TILE, slack = teaching(c) ? 14 : 3; // 커피 말풍선 옆의 "꾹" 표시까지 눌린다
+    const near = (left, top, bottom) => inRect(p, left - slack, top, TILE + slack * 2, bottom - top);
+    // 옆으로 비켜 뜬 말풍선은 말풍선과 몸을 따로 본다(그 사이의 빈 곳은 안 눌린다)
+    if (!(dx ? near(x + dx, y - 30 + dy, y - 4 + dy) || near(x, y - 8, y + TILE) : near(x, y - 30 + dy, y + TILE))) continue;
     const bx = p.x - (x + 8 + dx), by = p.y - (y - 17 + dy), inside = Math.abs(bx) <= 9 && Math.abs(by) <= 10;
-    const d = Math.min(Math.hypot(bx, by) - (inside ? 100 : 0), Math.hypot(p.x - (x + 8), p.y - (y + 4)));
-    if (d < bestD) { best = c; bestD = d; }
+    const d = inside ? -1000 - y : Math.min(Math.hypot(bx, by), Math.hypot(p.x - (x + 8), p.y - (y + 4)));
+    if (d < bestD || (inside && d === bestD)) { best = c; bestD = d; }
   }
   // 시킨 것이 아직 없는 손님의 말풍선이 만드는 기구를 덮고 있으면 기구를 누른 것으로 친다.
   return best?.state === 'wait' && !(G.state.stock[best.order] > 0) && renderer.pickItem(p.x, p.y)?.type === 'stove' ? null : best;
@@ -416,6 +418,7 @@ stage.addEventListener('pointerup', e => {
     } else ui.toast(dx < 0 ? '다음 가게가 없어요' : '이전 가게가 없어요');
     return;
   }
+  if (away && !moved) ui.chooser.close(); // 가게 밖을 눌러도 색을 고르는 창이 닫힌다
   if (moved || away || G.edit?.floor) return;
   if (G.edit) editTap(toView(e)); else playTap(toView(e));
 });

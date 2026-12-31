@@ -5,7 +5,7 @@
 //     탈의실을 안 쓰는 옷은 그 자리에서 걸친다(dress). 선물은 포장대로(ask → wrap), 수선은 수선대로(ask → sew → admire) 간다.
 //   c: kind 온 까닭, seat 서 있거나 가고 있는 곳 { id 가구, x, y 칸, tx, ty 그 가구 쪽, dx 두 칸짜리 거울의 가운데로 반 칸 }, goal 그곳에서 할 일
 //      act·len·t 하고 있는 일과 걸리는 시간과 지난 시간(초), order·tint 고른 옷과 색, unpaid 받았고 값은 아직 안 냈는지, outfit 입고 있는 것(sprites-wear.js의 dressed), room 들어간 탈의실의 id
-//      choices 골라 주기의 세 가지 색, fav 좋아하는 색을 입었는지, knew 그 색을 플레이어가 맞혔는지, more 가져다준 것(hat, shoe, dog), box 리본 묶은 상자를 안았는지, held 산 것을 손에 들고 나가는지, missed 못 들어준 부탁 수
+//      choices 골라 주기의 세 가지 색, fav 좋아하는 색을 입었는지, knew 그 색을 플레이어가 맞혔는지, more 가져다준 것(hat, shoe, dog), box 리본 묶은 상자를 안았는지, held 산 것을 손에 들고 나가는지, missed 못 들어준 부탁 수, side 거울 앞에서 부탁하는 말풍선이 뜨는 쪽
 //      dog 데려온 강아지 { species, wear, x, y, path, dir, walk, at 주인이 있던 칸 }, pal 둘이 온 손님의 짝(또 하나의 손님, 소파에 앉아 있으면 state가 'with'), host 그 짝을 데려온 손님
 //   world: choosing 골라 주는 중인 손님의 id, party 박수 { by, from, until }, runway 패션쇼 { pet, cells, step, t }, runwayT 다음 쇼까지 남은 시간, sold 최근에 입고 나간 사람들 { look, outfit, dog }
 // 가만히 두어도 친구가 부탁을 들어준다. 못 들어줘도 손님은 하던 것을 마저 하고 나간다. 잃는 것은 팁뿐이다. 부탁을 들어줘도 경험치는 안 준다(레벨이 너무 빨리 오른다).
@@ -181,10 +181,16 @@ function begin(c, act, len = T[act]) {
 // 거울 앞에 서 있는지. 거울이 없어서 그 자리에서 물어보는 손님이면 false
 export const atMirror = c => FURN[itemById(c.seat?.id)?.type]?.role === 'mirror';
 const want = c => Object.assign(c, { state: 'wait', t: 0, up: false, claim: null, request: null });
+// 거울을 보는 손님의 말풍선이 뜰 쪽(-1 왼쪽, 1 오른쪽): 벽에 막히지 않고 다른 손님이 없는 쪽
+function bubbleSide(c) {
+  const reach = c.seat.dx ? 1.6 : 1, at = side => c.x + side * reach, fits = [-1, 1].filter(side => at(side) > -0.6 && at(side) < G.state.cols - 0.4);
+  return fits.find(side => !G.world.customers.some(o => o !== c && o.state !== 'out' && Math.abs(o.y - c.y) < 1.5 && Math.abs(o.x - at(side)) < 1)) ?? fits[0];
+}
 // 부탁한다. 거울 앞에서는 거울을 본 채로, 나머지는 앞을 보고 부탁한다. 가져올 가구가 없으면 false
 function askFor(c, request) {
   if (!ask(c, request)) return false;
   if (!['wow', 'hat', 'shoe', 'dog'].includes(request)) c.up = false;
+  if (c.up) c.side = bubbleSide(c);
   return true;
 }
 function bye(c) {
@@ -193,14 +199,14 @@ function bye(c) {
   if (c.dog && c.state === 'out') c.path.push({ x: G.state.door, y: -2.2 }); // 뒤따르는 강아지까지 나가야 문이 닫힌다
 }
 // 받은 옷의 값을 낸다. 짝은 값만 내고, 도감에는 데려온 손님을 적는다.
-function settle(c) {
+export function settleClothes(c) {
   if (!c.unpaid) return;
   pay(c);
   Object.assign(c, { unpaid: false, held: !c.outfit.it && !c.box });
   if (!c.host) completeGuest(c, !c.missed);
 }
 function finish(c) {
-  settle(c);
+  settleClothes(c);
   const { sold } = G.world, known = c.knew && !G.visit && guestBook().find(g => g.look === c.look);
   if (known && !known.tint) { known.tint = true; emit('favorite', known); }
   if (c.outfit.it) { sold.unshift({ look: c.look, outfit: c.outfit, dog: c.dog && { species: c.dog.species, wear: c.dog.wear } }); sold.length = Math.min(sold.length, 6); }
@@ -322,7 +328,7 @@ export function updateClothes(c, dt) {
   if (c.dog) follow(c, dt);
   if (c.state === 'out' || c.state === 'gone') return false;
   const { host } = c;
-  if (host && (host.state === 'out' || host.state === 'gone')) { if (host.sad) c.sad = true; settle(c); bye(c); return true; }
+  if (host && (host.state === 'out' || host.state === 'gone')) { if (host.sad) c.sad = true; settleClothes(c); bye(c); return true; }
   if (c.state === 'in' || c.state === 'go') {
     if (!stepAlong(c, WALK_SPEED, dt)) return true;
     if (host && c.state === 'in') Object.assign(c, { state: 'with', t: 0, up: false }); else arrive(c);
@@ -508,7 +514,7 @@ export function repathClothes(c) {
     const still = Math.abs(c.seat.tx - it.x) < widthOf(it.type) && c.seat.ty === it.y && !blockGrid()[c.seat.y * G.state.cols + c.seat.x]; // 가구가 그대로면 서 있던 자리에 있는다
     if (still) return;
     putAt(c, seat);
-    if (c.up) faceTable(c);
+    if (c.up) { faceTable(c); c.side = bubbleSide(c); }
     return;
   }
   const { goal, room, act, request } = c, doing = c.state === 'act' && act;
@@ -518,12 +524,12 @@ export function repathClothes(c) {
   if ((doing && !['browse', 'gaze', 'wrap', 'sew'].includes(doing)) || (c.state === 'ask' && ['wow', 'hat', 'shoe', 'dog'].includes(request))) { stayPut(c); return; }
   const rack = !c.unpaid && c.kind !== 'mend' && !c.host && freeRack(c);
   if (rack) { if (c.kind === 'window') c.kind = 'shop'; go(c, null, rack); Object.assign(c, { state: 'in', request: null, choices: null }); return; }
-  settle(c);
+  settleClothes(c);
   bye(c);
 }
 // 소파에 앉은 짝: 소파가 옮겨졌으면 앉은 채로 따라가고, 없어졌거나 갈 수 없으면 둘 다 값을 내고 나간다.
 function repathPal(c) {
-  const sendBoth = () => { for (const o of [c, c.host]) if (o.state !== 'out' && o.state !== 'gone') { settle(o); bye(o); } };
+  const sendBoth = () => { for (const o of [c, c.host]) if (o.state !== 'out' && o.state !== 'gone') { settleClothes(o); bye(o); } };
   const it = itemById(c.seat.id);
   if (!it) { sendBoth(); return; }
   const side = Math.min(widthOf(it.type) - 1, Math.max(0, c.seat.x - it.x));
@@ -534,14 +540,14 @@ function repathPal(c) {
 }
 // 나만의 옷을 지울 때(game.js의 deleteCustom): 받은 손님은 값을 내고 나간다. 지운 뒤에 forgetGarment를 부르면 아직 못 받은 손님이 다른 것을 고른다.
 export function sellGarment(id) {
-  for (const c of G.world.customers) if (c.order === id && c.unpaid) { settle(c); bye(c); }
+  for (const c of G.world.customers) if (c.order === id && c.unpaid) { settleClothes(c); bye(c); }
 }
 export function forgetGarment(id) {
   for (const c of G.world.customers) {
     if (c.order !== id) continue;
     if (c.state === 'out' || c.state === 'gone') { Object.assign(c, { order: null, held: false }); continue; } // 들고 나가던 옷은 그림이 없어진다
     const r = !c.host && choose(c);
-    if (r) setOrder(c, r); else if (c.host) { c.order = null; if (c.state === 'wait') { c.state = 'with'; finish(c.host); } } else { settle(c); bye(c); }
+    if (r) setOrder(c, r); else if (c.host) { c.order = null; if (c.state === 'wait') { c.state = 'with'; finish(c.host); } } else { settleClothes(c); bye(c); }
   }
 }
 
@@ -566,6 +572,7 @@ export function clothesHint() {
   const what = lesson();
   if (!what) return '';
   if (G.world.customers.some(c => c.state === 'ask' && c.request === what)) return REQUESTS[what].hint;
+  if (what === 'pick' && !allRecipes().some(r => r.wear.ink && inStock(r))) return '양말이나 손수건을 만들어 두면 손님이 와요'; // 나만의 옷은 색이 하나뿐이라 골라 주기에 안 쓴다
   if (!allRecipes().some(inStock) && !G.world.customers.some(c => c.unpaid)) return '옷을 더 만들어 두면 손님이 와요';
   return what === 'pick' ? '색을 못 고르는 손님이 곧 와요' : '새 옷을 입은 손님이 곧 물어봐요';
 }

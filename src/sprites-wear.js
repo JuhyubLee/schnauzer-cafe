@@ -99,7 +99,7 @@ export function dressed(look, pose, { it, hat, shoes, hole, patch }) {
     if (cap.shape === 'cap' && view === 'front') lay(head, 2, 7, 'ww');
   }
   const kind = kid ? 'kid' : shape?.feet === 'skirt' ? 'skirt' : ['jeans', 'overall'].includes(it?.shape) ? 'pants' : p.legs || 'pants';
-  let legs = [...LEGS[kind][view === 'side' ? pose : move === 'cheer' ? (view === 'back' ? 'sit' : 'a') : move]];
+  let legs = [...LEGS[kind][view === 'side' ? pose : move === 'cheer' ? 'a' : move]];
   const tall = legs.length;
   if (it?.shape === 'jeans' || it?.shape === 'overall') [pal.j, pal.J] = colorsOf(it);
   if (it?.shape === 'dye') { body = plain(body); [pal.v, pal.V] = colorsOf(it); }
@@ -130,7 +130,7 @@ export function dressed(look, pose, { it, hat, shoes, hole, patch }) {
   }
   if (shoes) [pal.K] = colorsOf({ tint: shoes });
   let rows = [...head, ...body, ...legs];
-  if (move === 'cheer') rows = raised(rows, it?.shape === 'tee' || it?.shape === 'dress' ? 's' : 'v');
+  if (move === 'cheer') rows = raised(rows, { tee: 's', dress: 's', vest: 'w', overall: 'w' }[it?.shape]); // 짧은 소매는 맨팔, 속에 입은 흰 셔츠는 흰 소매
   const neck = head.length;
   if (it?.shape === 'hanky' || it?.shape === 'tote') [pal.Q, pal.W] = colorsOf(it);
   if (it?.shape === 'hanky') {
@@ -161,9 +161,11 @@ const PET_SHAPES = {
   overall: ['..wvww..........', '.wwvww..........', '.vvvvyv.........', '.vvvvvv.........', '.vvvvvvvv.......'],
 };
 export const petDress = it => {
-  const rows = patterned(PET_SHAPES[it.shape], it.pattern);
+  let rows = patterned(PET_SHAPES[it.shape], it.pattern);
   if (it.print) SMALL[it.print].forEach((r, y) => lay(rows, 2 + y, 2, r));
-  return { rows: [...Array(6).fill(EMPTY), ...rows], pal: palOf(it) };
+  // 털과 같은 색의 옷도 보이게, 앞 끝과 밑단을 진한 색(E)으로 두른다.
+  rows = rows.map((r, y) => [...r].map((ch, x) => (ch !== '.' && (y === rows.length - 1 || r[x + 1] === '.') ? 'E' : ch)).join(''));
+  return { rows: [...Array(6).fill(EMPTY), ...rows], pal: { ...palOf(it), E: darker(colorsOf(it)[1]) } };
 };
 
 // ───── 옷걸이와 마네킹 ─────

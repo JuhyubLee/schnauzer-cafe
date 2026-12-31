@@ -2,7 +2,7 @@
 // PC방의 라면(기본 라면은 sprites.js가 이것으로 그린다)과 분식의 떡볶이, 목욕탕의 샴푸, 카페의 음료, 옷가게의 옷이 쓴다. 고르는 화면은 ui-menu.js.
 // 글자는 나만의 메뉴에 쓸 수 있는 색(sprites.js의 ICON_COLORS)만 쓴다. 고른 결과가 그대로 저장에 들어가기 때문이다.
 // 저장에는 고른 것(mix)도 { 묶음의 key: 고른 것의 이름 } 모양으로 남는다. 여러 개 고르는 묶음(max)은 이름의 배열이다.
-import { WEAR } from './data.js';
+import { CUSTOM_NAME_MAX, WEAR } from './data.js';
 
 // 얹는 것. rows: 그릇 위에 얹는 그림. one: 이름을 줄일 때 쓰는 한 글자
 const ALL_TOPS = {
@@ -232,29 +232,30 @@ const CUTS = {
   vest: { name: '조끼', at: [6, 6], rows: [BARE, BARE, '...111....111...', '...1111..1111...', '...1121111211...', '....12111121....', '....12111121....', '....12111121....', '....12111121....', '....12111121....', '....12121212....', '....21212121....', BARE, BARE, BARE, BARE] },
   dress: { name: '원피스', at: [6, 7], rows: [BARE, '.....1....1.....', '.....11..11.....', '....11111111....', '.....111111.....', '.....333333.....', '.....111111.....', '....11111111....', '....11111111....', '...1111111111...', '...1111111111...', '..111111111111..', '..222222222222..', BARE, BARE, BARE] },
   coat: { name: '코트', at: [6, 5], rows: [BARE, '.....123321.....', '...1112222111...', '..111112211111..', '..112111111211..', '..112111111211..', '..112111111211..', '..112222222211..', '..112114111211..', '..112111111211..', '....11111111....', '....11141111....', '....22222222....', BARE, BARE, BARE] },
-  overall: { name: '멜빵', at: [6, 5], rows: [BARE, '....11....11....', '....11....11....', '....11....11....', '....11111111....', '....11111111....', '....11111111....', '....11111111....', '....11111111....', '....111..111....', '....111..111....', '....111..111....', '....222..222....', BARE, BARE, BARE] },
+  overall: { name: '멜빵바지', at: [6, 5], rows: [BARE, '....11....11....', '....11....11....', '....11....11....', '....11111111....', '....11111111....', '....11111111....', '....11111111....', '....11111111....', '....111..111....', '....111..111....', '....111..111....', '....222..222....', BARE, BARE, BARE] },
 };
-// color·shade: 그림에 쓰는 글자, say: 이름에 넣는 말. rows는 고르는 단추의 옷감 그림. 이름은 data.js의 TINTS와 같다
-const cloth = (name, say, color, shade) => ({ name, say, color, shade, rows: ['11111', '11111', '11112', '11112', '12222'].map(r => r.replace(/1/g, color).replace(/2/g, shade)) });
+// color·shade: 그림에 쓰는 글자, say: 이름에 넣는 말. rows는 고르는 단추의 옷감 그림(저장하지 않아서 그늘 fold에는 모든 색을 쓸 수 있다). 이름은 data.js의 TINTS와 같다
+const cloth = (name, say, color, shade, fold = shade) => ({ name, say, color, shade, rows: ['11111', '11111', '11112', '11112', '12222'].map(r => r.replace(/1/g, color).replace(/2/g, fold)) });
 const CLOTHS = {
-  orange: cloth('주황', '주황', 'o', 'b'), red: cloth('빨강', '빨간', 'r', 'R'), yellow: cloth('노랑', '노란', 'y', 'a'), green: cloth('초록', '초록', 'n', 'N'),
-  sky: cloth('하늘', '하늘', 'u', 'g'), pink: cloth('분홍', '분홍', 'p', 'r'), cream: cloth('하양', '하얀', 'w', 'l'), brown: cloth('갈색', '갈색', 'b', 'B'),
+  orange: cloth('주황', '주황', 'o', 'b', 'O'), red: cloth('빨강', '빨간', 'r', 'R'), yellow: cloth('노랑', '노란', 'y', 'a', 'Y'), green: cloth('초록', '초록', 'n', 'N'),
+  sky: cloth('하늘', '하늘', 'u', 'g', 'U'), pink: cloth('분홍', '분홍', 'p', 'r', 'P'), cream: cloth('하양', '하얀', 'w', 'l'), brown: cloth('갈색', '갈색', 'b', 'B'),
 };
 // on(x, y): 그 칸이 무늬인지
 const PATTERNS = {
   none: { name: '민무늬' }, stripe: { name: '줄무늬', on: (x, y) => y % 2 === 0 }, dot: { name: '물방울', on: (x, y) => (x + 2 * y) % 4 === 0 }, check: { name: '체크', on: (x, y) => ((x >> 1) + (y >> 1)) % 2 === 0 },
 };
-// rows: 가슴에 붙는 그림(4×3). clash: 그림이 안 보이는 옷의 색. 그 옷에서는 swap의 [글자, 대신 칠할 글자]로 바꿔 그린다
+// rows: 가슴에 붙는 그림(4×3), card: 고르는 단추에 쓰는 큰 그림. clash: 그림이 안 보이는 옷의 색. 그 옷에서는 swap의 [글자, 대신 칠할 글자]로 바꿔 그린다
 const PRINTS = {
   none: { name: '없음', rows: ['.', '.', '.'] }, heart: { name: '하트', rows: ['r..r', 'rrrr', '.rr.'], clash: 'red', swap: ['r', 'w'] }, star: { name: '별', rows: ['.yy.', 'yyyy', 'y..y'], clash: 'yellow', swap: ['y', 'r'] },
-  paw: { name: '발바닥', rows: ['B..B', '.BB.', 'BBBB'], clash: 'brown', swap: ['B', 'w'] }, flower: { name: '꽃', rows: ['.ww.', 'wyyw', '.ww.'], clash: 'cream', swap: ['w', 'p'] },
+  paw: { name: '발바닥', rows: ['B..B', '.BB.', 'BBBB'], card: ['...bb.bb...', '...bb.bb...', 'bb.......bb', 'bb..bbb..bb', '...bbbbb...', '..bbbbbbb..', '..bbbbbbb..', '...bb.bb...'], clash: 'brown', swap: ['B', 'w'] }, flower: { name: '꽃', rows: ['.ww.', 'wyyw', '.ww.'], clash: 'cream', swap: ['w', 'p'] },
 };
 const CUT_ICON = Object.fromEntries(Object.entries(CUTS).map(([id, { rows }]) => [id, rows.filter(r => r !== BARE).map(r => r.slice(1, 15).replace(/1/g, 'c').replace(/2/g, 'C').replace(/3/g, 'w').replace(/4/g, 'y'))]));
 const clothes = {
   word: '옷',
   groups: [
     { key: 'pattern', name: '무늬', options: PATTERNS }, { key: 'shape', name: '모양', options: Object.fromEntries(Object.entries(CUTS).map(([id, { name }]) => [id, { name, rows: CUT_ICON[id] }])), cards: true },
-    { key: 'color', name: '색', options: CLOTHS, cards: true }, { key: 'print', name: '그림', options: PRINTS, cards: true },
+    // 가슴에 붙는 그림은 작아서, 고르는 단추에는 큰 그림(발바닥이 아니면 샴푸의 것)을 쓴다
+    { key: 'color', name: '색', options: CLOTHS, cards: true }, { key: 'print', name: '그림', options: Object.fromEntries(Object.entries(PRINTS).map(([id, { name, rows, card }]) => [id, { name, rows: card || DECOS[id]?.rows || rows }])), cards: true },
   ],
   start: { shape: 'overall', color: 'sky', pattern: 'none', print: 'paw' },
   note: '손님도 우리 친구도 만든 모양 그대로 입어요.',
@@ -264,7 +265,11 @@ const clothes = {
     lay(out, ...at, clash === color ? art.map(r => r.replaceAll(...swap)) : art);
     return out.map(r => r.join(''));
   },
-  title: ({ shape, color, pattern, print }) => [CLOTHS[color].say, print !== 'none' ? PRINTS[print].name : pattern !== 'none' ? PATTERNS[pattern].name : '', CUTS[shape].name].filter(Boolean).join(' '),
+  // 이름이 너무 길면 색을 뺀다: '하늘 별 멜빵바지', '발바닥 멜빵바지'
+  title({ shape, color, pattern, print }) {
+    const what = [print !== 'none' ? PRINTS[print].name : pattern !== 'none' ? PATTERNS[pattern].name : '', CUTS[shape].name].filter(Boolean).join(' '), full = `${CLOTHS[color].say} ${what}`;
+    return full.length > CUSTOM_NAME_MAX ? what : full;
+  },
   marks: ({ shape, color, pattern, print }) => ({ wear: { ...itOf(shape, color, pattern, print), tints: [color] } }),
 };
 const itOf = (shape, tint, pattern, print) => ({ shape, tint, pattern: pattern === 'none' ? null : pattern, print: print === 'none' ? null : print });
@@ -274,6 +279,7 @@ export const madeId = ({ shape, tint, pattern, print }) => `made:${shape}.${tint
 export const madeIt = id => itOf(...id.slice('made:'.length).split('.'));
 // 옷장에 있는 것의 정보(data.js의 WEAR와 같은 모양). 내가 만든 옷이면 made가 붙는다. 저장이나 초대장에서 온 모르는 이름이면 undefined
 export function wearOf(id) {
+  if (typeof id !== 'string') return undefined;
   if (Object.hasOwn(WEAR, id)) return WEAR[id];
   const [, shape, color, pattern, print] = /^made:(\w+)\.(\w+)\.(\w+)\.(\w+)$/.exec(id) || [];
   if (![[CUTS, shape], [CLOTHS, color], [PATTERNS, pattern], [PRINTS, print]].every(([table, key]) => Object.hasOwn(table, key ?? ''))) return undefined;

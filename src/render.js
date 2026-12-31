@@ -748,7 +748,9 @@ export function createRenderer(canvas, atlas) {
     if (c.bag) spr('togobag', PAD + c.x * TILE + (c.dir > 0 ? 8 : -4), WALL_H + c.y * TILE + 4);
     // PC방에서 빌린 헤드셋은 나갈 때 두고 간다.
     if (inPc && time >= c.headset) spr('pcheadset', PAD + (c.x + (c.mate == null ? 0 : -4 / TILE)) * TILE + sway, WALL_H + (c.y + 1) * TILE - sitH(c.look) + dy);
-    // 편의점: 고른 것을 바구니에 담아 들고 다닌다.
+    // 편의점: 고른 것을 바구니에 담아 들고 다니고, 계산한 것은 손에 들고 나간다(나가는 사이에 지운 것은 빼고).
+    const bought = c.state === 'out' && c.bought && recipeOf(c.order);
+    if (bought) g.drawImage(miniOf(atlas[bought.icon]), Math.round(PAD + c.x * TILE + (c.dir > 0 ? 8 : -1)), Math.round(WALL_H + c.y * TILE + 4));
     if (c.basket?.length) spr('basket', PAD + c.x * TILE + (c.dir > 0 ? 9 : -1), WALL_H + c.y * TILE + 5);
   }
 

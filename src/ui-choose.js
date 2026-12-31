@@ -9,7 +9,7 @@ import { TILE, PAD, WALL_H } from './render.js';
 
 const ZOOM = 3; // 손님 그림을 키우는 배율
 const GAP = 12, EDGE = 4; // 손님 머리와 창 사이, 창과 화면 끝 사이(px)
-const ARM_MS = 250; // 창을 연 손가락이 바로 하나를 고르지 않게, 뜬 직후에는 안 눌린다
+const ARM_MS = 450; // 말풍선을 연달아 눌러도 하나가 저절로 골라지지 않게, 뜬 직후에는 안 눌린다
 
 export function createChooser({ renderer }) {
   const box = $('chooser'), shop = $('cv'), stage = $('stage');
@@ -38,9 +38,11 @@ export function createChooser({ renderer }) {
       box.replaceChildren(...c.choices.map(tint => {
         const img = Object.assign(new Image(), { className: 'px', alt: '', src: renderer.choiceURL(c, tint) }), el = Object.assign(document.createElement('button'), { type: 'button' });
         img.addEventListener('load', () => { img.style.width = `${img.naturalWidth * ZOOM}px`; });
+        const chip = document.createElement('i'); // 양말처럼 작은 것도 무슨 색인지 보이게
+        chip.style.background = TINTS[tint][1];
         el.dataset.tint = tint;
         el.setAttribute('aria-label', TINTS[tint][0]);
-        el.append(img);
+        el.append(chip, img);
         return el;
       }));
       shown = c.id;
@@ -49,13 +51,26 @@ export function createChooser({ renderer }) {
     }
     place(c);
   }
-  box.addEventListener('click', e => {
-    const el = e.target.closest('[data-tint]'), c = choosingGuest();
-    if (!el || !c || performance.now() - openedAt < ARM_MS) return;
+  function choose({ dataset }) {
+    const c = choosingGuest();
+    if (!c) return;
     closeChoice();
-    help(c, true, el.dataset.tint);
+    help(c, true, dataset.tint);
     refresh();
+  }
+  // 다른 손가락이 가게에 닿아 있으면 click이 안 와서, 누르고 뗀 것을 직접 본다. click은 자판으로 눌렀을 때(detail이 0)만 쓴다.
+  let held = null; // 누르고 있는 단추 { id 손가락, el }
+  box.addEventListener('pointerdown', e => {
+    const el = e.target.closest('[data-tint]');
+    held = el && performance.now() - openedAt >= ARM_MS ? { id: e.pointerId, el } : null;
   });
+  box.addEventListener('pointerup', e => {
+    if (held?.id !== e.pointerId) return;
+    const { el } = held;
+    held = null;
+    if (el.contains(document.elementFromPoint(e.clientX, e.clientY))) choose(el);
+  });
+  box.addEventListener('click', e => { const el = !e.detail && e.target.closest('[data-tint]'); if (el) choose(el); });
 
   return {
     refresh,

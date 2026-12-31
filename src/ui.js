@@ -121,7 +121,7 @@ export function initUI({ atlas, renderer }) {
     const el = e.target.closest('[data-act]');
     if (el && !el.disabled) actions[el.dataset.act]?.(el);
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen() && !held) closeSheet(); });
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!sheetOpen()) chooser.close(); else if (!held) closeSheet(); });
 
   const kit = { atlas, icon, coin, number, toast, news, openSheet, closeSheet, renderer, refresh };
   const petUI = createPetUI({ ...kit, openFurniture: () => editUI.open('theme') });

@@ -1218,9 +1218,9 @@ onBody('neck_bell', ['......rryr......']);
 onBody('neck_pearl', ['......wlwl......']);
 onBody('body_hanbok', ['..ryun..........', '.ryunp..........', '.mmmmmm.........', '.mmmmmm.........', '.MMMMMMMM.......']);
 onBody('body_hoodie', ['..nnnn..........', '.nnnnn..........', '.nnwwnn.........', '.nnnnnn.........', '.NNNNNNNN.......']);
-// 2.7.0에서 더한 옷: 옷가게에서 손님의 강아지가 입는 것과 같은 그림이다
+// 2.7.0에서 더한 옷: 옷가게에서 손님의 강아지가 입는 것과 같은 그림이다. 나만의 옷(mix.js의 CLOTHS)에 없는 색으로 만든다.
 for (const [id, it] of Object.entries({
-  body_tee: { shape: 'tee', tint: 'sky', print: 'heart' }, body_knit: { shape: 'vest', tint: 'red' }, body_dress: { shape: 'dress', tint: 'pink' }, body_coat: { shape: 'coat', tint: 'brown' },
+  body_tee: { shape: 'tee', tint: 'navy', print: 'heart' }, body_knit: { shape: 'vest', tint: 'purple' }, body_dress: { shape: 'dress', tint: 'mint' }, body_coat: { shape: 'coat', tint: 'black' },
 })) { const { rows, pal } = petDress(it); def(`wear_${id}`, rows, { outline: false, pal }); }
 onBody('body_stripe', [
   '..owow..........',

@@ -18,7 +18,7 @@ const RACK_EVERY = 0.4; // 옷걸이에 걸린 옷을 다시 세는 간격(초)
 // 옷걸이 너머에 다른 손님이 서 있으면 그 얼굴을 덮지 않게 올리지 않는다.
 export function bubbleShift(c) {
   if (c.state === 'ask' && c.outfit && c.room != null) return { dx: 0, dy: -13 };
-  if (c.state === 'ask' && c.outfit && c.up) return { dx: (c.x < 1.6 ? 1 : -1) * (c.seat.dx ? 26 : 17), dy: 6 };
+  if (c.state === 'ask' && c.outfit && c.up) return { dx: c.side * (c.seat.dx ? 26 : 17), dy: 6 };
   if (!c.seat?.stand || c.seat.ty >= c.seat.y) return { dx: 0, dy: 0 };
   const behind = c.outfit && G.world.customers.some(o => o !== c && !o.path.length && Math.abs(o.x - c.x) < 1 && o.y < c.y && c.y - o.y < 2.5);
   return { dx: 0, dy: behind ? 0 : -8 };
