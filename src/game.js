@@ -279,7 +279,7 @@ function freshWorld() {
     customers: [], nextCid: 1, nextQ: 1, spawnT: 2, time: 0, floats: [], pets: [], meetCd: MEET_EVERY / 2, showCd: SHOW_EVERY / 2, play: null, themeT: 1,
     pcHeld: null, mess: [], reactCd: 6, typeCd: 2, // PC방(pc.js)
     careT: 3, shots: [], // 만드는 소리까지 남은 시간, 찍을 장면(care.js)
-    bathT: 3, prints: [], // 목욕탕의 소리까지 남은 시간, 바닥의 흙 발자국(bath.js)
+    bathT: 3, // 목욕탕의 소리까지 남은 시간(bath.js)
     pour: null, song: null, party: null, faceN: 0, // 붓고 있는 라테, 신청곡, 생일 축하, 다음에 그릴 친구의 차례(cafe.js)
   };
   syncPets();
@@ -1730,7 +1730,6 @@ function sendOff() {
   w.customers = [];
   w.pcHeld = null;
   w.mess = [];
-  w.prints = [];
   w.pour = w.party = null;
   stopSong();
   w.shots = []; // 이 가게의 장면이 다른 가게에서 찍히지 않게 한다. 그 장면이 다시 나오면 찍는다

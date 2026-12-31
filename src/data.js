@@ -115,15 +115,10 @@ export const FURN_CATS = {
   light: ['조명', 'lamp'], mat: ['깔개', 'rug'], wall: ['벽', 'clock'], season: ['계절', 'blossom'],
 };
 // 어울리는 가구 모음(가구의 theme)
-export const THEMES = { pets: '친구가 써요', garden: '정원', sea: '바다', night: '별밤', retro: '레트로', hanok: '한옥', cozy: '포근한 집' };
-// 테마 완성: 한 가게에 같은 테마의 가구를 THEME_NEED가지 놓으면 그 테마의 효과(fx, render.js가 그린다)가 보인다.
-// 테마마다 처음 완성했을 때 한 번 도장을 THEME_STAMPS개 받는다. title: 완성을 알릴 때의 이름
+export const THEMES = { pets: '친구 놀이터', garden: '정원', sea: '바다', night: '별밤', retro: '레트로', hanok: '한옥', cozy: '포근한 집' };
+// 테마 완성: 한 가게에 같은 테마의 가구를 THEME_NEED가지 놓으면 완성이다. 테마마다 처음 완성했을 때 한 번 도장을 THEME_STAMPS개 받는다.
 export const THEME_NEED = 5;
 export const THEME_STAMPS = 3;
-export const THEME_INFO = {
-  pets: { title: '친구 놀이터', fx: '발자국이 총총 찍혀요' }, garden: { title: '정원', fx: '나비가 날아와요' }, sea: { title: '바다', fx: '물방울이 떠올라요' },
-  night: { title: '별밤', fx: '별똥별이 떨어져요' }, retro: { title: '레트로', fx: '음표가 춤춰요' }, hanok: { title: '한옥', fx: '꽃잎이 흩날려요' }, cozy: { title: '포근한 집', fx: '따뜻한 빛이 감돌아요' },
-};
 
 // group: 위의 분류, block: 지나갈 수 없음, charm: 분위기 점수(손님이 더 자주 오고 팁을 준다)
 // table: 옆에 의자(sits)를 붙이면 손님 자리가 되는 가구, light: 밤에 둘레를 밝히는 빛의 색
@@ -253,7 +248,7 @@ export const FURN = {
   milkfridge: { name: '바나나 우유 냉장고', sprite: 'milkfridge', group: 'deco', price: 450, lv: 6, block: true, charm: 4, role: 'milk', shop: 'bath', like: 'vending', note: '나가는 손님이 가끔 하나씩 사 가요' },
   hotspring: { name: '온천탕', sprite: 'hotspring', group: 'kitchen', price: 1200, lv: 7, block: true, w: 2, charm: 6, station: 'spa', shop: 'bath', like: 'fountain', note: '온천 손님이 와요. 오래 머물고 많이 내요' },
   photozone: { name: '포토존', sprite: 'photozone', group: 'kitchen', price: 900, lv: 8, block: true, w: 2, charm: 6, station: 'photo', shop: 'bath', like: 'shelf', note: '뽀송해진 모습을 찍고 가는 손님이 와요' },
-  bubbler: { name: '비눗방울 기계', sprite: 'bubbler', blink: 'bubbler_b', group: 'deco', price: 1500, lv: 9, block: true, charm: 8, role: 'bubble', shop: 'bath', like: 'musicbox', note: '목욕탕에 비눗방울이 떠다녀요' },
+  bubbler: { name: '비눗방울 기계', sprite: 'bubbler', blink: 'bubbler_b', group: 'deco', price: 1500, lv: 9, block: true, charm: 8, role: 'bubble', shop: 'bath', like: 'musicbox', note: '비눗방울이 퐁퐁 올라와요' },
   whale: { name: '고래 분수', sprite: 'whale', blink: 'whale_b', group: 'deco', price: 2800, lv: 10, block: true, charm: 9, shop: 'bath', like: 'fountain' },
   stonelamp: { name: '달빛 석등', sprite: 'stonelamp', group: 'light', price: 4500, lv: 11, block: true, charm: 11, light: '#ffe9a0', shop: 'bath', like: 'lamp' },
   statue_duck: { name: '황금 오리', sprite: 'statue_duck', blink: 'statue_duck_b', group: 'deco', price: 8000, lv: 12, block: true, charm: 15, shop: 'bath', like: 'statue' },

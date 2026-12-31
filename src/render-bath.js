@@ -5,7 +5,7 @@ import { FURN, BATH_ASK_TIME, BATH_DRY_TIME, BATH_WASH_TIME } from './data.js';
 import { RIM, PANE, BRUSH_TOP } from './sprites-bath.js';
 import { bathSprite, facedSprite } from './sprites.js';
 import { stationOf } from './care.js';
-import { bathSpot, foamy, LESSON_RUB, NO_SOAP_AFTER, PRINT_TIME } from './bath.js';
+import { bathSpot, foamy, LESSON_RUB, NO_SOAP_AFTER } from './bath.js';
 import { TILE, PAD, WALL_H, goingSide, blinking } from './render.js';
 
 const left = x => PAD + x * TILE, bottom = y => WALL_H + (y + 1) * TILE;
@@ -139,24 +139,13 @@ export function createBathPainter({ g, atlas, spr, sprOnTile, bubble, patienceLi
     return list;
   }
 
-  // 바닥의 흙 발자국. 조금씩 옅어진다.
-  function floor(w) {
-    for (const [i, f] of w.prints.entries()) {
-      if (f.y < 0) continue;
-      g.globalAlpha = 0.75 * Math.min(1, (PRINT_TIME - f.t) / 2);
-      spr('bt_print', left(f.x) + 5 + (i % 2) * 4, bottom(f.y) - 6 + (i % 2) * 2);
-    }
-    g.globalAlpha = 1;
-  }
-
-  // 가게 안을 떠다니는 것: 비눗방울 기계의 방울, 온천탕의 김
+  // 비눗방울 기계 위로 올라오는 방울과 온천탕의 김. 방울은 기계 위에서 사라진다(손님과 말풍선 위에 떠다니면 어수선하다).
   function air(s, time) {
     const machine = stationOf('bubble');
-    if (machine) for (let i = 0; i < 10; i++) {
-      const k = (time * 0.07 + i * 0.618) % 1, from = left(machine.x) + 8, to = PAD + 6 + ((i * 0.618034 * 3) % 1) * (s.cols * TILE - 12);
-      const x = from + (to - from) * Math.min(1, k * 1.8) + Math.sin(time * 1.4 + i) * 3, y = bottom(machine.y) - 16 - k * Math.max(40, bottom(machine.y) - 24);
+    if (machine) for (const [i, [img, half, drift]] of [['bt_soap', 3, -6], ['bt_soap_s', 2, 7], ['bt_soap_s', 2, -1]].entries()) {
+      const k = (time * 0.2 + i / 3) % 1;
       g.globalAlpha = Math.min(1, (1 - k) * 4);
-      spr(i % 3 ? 'bt_soap_s' : 'bt_soap', x, y);
+      spr(img, left(machine.x) + 8 - half + drift * k + Math.sin(time * 1.2 + i * 2), topOf(machine) - 4 - k * 22);
     }
     g.globalAlpha = 1;
     for (const it of s.items) if (FURN[it.type].station === 'spa' && !petIn(it)?.in) steam(left(it.x) + 10, topOf(it) + 4, 3, time + it.id);
@@ -209,5 +198,5 @@ export function createBathPainter({ g, atlas, spr, sprOnTile, bubble, patienceLi
   // 밤에 켜져 있는 드라이룸이 둘레를 밝히는 자리 [가운데 x, y]
   const lit = () => G.world.customers.filter(c => c.pet?.in && (c.pet.act === 'dry' || c.pet.act === 'door')).map(c => { const { x, y } = bathSpot(c); return [left(x) + 8, bottom(y) - 14]; });
 
-  return { item, parts, floor, air, overlays, float, lit };
+  return { item, parts, air, overlays, float, lit };
 }

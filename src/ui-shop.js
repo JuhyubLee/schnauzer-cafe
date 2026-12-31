@@ -186,7 +186,7 @@ export function createShopUI({ icon, coin, number, toast, openSheet, closeSheet,
           <li>가구를 누른 채 끌면 옮겨져요. 앉아 있는 손님도 같이 옮겨져요.</li>
           <li>한 칸씩은 화살표로 옮겨요. 가구를 고른 뒤에는 가게 밖 빈 곳을 문질러도 움직여요.</li>
           <li>가구 아래에 깔린 러그는 그 자리를 한 번 더 누르면 잡혀요.</li>
-          <li>같은 테마의 가구를 ${THEME_NEED}가지 놓으면 가게에 테마 효과가 생겨요. 테마마다 처음 완성하면 도장 ${THEME_STAMPS}개를 받아요.</li>
+          <li>한 가게에 같은 테마의 가구를 ${THEME_NEED}가지 놓으면 테마가 완성돼요. 테마마다 처음 완성하면 도장 ${THEME_STAMPS}개를 받아요.</li>
         </ul>
       </section>
       <section class="guide-section">

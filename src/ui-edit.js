@@ -4,7 +4,7 @@ import {
   askPlace, askPaintAll, askWall, askExpand, askUpgrade, askSell, furnSellPrice, pendingInfo, confirmPending, furnOf, levelIn, shopNo, rounds, layoutIssue, themeCount, josa,
 } from './game.js';
 import {
-  FURN, FURN_CATS, THEMES, THEME_INFO, THEME_NEED, THEME_STAMPS, FLOORS, WALLS, SEASONS, EXPAND_DIRS, SHOP_TYPES, stoveLimit, onSale, shopOf, widthOf, worksIn, noteOf,
+  FURN, FURN_CATS, THEMES, THEME_NEED, THEME_STAMPS, FLOORS, WALLS, SEASONS, EXPAND_DIRS, SHOP_TYPES, stoveLimit, onSale, shopOf, widthOf, worksIn, noteOf,
 } from './data.js';
 import { $, esc, setHTML } from './dom.js';
 import { sfx } from './sfx.js';
@@ -110,9 +110,9 @@ export function createEditUI({ icon, coin, toast, renderer, refresh, openPhoto }
     }
     if (cat === 'theme' && (show === 'all' || show === 'can')) {
       return Object.entries(THEMES).map(([theme, name]) => {
-        const list = open.filter(id => FURN[id].theme === theme), n = themeCount(theme), { fx } = THEME_INFO[theme];
-        const gift = G.state.themes.includes(theme) ? '' : ` · 도장 ${THEME_STAMPS}개`;
-        return list.length ? `<h4>${name} <small class="muted">${n >= THEME_NEED ? `완성! ${fx}` : `${n}/${THEME_NEED}가지 · 다 놓으면 ${fx}${gift}`}</small></h4>${list.map(furnCard).join('')}` : '';
+        const list = open.filter(id => FURN[id].theme === theme), n = themeCount(theme);
+        const gift = G.state.themes.includes(theme) ? '' : ` · 다 놓으면 도장 ${THEME_STAMPS}개`;
+        return list.length ? `<h4>${name} <small class="muted">${n >= THEME_NEED ? '완성!' : `${n}/${THEME_NEED}가지${gift}`}</small></h4>${list.map(furnCard).join('')}` : '';
       }).join('');
     }
     return open.map(furnCard).join('') + later;

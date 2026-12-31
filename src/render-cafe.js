@@ -221,16 +221,6 @@ export function createCafePainter({ g, canvas, atlas, spr, steam, miniOf, petAt,
     const it = w.song && itemById(w.song.id);
     if (it) for (let i = 0; i < 3; i++) { const k = (time * 0.4 + i / 3) % 1; note(i, left(it.x) + 8 * (FURN[it.type].w || 1) - 4 + (i - 1) * 6 + Math.sin(time * 2 + i * 2) * 2, topOf(it) - 5 - k * 18, k); }
   }
-  // 커피 로스터에서 구수한 김이 흘러 퍼진다.
-  function aroma(time) {
-    const it = stationOf('aroma');
-    if (it) for (let i = 0; i < 4; i++) {
-      const k = (time * 0.16 + i / 4) % 1;
-      g.globalAlpha = 0.55 * Math.min(1, (1 - k) * 2); g.fillStyle = '#e9c48e';
-      for (let j = 0; j < 7; j++) g.fillRect(Math.round(left(it.x) + 9 + k * 16 + j * 2), Math.round(topOf(it) - 2 - k * 20 + Math.sin(time * 2 + j * 0.9 + i * 2) * 2), 2, 1);
-      g.globalAlpha = 1;
-    }
-  }
   function confetti(w, time) {
     const c = w.party && w.customers.find(o => doing(o) === 'party');
     if (!c || time < w.party.from) return;
@@ -280,7 +270,6 @@ export function createCafePainter({ g, canvas, atlas, spr, steam, miniOf, petAt,
   function overlays(w, time) {
     if (!inCafe()) return;
     playing(w, time);
-    aroma(time);
     confetti(w, time);
   }
   // 붓는 잔은 말풍선과 코인보다 위에 그린다.

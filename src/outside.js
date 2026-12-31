@@ -17,9 +17,10 @@ const HOUSES = [
   { w: 24, h: 18, wall: '#efd9c4', roof: '#c65b6c', dark: '#9c4050', gable: true },
 ];
 // 계절마다 다른 풀밭 [바탕, 풀, 점점이 떨어진 꽃], 나뭇잎 [밝은 쪽, 그늘], 떨어지는 것 [색, 떨어지는 빠르기(px/초)]
+// 겨울에는 눈이 덮여서 풀도 꽃도 없다. 눈밭에 점점이 찍으면 발자국처럼 보인다.
 const GROUND = {
   spring: ['#a8d48e', '#8cc276', '#f7a8c0'], summer: ['#86c26e', '#69a856', '#ffd34d'],
-  autumn: ['#cdb06a', '#b39550', '#e8852f'], winter: ['#f4f7fb', '#dbe4ee', '#c3d2e2'],
+  autumn: ['#cdb06a', '#b39550', '#e8852f'], winter: ['#f4f7fb'],
 };
 const LEAVES = { spring: ['#f7a8c0', '#e588a6'], summer: ['#5fa556', '#438440'], autumn: ['#e08a35', '#bd6526'], winter: ['#6f9c78', '#557d5e'] };
 const FALLING = { spring: ['#fbd0dc', 5], autumn: ['#e8852f', 6], winter: [SNOW, 5] };
@@ -119,7 +120,7 @@ export function createOutside(canvas, atlas) {
     // 풀밭: 가게 아래와 양옆
     const bottom = shop.y + shop.h, space = h - bottom, wide = space >= 26;
     R(0, base - 1, w, h - base + 1, shade(grass));
-    for (let y = base + 3, i = 0; y < h; y += 5, i++) for (let x = (i % 2) * 6 + 2; x < w; x += 13) { R(x, y, 1, 2, shade(blade)); R(x + 1, y + 1, 1, 1, shade(blade)); }
+    if (blade) for (let y = base + 3, i = 0; y < h; y += 5, i++) for (let x = (i % 2) * 6 + 2; x < w; x += 13) { R(x, y, 1, 2, shade(blade)); R(x + 1, y + 1, 1, 1, shade(blade)); }
 
     // 가게 앞: 화단과 보도블록. 자리가 좁으면 보도블록만 깐다.
     const path = bottom + (wide ? BED : 0), walk = Math.min(WALK_H, h - path), feet = path + 18; // feet: 길가에 놓인 것들의 발치
@@ -130,13 +131,13 @@ export function createOutside(canvas, atlas) {
       for (let y = path + 6, i = 0; y < path + walk - 2; y += 6, i++) { R(0, y, w, 1, shade(joint)); for (let x = (i % 2) * 7 + 3; x < w; x += 14) R(x, y - 5, 1, 5, shade(joint)); }
     }
     if (wide) {
-      for (let x = 3; x < w; x += 9) R(x, bottom + 2, 2, 2, shade(petal));
+      if (petal) for (let x = 3; x < w; x += 9) R(x, bottom + 2, 2, 2, shade(petal));
       // 풀밭이 넉넉하면 나무와 울타리를 세우고, 아니면 꽃만 흩는다.
       if (space >= 42) {
         const id = snowy ? 'fir' : 'tree';
         for (let x = 24; x < w - 26; x += 13) art('fence', x, h - 11);
         for (const x of [4, w - 21]) art(id, x, h - 2 - ART[id].length);
-      } else for (let i = 0; i < 9; i++) R((i * 31 + 24) % (w - 6), path + WALK_H + 1 + i % 3, 2, 2, shade(petal));
+      } else if (petal) for (let i = 0; i < 9; i++) R((i * 31 + 24) % (w - 6), path + WALK_H + 1 + i % 3, 2, 2, shade(petal));
       const bench = Math.round(w * 0.6);
       art('pot', shop.x + 26, feet - 8); snowOn(shop.x + 28, feet - 8, 5);
       art('mailbox', w - 19, feet - 12); snowOn(w - 17, feet - 12, 6);

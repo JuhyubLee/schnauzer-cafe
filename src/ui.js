@@ -2,7 +2,7 @@
 // 창의 내용은 저마다 다른 파일에 있다: ui-cook.js 요리, ui-shop.js 우리 가게와 설정, ui-guests.js 손님 도감, ui-level.js 레벨, ui-alley.js 골목, ui-edit.js 꾸미기 등.
 import { G, on, level, hint, josa, shopOfType, save, startGame, shopNo, doneIn, openError, nextNews, readNews } from './game.js';
 import {
-  PETS, BONDS, TRICKS, SHOP_TYPES, levelXp, levelOf, shopWords, BATH_OWN_LOVE, THEME_INFO, THEME_STAMPS, GUEST_BOOK_MAX, SCENES, SCENE_STAMPS,
+  PETS, BONDS, TRICKS, SHOP_TYPES, levelXp, levelOf, shopWords, BATH_OWN_LOVE, THEMES, THEME_STAMPS, GUEST_BOOK_MAX, SCENES, SCENE_STAMPS,
 } from './data.js';
 import { $, setText, setSrc } from './dom.js';
 import { sfx, noise, counting, voice, typing, bathSound, cafeSound } from './sfx.js';
@@ -313,7 +313,7 @@ export function initUI({ atlas, renderer }) {
     if (!first) return;
     toast(incoming ? `${subject(guest)} 다시 왔어요! 별이 붙은 손님의 부탁을 들어주면 코인을 더 받아요` : `부탁을 들어줘서 코인 ${number(bonus)}개를 더 받았어요`);
   });
-  on('theme', theme => { sfx('level'); news(`${THEME_INFO[theme].title} 테마를 완성했어요! ${THEME_INFO[theme].fx}. 도장 ${THEME_STAMPS}개를 받았어요`); });
+  on('theme', theme => { sfx('level'); news(`${THEMES[theme]} 테마를 완성했어요! 도장 ${THEME_STAMPS}개를 받았어요`); });
   on('miss', () => sfx('miss'));
   on('sell', ({ name, coins }) => { sfx('coin'); toast(`${josa(name, '을', '를')} 팔아서 코인 ${number(coins)}개를 받았어요`); });
   on('collect', r => { sfx('done'); toast(`${r.name} ${r.n}${josa(SHOP_TYPES[G.state.type].unit, '을', '를')} ${shopWords(G.state.type).stocked}`); });

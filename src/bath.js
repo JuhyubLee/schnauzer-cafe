@@ -7,7 +7,7 @@
 //    rub·crown 문지른 거리와 거품 단계(0~3), missed 못 들어준 부탁 수, clean 다 씻었는지, friend 우리 친구를 씻기는 것이면 그 친구의 id(주인이 없다)
 // pet: x·y·path·dir·walk 서 있거나 걷는 칸, at 맡아 둔 가구의 id, in 그 안에 들어가 있는지, look 모습(''·dirty·wet·fluff), acts 그 가구에서 남은 일, t 지금 일을 한 시간,
 //    need 자리가 없어서 기다리는 가구, foamAt·duck·towel 샴푸·오리·수건이 닿는 때(world.time), bow 리본을 달았는지, glad 웃는 얼굴이 끝나는 때,
-//    ran 한 번 도망쳤는지, washed 도망칠 때까지 씻은 시간, rest 뛰다가 쉬는 시간
+//    ran 한 번 도망쳤는지, washed 도망칠 때까지 씻은 시간, rest 뛰다가 쉬는 시간, drip 뛰면서 거품을 떨어뜨릴 때까지 남은 시간
 // 가만히 두어도 친구가 부탁을 들어준다. 못 들어줘도 다음 차례로 넘어간다. 잃는 것은 팁뿐이다. 샴푸가 없으면 맹물로 씻고 조금만 낸다.
 import {
   G, WALK_SPEED, emit, fail, level, charm, findPath, blockGrid, stepAlong, nearestFree, bathSeats, leave, addXp, completeGuest, becomeRegular,
@@ -37,8 +37,6 @@ const HOLD_MAX = 60; // 자리가 나기를 이만큼 기다리면 그 차례는
 export const NO_SOAP_AFTER = 8; // 만들어 둔 샴푸가 없으면 이만큼 기다렸다가 맹물로 씻는다(초)
 const CAT_RUN_AT = 3; // 고양이는 거품이 나고 이만큼 지나면 도망친다(초)
 const MILK_CHANCE = 0.3;
-const PRINT_EVERY = 0.22; // 흙투성이 동물이 발자국을 찍는 간격(초)
-export const PRINT_TIME = 5; // 발자국이 남아 있는 시간(초)
 
 // 가구마다 차례로 하는 일. 부탁(BATH_REQUESTS)이면 들어줄 때까지 기다리고, 나머지는 TIMES만큼 걸린다.
 const ACTS = {
@@ -79,7 +77,7 @@ const isCat = species => !!PETS[species].cat;
 const CATS = Object.keys(PETS).filter(isCat), DOGS = Object.keys(PETS).filter(id => !isCat(id));
 
 const newPet = (species, look, x, y) => ({
-  species, look, x, y, path: [], dir: -1, up: false, walk: 0, at: null, in: false, act: 'hold', acts: [], t: 0, need: null, retry: 0, print: 0, foamAt: 0, duck: null, towel: null, bow: false, glad: 0,
+  species, look, x, y, path: [], dir: -1, up: false, walk: 0, at: null, in: false, act: 'hold', acts: [], t: 0, need: null, retry: 0, drip: 0, foamAt: 0, duck: null, towel: null, bow: false, glad: 0,
 });
 const newGuest = (kind, pet, rest) => ({
   id: G.world.nextCid++, bath: true, kind, pet, plan: [...GUESTS.bath[kind].course], mate: null, dir: 1, up: false, walk: 0, t: 0, claim: null,
@@ -367,7 +365,7 @@ function act(c, dt) {
     if (p.act === 'run') {
       if (p.rest > 0) p.rest -= dt;
       else if (stepAlong(p, CAT_RUN, dt)) Object.assign(p, { path: dash(p), rest: CAT_REST });
-      if (p.rest <= 0 && (p.print -= dt) <= 0) { p.print = 0.18; w.floats.push({ kind: 'soap', big: false, x: p.x, y: p.y, t: 0 }); }
+      if (p.rest <= 0 && (p.drip -= dt) <= 0) { p.drip = 0.18; w.floats.push({ kind: 'soap', big: false, x: p.x, y: p.y, t: 0 }); }
     }
     return;
   }
@@ -459,7 +457,6 @@ export function updateBath(c, dt) {
     if (!body) { c.state = 'gone'; return; }
     if (body.state !== 'bath') hide(body);
   }
-  if (p.look === 'dirty' && p.act !== 'run' && p.path.length && (p.print -= dt) <= 0) { p.print = PRINT_EVERY; w.prints.push({ x: p.x, y: p.y, t: 0 }); }
   if (c.state === 'out') {
     const owner = stepAlong(c, WALK_SPEED, dt), pet = stepAlong(p, PET_WALK, dt);
     if (owner && pet) c.state = 'gone';
@@ -555,8 +552,6 @@ export function bathStation(it) {
 
 export function tickBath(dt) {
   const w = G.world, s = G.state;
-  for (const f of w.prints) f.t += dt;
-  if (w.prints.length && w.prints[0].t > PRINT_TIME) w.prints = w.prints.filter(f => f.t < PRINT_TIME);
   // 비누 만들기 안내는 가게 모습을 보고 나아간다. 먼저 만들어 두었거나 그사이 다 썼어도 안내가 맞는다.
   if (s.tut >= LESSON_BATH && s.tut <= LESSON_SOAP) {
     s.tut = allRecipes().some(r => s.stock[r.id] > 0) ? LESSON_SOAP : stoves().some(st => st.cook) ? LESSON_TAKE : LESSON_BATH;

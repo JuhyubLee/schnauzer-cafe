@@ -51,7 +51,7 @@ foam('bt_foam3', [
   '.XxxWxxxxWxxxX',
   '..XXxxXXxxXXX.',
 ]);
-// 물방울, 비눗방울, 반짝임, 펑 하고 나오는 선, 빗질한 털 뭉치, 흙 발자국, 바닥의 물
+// 물방울, 비눗방울, 반짝임, 펑 하고 나오는 선, 빗질한 털 뭉치
 // 양머리 수건: 머리에 쓴다
 put('bt_sheep', ['....wwwww....', '.wwwwwwwwwww.', 'wwwwwwwwwwwww', 'wlwwwwwwwwwlw', '.wwlllllllww.']);
 bare('bt_drop', ['.u.', 'uuu', 'uwu', '.u.']);
@@ -71,8 +71,6 @@ bare('bt_burst', [
   '....y...........y....',
 ]);
 bare('bt_fur', ['.xx.x.', 'xxXxxx', '.xxxX.', '..xx..'], { x: '#e9bd6e', X: '#cf9a45' });
-bare('bt_print', ['b.b', '...', 'bbb', '.b.']);
-bare('bt_puddle', ['...uuuuuu...', '.uuuwuuuuuu.', 'uuuuuuuuwuuu', '.uuuuuuuuuu.', '...uuuuu....']);
 
 // ───── 씻는 곳 ─────
 // 욕조, 대야, 온천탕은 앞쪽 테두리(RIM번째 줄)부터 동물 앞에 다시 그린다. 그래서 동물이 안에 들어가 있는 것처럼 보인다(render-bath.js).

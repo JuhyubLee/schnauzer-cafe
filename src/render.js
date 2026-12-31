@@ -1,5 +1,5 @@
 // 캔버스 그리기. 논리 해상도(1칸 = 16px)로 그리고, 확대는 CSS가 한다.
-import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf, heldOn, canRestock, queueLine, pcSeats, wallSlots, WALL_ROW, doneThemes, lessonMaker } from './game.js';
+import { G, MAX_COLS, TREAT_TIME, cookState, patienceLeft, recipeOf, petById, furnOf, heldOn, canRestock, queueLine, pcSeats, wallSlots, WALL_ROW, lessonMaker } from './game.js';
 import { FURN, FLOORS, WALLS, PETS, PHOTO_W, PHOTO_H, START_DOOR, SHOP_TYPES, SHELF_CAP, EMPTY_WAIT, PC_REQUEST_TIME, PC_HEARTS, PC_FIX_TAPS, ASK_TIME, widthOf, worksIn } from './data.js';
 import { createBathPainter } from './render-bath.js';
 import { createCafePainter } from './render-cafe.js';
@@ -539,9 +539,6 @@ export function createRenderer(canvas, atlas) {
     }
   }
 
-  // 작은 음표: 레트로 테마의 가구 위에서 떠오른다.
-  const note = (x, y, alpha) => bits('note', x - 1, y - 1, '#fff7ea', alpha);
-
   function drawRoom(s, time) {
     const W = canvas.width, h = canvas.height, shift = wallShift(s);
     // 꾸미기에서 구매 확정을 기다리는 벽지와 바닥은 산 것처럼 미리 보여 준다.
@@ -638,76 +635,6 @@ export function createRenderer(canvas, atlas) {
     g.globalCompositeOperation = 'source-over';
   }
 
-  // ── 테마 완성 효과 ── 완성한 테마(doneThemes)마다 가게에 떠다니는 것. 시각만으로 자리를 정해서 따로 기억하는 것이 없다.
-  let fx = [], fxItems = null, fxN = 0;
-  function readThemes(s) {
-    if (fxItems === s.items && fxN === s.items.length) return;
-    fxItems = s.items; fxN = s.items.length; fx = doneThemes(s);
-  }
-  const spread = i => (i * 0.618034) % 1; // i번째 것을 고르게 흩어 놓는다
-  const dot = (x, y, w, h, color, alpha) => { g.globalAlpha = Math.max(0, Math.min(1, alpha)); g.fillStyle = color; g.fillRect(Math.round(x), Math.round(y), w, h); g.globalAlpha = 1; };
-  // 글자 한 칸이 픽셀 하나인 작은 그림. 찍을 픽셀 [dx, dy, 색(없으면 그때그때 정하는 색)]만 미리 뽑아 둔다.
-  // 벽과 바닥은 밝은 것도 어두운 것도 있다. 어두운 음표에는 밝은 테두리를, 밝은 별과 별똥별에는 남색 테두리를 둘러서 어디서나 보이게 한다.
-  const NIGHT = '#4a5ab8';
-  const parseBits = (...rows) => rows.flatMap((row, dy) => [...row].flatMap((ch, dx) => (ch === '.' ? [] : [[dx, dy, { '#': INK, w: '#ffffff', n: NIGHT }[ch]]])));
-  const BITS = {
-    wings: parseBits('oo...oo', 'ooo#ooo', '.oo#oo.', '.o.#.o.'), folded: parseBits('.o.o.', '.o#o.', '.o#o.', '..#..'),
-    bubble: parseBits('.oo.', 'ow.o', 'o..o', '.oo.'), big: parseBits('..oo..', '.ow.o.', 'ow...o', 'o....o', '.o..o.', '..oo..'),
-    petal: parseBits('.oo', 'ooo', 'oo.'), petal2: parseBits('oo..', '.ooo', '..oo'), paw: parseBits('.o.o.', 'o...o', '.ooo.', '.ooo.'),
-    note: parseBits('..ooooo', '..o###o', '..o#ooo', '..o#o..', 'ooo#o..', 'o###o..', 'o###o..', 'ooooo..'), star: parseBits('..n..', '.non.', 'nooon', '.non.', '..n..'),
-  };
-  function bits(name, x, y, color, alpha) {
-    const left = Math.round(x), top = Math.round(y);
-    for (const [dx, dy, own] of BITS[name]) dot(left + dx, top + dy, 1, 1, own || color, alpha);
-  }
-  // 바닥에 찍히는 것(가구와 친구 아래). 어두운 바닥에는 밝게 찍힌다.
-  function drawThemeFloor(s, time) {
-    if (!fx.includes('pets')) return;
-    const W = s.cols * TILE, H = s.rows * TILE, now = Math.floor(time / 0.45);
-    for (let j = 0; j < 10; j++) {
-      const at = (now - j) * 0.45, x = PAD + W * (0.5 + 0.4 * Math.cos(at * 0.35)), y = WALL_H + H * (0.52 + 0.36 * Math.sin(at * 0.7)) + ((now - j) % 2 ? 4 : 0);
-      const { x: cx, y: cy } = tileAt(x, y), dark = ['carpet', 'pccarpet'].includes(s.floor[cy * s.cols + cx]);
-      bits('paw', x, y, dark ? '#fbe3bf' : '#6b4329', 0.8 * (1 - j / 10));
-    }
-  }
-  // 가게 안을 떠다니는 것(가구와 손님 위)
-  function drawThemeAir(s, time) {
-    const W = s.cols * TILE, H = s.rows * TILE, bottom = WALL_H + H;
-    if (fx.includes('garden')) for (let i = 0; i < 4; i++) {
-      const x = PAD + W * (0.5 + 0.42 * Math.sin(time * 0.23 + i * 2.1)), y = WALL_H + H * (0.42 + 0.4 * Math.sin(time * 0.37 + i * 1.7)) + Math.sin(time * 5 + i) * 1.5;
-      const open = Math.floor(time * 7 + i) % 3 > 0;
-      bits(open ? 'wings' : 'folded', x - (open ? 3 : 2), y, ['#ffd34d', '#ff7fc4', '#8ce0ff', '#fff7ea'][i], 1);
-    }
-    if (fx.includes('sea')) for (let i = 0; i < 10; i++) {
-      const k = (time * 0.11 + spread(i)) % 1, x = PAD + 2 + (W - 10) * spread(i * 3 + 1) + Math.sin(time * 1.6 + i) * 2;
-      bits(i % 3 ? 'bubble' : 'big', x, bottom - 6 - k * (H + 12), '#a9e1ff', 1.5 * (1 - k));
-    }
-    if (fx.includes('night')) {
-      for (let i = 0; i < 12; i++) {
-        const a = Math.sin(time * 1.3 + i * 1.9), x = PAD + 4 + (W - 8) * spread(i * 2 + 1), y = WALL_H + 4 + (H - 8) * spread(i * 5 + 2);
-        bits('star', x - 2, y - 2, '#ffe06a', a);
-      }
-      const k = (time % 5) / 1.1, from = PAD + W * (0.1 + 0.5 * spread(Math.floor(time / 5))); // 5초마다 별똥별 하나가 비스듬히 떨어진다
-      if (k < 1) for (const edge of [1, 0]) for (let j = 11; j >= 0; j--) {
-        const x = from + k * W * 0.45 - j * 1.6, y = 4 + k * H * 0.7 - j * 1.2, head = j < 3;
-        dot(x - edge, y - edge, (head ? 3 : 2) + edge * 2, (head ? 2 : 1) + edge * 2, edge ? NIGHT : head ? '#ffffff' : '#ffe06a', (1 - j / 12) * (1.4 - k));
-      }
-    }
-    if (fx.includes('retro')) s.items.filter(it => FURN[it.type].theme === 'retro').forEach((it, i) => {
-      const k = (time * 0.35 + spread(i)) % 1, wall = it.y === WALL_ROW;
-      const x = wall ? slotCenter(s, it.x) : PAD + it.x * TILE + 8 * widthOf(it.type), y = wall ? HANG_MID : WALL_H + it.y * TILE - 4;
-      note(Math.round(x + 2 + Math.sin(time * 2.4 + i) * 3), Math.round(y - k * 12), 1 - k);
-    });
-    if (fx.includes('hanok')) for (let i = 0; i < 10; i++) {
-      const k = (time * 0.09 + spread(i)) % 1, x = PAD + ((W * spread(i * 3 + 2) + k * W * 0.5 + Math.sin(time * 1.2 + i) * 4) % (W - 4)), y = 4 + k * (WALL_H + H - 10);
-      bits(Math.floor(time * 2 + i) % 2 ? 'petal' : 'petal2', x, y, i % 3 ? '#ff9fbd' : '#fff0f4', (1 - k) * 4);
-    }
-    if (fx.includes('cozy')) for (let i = 0; i < 12; i++) {
-      const x = PAD + 4 + (W - 10) * spread(i * 2 + 1) + Math.sin(time * 0.6 + i * 1.3) * 7, y = WALL_H + 2 + (H - 8) * spread(i * 3 + 2) + Math.cos(time * 0.5 + i * 2.1) * 6, a = 0.35 + 0.35 * Math.sin(time * 1.7 + i * 1.1);
-      dot(x - 1, y, 5, 3, '#ff9a3c', a * 0.7); dot(x, y - 1, 3, 5, '#ff9a3c', a * 0.7); dot(x, y, 3, 3, '#fff3c4', a + 0.3);
-    }
-  }
-
   // 김: (x, y)에서 n줄기가 흔들리며 올라간다.
   function steam(x, y, n, time) {
     g.fillStyle = '#fff7ea';
@@ -738,7 +665,7 @@ export function createRenderer(canvas, atlas) {
       sprOnTile(held != null ? `${f.sprite}_${held === 0 ? 0 : held * 2 <= SHELF_CAP ? 1 : 2}`
         : cold ? `${f.sprite}_empty` : f.blink && Math.floor(time * 1.5) % 2 ? f.blink : f.sprite, it.x, it.y, 0, widthOf(it.type));
       const x = PAD + it.x * TILE, bottom = WALL_H + (it.y + 1) * TILE;
-      if (works && !cold && (f.role === 'pan' || f.role === 'eomuk')) for (let i = 0; i < widthOf(it.type); i++) steam(x + 4 + i * 13, bottom - atlas[f.sprite].height + 1, 3, time + i * 0.4);
+      if (works && !cold && ['pan', 'eomuk', 'aroma'].includes(f.role)) for (let i = 0; i < widthOf(it.type); i++) steam(x + 4 + i * 13, bottom - atlas[f.sprite].height + 1, 3, time + i * 0.4);
       if (user) {
         // 게임을 이기거나 진 손님의 화면은 잠깐 바뀐다.
         const stuck = user.request === 'fix' && user.state === 'pc_request', top = deskTop(it.y);
@@ -1193,7 +1120,7 @@ export function createRenderer(canvas, atlas) {
       if (f.kind === 'fly') { drawFly(f); continue; }
       if (bath.float(f) || cafe.float(f, w.time)) continue;
       if (f.kind === 'flash') { // 앨범에 넣을 사진을 찍은 순간
-        if (f.t < 0.25) dot(0, 0, canvas.width, canvas.height, '#fff7ea', 0.8 - f.t * 3.2);
+        if (f.t < 0.25) { g.globalAlpha = 0.8 - f.t * 3.2; g.fillStyle = '#fff7ea'; g.fillRect(0, 0, canvas.width, canvas.height); g.globalAlpha = 1; }
         continue;
       }
       const px = PAD + f.x * TILE + 8, py = WALL_H + f.y * TILE - 6 - f.t * 12;
@@ -1301,10 +1228,7 @@ export function createRenderer(canvas, atlas) {
     const flat = s.items.filter(it => it.y !== WALL_ROW && !FURN[it.type].block && it.id !== dragged);
     for (const it of flat) if (FURN[it.type].under) sprOnTile(FURN[it.type].sprite, it.x, it.y); // 러그가 가장 아래
     for (const it of flat) if (!FURN[it.type].under) sprOnTile(FURN[it.type].sprite, it.x, it.y);
-    readThemes(s);
-    drawThemeFloor(s, time);
     if (!G.edit && !G.visit && SHOP_TYPES[s.type].pc) drawPcGlow(w, time);
-    bath.floor(w);
     cafe.floor(w, time);
     list.push(...cafe.parts(w, time));
     for (const it of s.items) if (FURN[it.type].block && it.id !== dragged) list.push({ key: it.y + 0.5, draw: () => drawItem(it, time) });
@@ -1328,13 +1252,11 @@ export function createRenderer(canvas, atlas) {
 
     if (SHOP_TYPES[s.type].bath) bath.air(s, time);
     if (G.edit) {
-      drawThemeAir(s, time);
       drawFloats(w); // 꾸미는 동안에는 말풍선과 막대가 가구를 가리지 않게 번 코인만 보여 준다
       drawEdit(s, G.edit, time);
     } else {
       // 밝기 설정은 구경 중에도 내 가게의 것을 따른다.
       if ((G.home || s).dim !== false) drawLight(s);
-      drawThemeAir(s, time);
       drawOverlays(s, w, time);
       if (w.pcHeld) drawHeld(w, time);
     }
