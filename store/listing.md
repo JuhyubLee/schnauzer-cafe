@@ -8,7 +8,7 @@
 |---|---|
 | 앱 이름 | 꼬순내잡화점 (1.4.0부터. 1.1.0까지의 이름은 "꼬순내 분식") |
 | 패키지 이름 / 번들 ID | `com.juhyub.kkosunnae` |
-| App Store 출시 버전 | 2.5.0 (iOS 빌드 42, Android versionCode 19) · [버전별 변경 내역](../CHANGELOG.md) |
+| App Store 출시 버전 | 2.6.0 (iOS 빌드 45, Android versionCode 20) · [버전별 변경 내역](../CHANGELOG.md) |
 | 분류 | 게임 > 시뮬레이션 |
 | 가격 | 무료, 광고 없음, 인앱 결제 없음 |
 | 기본 언어 | 한국어 |
